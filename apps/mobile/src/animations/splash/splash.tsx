@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { Wordmark } from '@/components/brand/wordmark';
@@ -12,7 +14,7 @@ export function Splash({ width, height, top, onFinish }: {
   top: number;
   onFinish: () => void;
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useSharedValue(0);
 
   const reducedMotion = useReducedMotion();
 
@@ -22,34 +24,41 @@ export function Splash({ width, height, top, onFinish }: {
       onFinish();
       return;
     }
-    const animation = Animated.sequence([
-      Animated.delay(splashTiming.holdMs),
-      Animated.timing(progress, { toValue: 1, duration: splashTiming.morphMs, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
-    ]);
-
-    animation.start(({ finished }) => { if (finished) onFinish(); });
-    return () => animation.stop();
+    progress.value = withDelay(splashTiming.holdMs, withTiming(1, {
+      duration: splashTiming.morphMs, easing: Easing.inOut(Easing.cubic),
+    }, (finished) => {
+      if (finished) scheduleOnRN(onFinish);
+    }));
+    return () => cancelAnimation(progress);
   }, [onFinish, progress, reducedMotion]);
 
-  const frames = getSplashKeyframes(width, height, top);
-  const interpolate = (property: Exclude<keyof (typeof frames)[number], 'phase'>) => progress.interpolate({
-    inputRange: frames.map((frame) => frame.phase),
-    outputRange: frames.map((frame) => frame[property]),
-  });
+  const frames = useMemo(() => {
+    const keyframes = getSplashKeyframes(width, height, top);
+    return {
+      phase: keyframes.map((frame) => frame.phase),
+      left: keyframes.map((frame) => frame.left),
+      top: keyframes.map((frame) => frame.top),
+      width: keyframes.map((frame) => frame.width),
+      height: keyframes.map((frame) => frame.height),
+      radius: keyframes.map((frame) => frame.radius),
+      logoScale: keyframes.map((frame) => frame.logoScale),
+    };
+  }, [width, height, top]);
+  const shapeStyle = useAnimatedStyle(() => ({
+    left: interpolate(progress.value, frames.phase, frames.left),
+    top: interpolate(progress.value, frames.phase, frames.top),
+    width: interpolate(progress.value, frames.phase, frames.width),
+    height: interpolate(progress.value, frames.phase, frames.height),
+    borderRadius: interpolate(progress.value, frames.phase, frames.radius),
+  }));
+  const logoStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(progress.value, frames.phase, frames.logoScale) }],
+  }));
 
   return (
     <View pointerEvents="auto" style={styles.overlay} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[
-        styles.shape,
-        {
-          left: interpolate('left'),
-          top: interpolate('top'),
-          width: interpolate('width'),
-          height: interpolate('height'),
-          borderRadius: interpolate('radius'),
-        },
-      ]}>
-        <Animated.View style={{ transform: [{ scale: interpolate('logoScale') }] }}>
+      <Animated.View style={[styles.shape, shapeStyle]}>
+        <Animated.View style={logoStyle}>
           <Wordmark size={29} />
         </Animated.View>
       </Animated.View>

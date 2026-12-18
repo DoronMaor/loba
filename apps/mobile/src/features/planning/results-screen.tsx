@@ -1,11 +1,17 @@
+import { playHaptic } from '@/components/selection-feedback';
 import { RouteMapPreview } from './route-map-preview';
-import { useEffect, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useMorph } from '@/animations/use-morph';
 import { colors, radii, typography } from '@/theme';
 import { listPreviewRoutes } from '@/api/planning';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Screen } from '@/components/screen';
+import { PlanningButton } from './planning-ui';
+import { RouteItineraryCard, RouteLegsBar } from './route-details-screen';
+import { useActiveJourney } from '@/features/journey/active-journey-context';
 
 type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
 
@@ -13,11 +19,15 @@ export function ResultsScreen() {
   const { destinationId, origin, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; origin?: string; pickup?: string; dropoff?: string }>();
   const [preview, setPreview] = useState<Preview>();
   const [pending, setPending] = useState(true);
+  const [selectedRouteId, setSelectedRouteId] = useState<string>();
+  const morph = useMorph();
+  const { startJourney } = useActiveJourney();
 
   useEffect(() => {
     if (!destinationId) { setPending(false); return; }
     let active = true;
     setPending(true);
+    setSelectedRouteId(undefined);
     void listPreviewRoutes(destinationId, { origin, pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1' }).then(
       (value) => { if (active) { setPreview(value); setPending(false); } },
       () => { if (active) { setPreview(undefined); setPending(false); } },
@@ -25,83 +35,120 @@ export function ResultsScreen() {
     return () => { active = false; };
   }, [destinationId, origin, pickup, dropoff]);
 
+  useFocusEffect(useCallback(() => {
+    if (!selectedRouteId) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSelectedRouteId(undefined);
+      return true;
+    });
+    return () => sub.remove();
+  }, [selectedRouteId]));
+
   const trip = preview?.trip;
   const options = preview?.routes ?? [];
   const departure = trip?.origin ?? origin;
+  const selectedRoute = selectedRouteId ? options.find((o) => o.id === selectedRouteId) : undefined;
+  const visibleOptions = selectedRoute ? [selectedRoute] : options;
 
   return (
-    <Screen variant="floating" backFallback="/plan" contentStyle={styles.content}>
-      {preview && <View pointerEvents="none" style={styles.map}><RouteMapPreview geometry={preview.headlineGeometry} /></View>}
-        <Text accessibilityRole="header" style={styles.heading}>{trip?.destination.name ?? 'Route options'}</Text>
-        <Text style={styles.muted}>{departure ? departure + ' · ' : ''}Leave now · Sample routes</Text>
-        {pending && <ActivityIndicator color="#202020" />}
-        {!pending && !trip && <Text style={styles.muted}>No preview routes are available. Choose another destination.</Text>}
-        {options.map((option) => {
-          const isRecommended = option.id === 'recommended';
-          return (
-            <View key={option.id} style={[styles.card, isRecommended && styles.recommendedCard]}>
-              <FeedbackPressable testID={'route-' + option.id} accessibilityRole="button" onPress={() => {
-                if (!trip) return;
-
-                router.push({ pathname: '/plan/details', params: { destinationId: trip.destination.id, routeId: option.id, origin: departure ?? trip.origin, pickup, dropoff } });
-              }} style={styles.selectRoute}>
-                <View style={styles.summary}>
-                  {isRecommended ? (
-                    <Text style={styles.recommendedText}>●  {option.name}</Text>
-                  ) : (
-                    <Text style={[styles.type, option.name === 'Fastest' && styles.fast]}>{option.name}</Text>
-                  )}
-                </View>
-                <View style={styles.summary}>
-                  <Text style={[styles.minutes, isRecommended && styles.whiteText]}>{option.minutes} min</Text>
-                  <Text style={[styles.arrival, isRecommended && styles.recommendedMuted]}>Arrive {option.arrivalAt}</Text>
-                </View>
-                <View style={styles.legs}>
-                  {option.legs
-                    .filter((leg) => leg.kind !== 'transfer')
-                    .map((leg, index) => {
-                      const minutes = 'minutes' in leg
-                        ? leg.minutes
-                        : Number(leg.label.match(/(\d+)\s*min/)?.[1] ?? option.walkMinutes);
-                      const label = 'line' in leg
-                        ? leg.line
-                        : leg.kind === 'private'
-                          ? (leg.label.includes('to transit') ? 'Pickup' : 'Drop-off')
-                          : `${minutes}m`;
-                      const tone = leg.kind === 'bus'
-                        ? styles.bus
-                        : leg.kind === 'rail'
-                          ? styles.rail
-                          : isRecommended
-                            ? styles.recommendedWalk
-                            : styles.walk;
-                      return (
-                        <Text
-                          key={`${leg.kind}-${index}`}
-                          numberOfLines={1}
-                          style={[styles.leg, tone, { flex: Math.max(minutes, 3) }]}
-                        >
-                          {label}
-                        </Text>
-                      );
-                    })}
-                </View>
-                <Text style={[styles.type, isRecommended && styles.recommendedText]}>Bus in {option.nextBusMinutes} min</Text>
-              </FeedbackPressable>
+    <Screen
+      variant="floating"
+      backFallback="/plan"
+      onBackPress={selectedRoute ? () => setSelectedRouteId(undefined) : undefined}
+      contentStyle={styles.content}
+      footer={selectedRoute && trip ? (
+        <PlanningButton
+          label="Start ride"
+          onPress={async () => {
+            const started = await startJourney({
+              destinationId: trip.destination.id,
+              routeId: selectedRoute.id,
+              origin: departure ?? trip.origin,
+              pickup,
+              dropoff,
+            });
+            if (started) {
+              playHaptic('success');
+              router.replace('/journey');
+            }
+          }}
+        />
+      ) : undefined}
+    >
+      {preview && (
+        <View pointerEvents="none" style={[styles.map, selectedRoute && styles.mapExpanded]}>
+          <RouteMapPreview geometry={selectedRoute?.geometry ?? preview.headlineGeometry} />
+        </View>
+      )}
+      <Text accessibilityRole="header" style={styles.heading}>{trip?.destination.name ?? 'Route options'}</Text>
+      <Text style={styles.muted}>
+        {departure ? departure + ' · ' : ''}
+        {selectedRoute ? `Arrive ${selectedRoute.arrivalAt}` : 'Leave now · Sample routes'}
+      </Text>
+      {pending && <ActivityIndicator color="#202020" />}
+      {!pending && !trip && <Text style={styles.muted}>No preview routes are available. Choose another destination.</Text>}
+      {visibleOptions.map((option) => {
+        const isRecommended = option.id === 'recommended';
+        const isSelected = selectedRoute?.id === option.id;
+        return (
+          <Animated.View
+            key={option.id}
+            layout={morph.layout}
+            entering={morph.entering}
+            exiting={morph.exiting}
+            style={[styles.card, isRecommended && styles.recommendedCard]}
+          >
+            <FeedbackPressable
+              testID={'route-' + option.id}
+              accessibilityRole="button"
+              onPress={() => {
+                if (!trip || isSelected) return;
+                setSelectedRouteId(option.id);
+              }}
+              style={styles.selectRoute}
+            >
+              <View style={styles.summary}>
+                {isRecommended ? (
+                  <Text style={styles.recommendedText}>●  {option.name}</Text>
+                ) : (
+                  <Text style={[styles.type, option.name === 'Fastest' && styles.fast]}>{option.name}</Text>
+                )}
+              </View>
+              <View style={styles.summary}>
+                <Text style={[styles.minutes, isRecommended && styles.whiteText]}>{option.minutes} min</Text>
+                <Text style={[styles.arrival, isRecommended && styles.recommendedMuted]}>Arrive {option.arrivalAt}</Text>
+              </View>
+              <RouteLegsBar legs={option.legs} walkMinutes={option.walkMinutes} isRecommended={isRecommended} />
+              <Text style={[styles.type, isRecommended && styles.recommendedText]}>Bus in {option.nextBusMinutes} min</Text>
+            </FeedbackPressable>
+            {!isSelected && (
               <View style={[styles.warningRow, isRecommended && styles.recommendedWarningRow]}>
                 <Text accessible={false} style={[styles.infoIcon, isRecommended && styles.recommendedInfoIcon]}>i</Text>
                 <Text style={[styles.warning, isRecommended && styles.recommendedMuted]}>Missed it? Arrive {option.missedBusDelayMinutes} min later</Text>
               </View>
-            </View>
-          );
-        })}
-      </Screen>
+            )}
+          </Animated.View>
+        );
+      })}
+      {selectedRoute && trip && (
+        <Animated.View layout={morph.layout} entering={morph.entering}>
+          <RouteItineraryCard
+            origin={departure ?? trip.origin}
+            departuresAt={selectedRoute.legs.find((l): l is Extract<typeof l, { boardAt: string }> => 'boardAt' in l)?.boardAt ?? '9:41'}
+            destinationName={trip.destination.name}
+            arrivalAt={selectedRoute.arrivalAt}
+            legs={selectedRoute.legs}
+          />
+        </Animated.View>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, gap: 11 },
   map: { height: 148, borderRadius: 18, overflow: 'hidden', backgroundColor: '#e3e8de' },
+  mapExpanded: { height: 184 },
   arrival: { color: '#3f4b43', fontSize: 13, fontWeight: '600' },
   heading: typography.title,
   muted: { ...typography.hint, fontSize: 13 },

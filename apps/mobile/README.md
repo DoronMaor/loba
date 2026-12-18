@@ -42,6 +42,18 @@ npm.cmd run android
 
 After the build finishes, run `subst G: /D` to remove the temporary drive mapping. If npm reports `EALLOWSCRIPTS` because your user `.npmrc` sets `allow-scripts`, use `npm.cmd install --allow-scripts=` for that install.
 
+### Rebuild the Android launcher icon
+
+The launcher icon and web favicon use the artwork in [assets/branding](assets/branding/). Android picks up launcher icon changes when you install a rebuilt app.
+
+With your USB-debugging-enabled phone connected, run this from the original `apps/mobile` folder. The script uses the existing short-path build copy at `D:\lb`, syncs the app config and icon files, regenerates the Android launcher assets, and installs the build. Keep the build copy’s dependencies current with the main project.
+
+```powershell
+.\scripts\rebuild-android-icon.ps1
+```
+
+If your build copy or drive letter differs, pass `-BuildDirectory` or `-GradleDrive`. The script removes any temporary drive mapping it created. Start Metro from the original `apps/mobile` folder using the commands above to load the latest app code.
+
 ## Project layout
 
 | Path | Owns |
@@ -67,7 +79,7 @@ Native store identifiers, icons, and signing settings belong in release setup on
 
 The root route plays the splash once per app launch and opens Home. [The keyframes](src/animations/splash/keyframes.ts) match the five named splash references. The [player](src/animations/splash/splash.tsx) applies the layout interpolation and respects reduced motion. Reload the preview to replay it.
 
-The splash is a viewport-dependent layout transition, so its source format is TypeScript with React Native Animated. Keep future authored animation exports under `assets/animations/<feature>/` and verify the chosen player on each target platform. [Expo animation guidance](https://docs.expo.dev/develop/user-interface/animation/) · [React Native Animated](https://reactnative.dev/docs/animations)
+The splash is a viewport-dependent layout transition defined in TypeScript and run with Reanimated. Keep future authored animation exports under `assets/animations/<feature>/` and verify the chosen player on each target platform. [Expo animation guidance](https://docs.expo.dev/develop/user-interface/animation/)
 
 Home uses sample geography and stops. Drag the map, recenter it, or open a station by tapping a marker. New Ride leads to destination search, route selection, and an interactive journey preview. Lines opens mock line and station details. Profile includes privacy preferences. My Rides shows journeys completed in the current app session.
 

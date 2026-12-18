@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, type ReactNode } from 'react';
+import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { useReducedMotion } from '@/animations/motion-preferences';
+import { useMorph } from '@/animations/use-morph';
 import { FeedbackPressable } from '@/components/feedback-pressable';
+import { confirmSelection } from '@/components/selection-feedback';
 
 const min = 5;
 const max = 35;
@@ -20,35 +22,17 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
   onToggle: (value: boolean) => void;
   timing?: { minutes: number; onChange: (minutes: number) => void };
 }) {
-  const hasTiming = timing !== undefined;
-  const reveal = useRef(new Animated.Value(enabled ? 1 : 0)).current;
-  const [bodyHeight, setBodyHeight] = useState(104);
-  const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (!hasTiming) return;
-    const toValue = enabled ? 1 : 0;
-    if (reducedMotion !== false) {
-      reveal.setValue(toValue);
-      return;
-    }
-    const animation = Animated.timing(reveal, {
-      toValue,
-      duration: enabled ? 140 : 110,
-      easing: enabled ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
-      useNativeDriver: false,
-      isInteraction: false,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [enabled, hasTiming, reducedMotion, reveal]);
+  const morph = useMorph();
 
   const label = `Private ride ${direction} transit`;
   return (
     <View style={styles.group}>
       <View style={styles.chipRow}>
         {children}
-        <FeedbackPressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: enabled }} onPress={() => onToggle(!enabled)} style={[styles.row, enabled && styles.rowActive]}>
+        <FeedbackPressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: enabled }} onPress={() => {
+          confirmSelection();
+          onToggle(!enabled);
+        }} style={[styles.row, enabled && styles.rowActive]}>
         <View style={[styles.icon, enabled && styles.iconActive]}>
           <Svg width={15} height={15} viewBox="0 0 24 24">
             <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={enabled ? '#d0ebd8' : '#537060'} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
@@ -57,23 +41,16 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
         <Text style={[styles.label, enabled && styles.labelActive]}>Private ride</Text>
         </FeedbackPressable>
       </View>
-      {timing && (
-        <Animated.View
-          pointerEvents={enabled ? 'auto' : 'none'}
-          accessibilityElementsHidden={!enabled}
-          importantForAccessibility={enabled ? 'auto' : 'no-hide-descendants'}
-          style={[styles.reveal, { height: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, bodyHeight] }), opacity: reveal }]}
-        >
-          <View style={styles.revealBody} onLayout={(event) => setBodyHeight(event.nativeEvent.layout.height)}>
-            <TimeSlider {...timing} visible={enabled} />
-          </View>
+      {timing && enabled && (
+        <Animated.View entering={morph.entering} exiting={morph.exiting} style={styles.revealBody}>
+          <TimeSlider {...timing} />
         </Animated.View>
       )}
     </View>
   );
 }
 
-function TimeSlider({ minutes, onChange, visible }: { minutes: number; onChange: (minutes: number) => void; visible: boolean }) {
+function TimeSlider({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
   const width = useRef(0);
   const start = useRef(0);
   const responder = useMemo(() => {
@@ -111,7 +88,7 @@ function TimeSlider({ minutes, onChange, visible }: { minutes: number; onChange:
         {...responder.panHandlers}
         {...keyboard}
         accessible
-        tabIndex={visible ? 0 : -1}
+        tabIndex={0}
         accessibilityRole="adjustable"
         accessibilityLabel="Time to reach transit"
         accessibilityValue={{ min, max, now: minutes, text: `${minutes} minutes` }}
@@ -141,8 +118,7 @@ const styles = StyleSheet.create({
   iconActive: { opacity: 0.95 },
   label: { fontSize: 12, fontWeight: '700', color: '#334239' },
   labelActive: { color: '#eef6ee' },
-  reveal: { overflow: 'hidden', width: '100%', maxWidth: 330 },
-  revealBody: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 7 },
+  revealBody: { width: '100%', maxWidth: 330, paddingTop: 7 },
   sliderArea: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: '#23312a', borderWidth: 1, borderColor: '#34473b' },
   sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   caption: { color: '#c2d0c5', fontSize: 13, fontWeight: '600' },

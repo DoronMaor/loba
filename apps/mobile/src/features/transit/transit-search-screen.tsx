@@ -1,9 +1,11 @@
-import { useCallback, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
 import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { useMorph } from '@/animations/use-morph';
 import { colors, radii, typography } from '@/theme';
 import { transitApi, type TransitSearchKind, type TransitSearchResult, type TransportMode } from '@/api/transit';
 import { BusStopSign } from '@/components/bus-stop-sign';
@@ -28,9 +30,11 @@ function TransportIcon({ mode }: { mode: TransportMode }) {
   );
 }
 
-function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: () => void }) {
+const entryKey = (entry: TransitSearchResult) => entry.id;
+
+const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: (entry: TransitSearchResult) => void }) {
   return (
-    <FeedbackPressable accessibilityRole="button" onPress={onOpen} style={styles.card}>
+    <FeedbackPressable accessibilityRole="button" onPress={() => onOpen(entry)} style={styles.card}>
       {entry.kind === 'lines'
         ? <View style={[styles.lineIcon, { backgroundColor: entry.color }]}><Text style={styles.lineIconText}>{entry.id}</Text></View>
         : <View style={styles.stationIcon}><TransportIcon mode={entry.mode} /></View>}
@@ -46,12 +50,13 @@ function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: () =
       <Text style={styles.chevron}>›</Text>
     </FeedbackPressable>
   );
-}
+});
 
 export function TransitSearchScreen() {
   const [kind, setKind] = useState<TransitSearchKind>('lines');
   const [queries, setQueries] = useState({ lines: '', stations: '' });
   const [recents, setRecents] = useState<Record<TransitSearchKind, TransitSearchResult[]>>({ lines: [], stations: [] });
+  const morph = useMorph();
   useFocusEffect(useCallback(() => {
     setRecents({
       lines: transitApi.getRecentSearches('lines'),
@@ -69,13 +74,14 @@ export function TransitSearchScreen() {
   const entries = hasQuery ? (results.data ?? []) : recents[kind];
   const placeholder = kind === 'lines' ? 'Line number or destination' : 'Station name, stop number, or line';
 
-  function open(entry: TransitSearchResult) {
+  const open = useCallback((entry: TransitSearchResult) => {
     transitApi.rememberSearch(entry.kind, entry.id);
     setQueries((previous) => ({ ...previous, [entry.kind]: '' }));
     Keyboard.dismiss();
     if (entry.kind === 'lines') router.push({ pathname: '/lines/[id]', params: { id: entry.id } });
     else router.push({ pathname: '/station/[id]', params: { id: entry.id } });
-  }
+  }, []);
+  const renderEntry = useCallback(({ item }: { item: TransitSearchResult }) => <SearchRow entry={item} onOpen={open} />, [open]);
 
   return (
     <Screen title="Search" scroll={false} contentStyle={styles.page}>
@@ -99,20 +105,25 @@ export function TransitSearchScreen() {
             returnKeyType="search"
             style={styles.input}
           />
-          {!!query && <FeedbackPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQueries((previous) => ({ ...previous, [kind]: '' }))} style={styles.clear}>
-            <Text style={styles.chevron}>×</Text>
-          </FeedbackPressable>}
+          {!!query && (
+            <Animated.View entering={morph.entering} exiting={morph.exiting}>
+              <FeedbackPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQueries((previous) => ({ ...previous, [kind]: '' }))} style={styles.clear}>
+                <Text style={styles.chevron}>×</Text>
+              </FeedbackPressable>
+            </Animated.View>
+          )}
         </View>
         <Text accessibilityRole="header" style={styles.listHeading}>{hasQuery ? 'Results' : 'Recently searched'}</Text>
-        <FlashList
-          key={kind}
-          data={entries}
-          keyExtractor={(entry) => entry.id}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => <SearchRow entry={item} onOpen={() => open(item)} />}
-          ListEmptyComponent={<Text style={styles.empty}>{hasQuery ? (results.isPending ? 'Searching…' : 'No matches found.') : kind === 'lines' ? 'No recent lines.' : 'No recent stations.'}</Text>}
-        />
+        <Animated.View key={kind} entering={morph.entering} style={{ flex: 1 }}>
+          <FlashList
+            data={entries}
+            keyExtractor={entryKey}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.list}
+            renderItem={renderEntry}
+            ListEmptyComponent={<Text style={styles.empty}>{hasQuery ? (results.isPending ? 'Searching…' : 'No matches found.') : kind === 'lines' ? 'No recent lines.' : 'No recent stations.'}</Text>}
+          />
+        </Animated.View>
     </Screen>
   );
 }

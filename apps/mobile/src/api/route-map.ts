@@ -1,8 +1,33 @@
 import type { StyleSpecification } from 'maplibre-gl';
 import type { PreviewRoute } from './planning';
+import { transitApi } from './transit';
 
 export const routeMapCenter: [number, number] = [34.8113, 31.8928];
 export const routeMapZoom = 13;
+
+export function getSampleRouteBuses(route: PreviewRoute, mapStyle: ReturnType<typeof createRouteMapStyle>, activeLine?: string) {
+  const busLines = route.legs.flatMap((leg) => leg.kind === 'bus' && 'line' in leg ? [leg.line] : []);
+  const busPaths = mapStyle.sources.itinerary.data.features.filter((feature) => feature.properties.kind === 'bus');
+  return busLines.flatMap((legLine, legIndex) => {
+    const line = legIndex === 0 ? activeLine ?? legLine : legLine;
+    const path = busPaths[legIndex]?.geometry.coordinates;
+    if (!path || path.length < 2) return [];
+    const vehicles = transitApi.getLine(line)?.vehicles ?? [];
+    return vehicles.map((vehicle, index) => {
+      const progress = ((index + 1) / (vehicles.length + 1)) * (path.length - 1);
+      const segment = Math.floor(progress);
+      const fraction = progress - segment;
+      const [x, y] = path[segment];
+      const [nextX, nextY] = path[segment + 1];
+      return {
+        id: `ride-bus-${legIndex}-${vehicle.id}`,
+        name: `Sample bus ${line}, vehicle ${vehicle.id}`,
+        busLine: line,
+        coordinates: [x + (nextX - x) * fraction, y + (nextY - y) * fraction] as [number, number],
+      };
+    });
+  });
+}
 
 export function createRouteMapStyle(geometry: PreviewRoute['geometry']) {
   function toCoordinates(path: string): [number, number][] {

@@ -58,28 +58,33 @@ const IllustratedMap = memo(function IllustratedMap() {
   );
 });
 
+import type { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop } from './open-free-map-config';
 
 export const HomeMap = memo(function HomeMap({
   attribution = true,
   interactive = true,
   center,
+  zoom,
+  route,
   stops,
   selectedStopId,
   onSelectStop,
   userLocation,
-  heading,
+  showHeading,
   onPress,
   recenterKey,
 }: {
   attribution?: boolean;
   interactive?: boolean;
   center?: [number, number];
+  zoom?: number;
+  route?: ReturnType<typeof createRouteMapStyle>;
   stops?: readonly MapStop[];
   selectedStopId?: string;
   onSelectStop?: (id: string) => void;
   userLocation?: [number, number];
-  heading?: number;
+  showHeading?: boolean;
   onPress?: () => void;
   recenterKey?: number;
 }) {
@@ -88,12 +93,14 @@ export const HomeMap = memo(function HomeMap({
       <OpenFreeMap
         interactive={interactive}
         center={center}
+        zoom={zoom}
+        route={route}
         attribution={attribution}
         stops={stops}
         selectedStopId={selectedStopId}
         onSelectStop={onSelectStop}
         userLocation={userLocation}
-        heading={heading}
+        showHeading={showHeading}
         onPress={onPress}
         recenterKey={recenterKey}
         fallback={<IllustratedMap />}

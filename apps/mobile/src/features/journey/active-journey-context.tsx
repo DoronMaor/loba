@@ -1,0 +1,223 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { mockApi } from '@/api';
+import { playHaptic } from '@/components/selection-feedback';
+import { getJourneyPreview, type JourneyFeedStatus } from '@/api/journey';
+import type { RouteRequest } from '@/api/planning';
+
+export type JourneyStatus = 'idle' | 'loading' | 'active' | 'disrupted';
+export type JourneyMode = 'zen' | 'map' | 'updates';
+
+export interface StartJourneyParams {
+  destinationId?: string;
+  routeId?: string;
+  origin?: string;
+  pickup?: string;
+  dropoff?: string;
+}
+
+type JourneyPreview = NonNullable<Awaited<ReturnType<typeof getJourneyPreview>>>;
+
+export type ArrivalSummary = {
+  destination: string;
+  detail: string;
+  expected: string;
+  actual: string;
+  minutes: number;
+};
+
+interface ActiveJourneyContextValue {
+  status: JourneyStatus;
+  mode: JourneyMode;
+  journey?: JourneyPreview;
+  arrival?: ArrivalSummary;
+  currentStepIndex: number;
+  remainingMinutes: number;
+  routeLine?: string;
+  disruptionIndex: number;
+  acknowledgedUpdate?: string;
+  feedStatus: JourneyFeedStatus;
+  autoSimulate: boolean;
+  startJourney: (params: StartJourneyParams) => Promise<boolean>;
+  setMode: (mode: JourneyMode) => void;
+  advanceStep: () => void;
+  triggerDisruption: () => void;
+  acknowledgeDisruption: (nextMode: 'zen' | 'map') => void;
+  setFeedStatus: (feedStatus: JourneyFeedStatus) => void;
+  setAutoSimulate: (enabled: boolean) => void;
+  endJourney: () => void;
+  dismissArrival: () => void;
+}
+
+const ActiveJourneyContext = createContext<ActiveJourneyContextValue | null>(null);
+
+export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<JourneyStatus>('idle');
+  const [mode, setMode] = useState<JourneyMode>('zen');
+  const [journey, setJourney] = useState<JourneyPreview>();
+  const [arrival, setArrival] = useState<ArrivalSummary>();
+  const dismissArrival = useCallback(() => setArrival(undefined), []);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [routeLine, setRouteLine] = useState<string>();
+  const [disruptionIndex, setDisruptionIndex] = useState(0);
+  const [acknowledgedUpdate, setAcknowledgedUpdate] = useState<string>();
+  const [feedStatus, setFeedStatus] = useState<JourneyFeedStatus>('live');
+  const [autoSimulate, setAutoSimulate] = useState(true);
+  const completedRef = useRef(false);
+
+  const recordCompletion = useCallback((activeJourney: JourneyPreview | undefined, activeLine: string | undefined) => {
+    if (!activeJourney || completedRef.current) return;
+    completedRef.current = true;
+    void mockApi.completeTrip({
+      ...activeJourney.trip,
+      line: activeLine ?? activeJourney.trip.line,
+    });
+  }, []);
+
+  const startJourney = useCallback(async (params: StartJourneyParams) => {
+    setArrival(undefined);
+    setStatus('loading');
+    const request: RouteRequest = {
+      origin: params.origin,
+      pickupMinutes: Number(params.pickup) || 0,
+      dropoff: params.dropoff === '1',
+    };
+    try {
+      const result = await getJourneyPreview(params.destinationId, params.routeId, request);
+      if (!result) {
+        setJourney(undefined);
+        setStatus('idle');
+        return false;
+      }
+      completedRef.current = false;
+      setJourney(result);
+      setCurrentStepIndex(0);
+      setRouteLine(undefined);
+      setDisruptionIndex(0);
+      setAcknowledgedUpdate(undefined);
+      setFeedStatus('live');
+      setMode('zen');
+      setStatus('active');
+      return true;
+    } catch {
+      setJourney(undefined);
+      setStatus('idle');
+      return false;
+    }
+  }, []);
+
+  const advanceStep = useCallback(() => {
+    if (!journey || completedRef.current) return;
+    setCurrentStepIndex((prev) => Math.min(prev + 1, journey.steps.length - 1));
+  }, [journey]);
+
+  const triggerDisruption = useCallback(() => {
+    if (status !== 'active') return;
+    setStatus('disrupted');
+    setMode('updates');
+  }, [status]);
+
+  const acknowledgeDisruption = useCallback((nextMode: 'zen' | 'map') => {
+    if (!journey) return;
+    const info = journey.scenario.disruptions[disruptionIndex];
+    if (info?.rerouteLine) setRouteLine(info.rerouteLine);
+    setAcknowledgedUpdate(info?.title);
+    setDisruptionIndex((prev) => (prev + 1) % journey.scenario.disruptions.length);
+    setStatus('active');
+    setMode(nextMode);
+  }, [journey, disruptionIndex]);
+
+  const endJourney = useCallback(() => {
+    setStatus('idle');
+    setJourney(undefined);
+    setCurrentStepIndex(0);
+    setRouteLine(undefined);
+    setAcknowledgedUpdate(undefined);
+    setMode('zen');
+  }, []);
+
+  const completeNow = useCallback(() => {
+    if (!journey || completedRef.current) return;
+    recordCompletion(journey, routeLine);
+    playHaptic('success');
+    setArrival({
+      destination: journey.trip.destination.name,
+      detail: journey.trip.destination.detail,
+      expected: journey.scenario.arrival,
+      actual: journey.scenario.actualArrival,
+      minutes: journey.scenario.journeyTime,
+    });
+    endJourney();
+  }, [journey, recordCompletion, routeLine, endJourney]);
+
+  useEffect(() => {
+    if (journey?.steps[currentStepIndex]?.kind === 'arrived') completeNow();
+  }, [journey, currentStepIndex, completeNow]);
+
+  useEffect(() => {
+    if (!autoSimulate || status !== 'active' || !journey) return;
+    const timer = setInterval(() => {
+      advanceStep();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [autoSimulate, status, journey, advanceStep]);
+
+  const remainingMinutes = useMemo(() => {
+    if (!journey) return 0;
+    return journey.steps
+      .slice(currentStepIndex)
+      .reduce((sum, step) => sum + step.minutes, 0);
+  }, [journey, currentStepIndex]);
+
+  const value = useMemo<ActiveJourneyContextValue>(() => ({
+    status,
+    mode,
+    journey,
+    arrival,
+    currentStepIndex,
+    remainingMinutes,
+    routeLine,
+    disruptionIndex,
+    acknowledgedUpdate,
+    feedStatus,
+    autoSimulate,
+    startJourney,
+    setMode,
+    advanceStep,
+    triggerDisruption,
+    acknowledgeDisruption,
+    setFeedStatus,
+    setAutoSimulate,
+    endJourney,
+    dismissArrival,
+  }), [
+    status,
+    mode,
+    journey,
+    arrival,
+    currentStepIndex,
+    remainingMinutes,
+    routeLine,
+    disruptionIndex,
+    acknowledgedUpdate,
+    feedStatus,
+    autoSimulate,
+    startJourney,
+    advanceStep,
+    triggerDisruption,
+    acknowledgeDisruption,
+    endJourney,
+    dismissArrival,
+  ]);
+
+  return (
+    <ActiveJourneyContext.Provider value={value}>
+      {children}
+    </ActiveJourneyContext.Provider>
+  );
+}
+
+export function useActiveJourney() {
+  const ctx = useContext(ActiveJourneyContext);
+  if (!ctx) throw new Error('useActiveJourney must be used within ActiveJourneyProvider');
+  return ctx;
+}

@@ -51,13 +51,13 @@ export async function listPreviewRoutes(destinationId: string, request: RouteReq
     if (pickupMinutes) legs.push({ kind: 'private', label: `Private ride to transit · ${pickupMinutes} min` });
     legs.push({ kind: 'walk', label: 'Walk · 4 min · 280 m' }, {
       kind: 'bus', line: candidate.line, minutes: candidate.busMinutes, stops: candidate.rail ? 6 : 12,
-      from: 'Jabotinsky / Rothschild', to: candidate.rail ? 'Geha Junction' : 'Destination stop',
+      from: 'Herzl / Menucha VeNachala', to: candidate.rail ? 'Weizmann Institute' : 'Rehovot Mall',
       boardAt: clock(board), alightAt: clock(alight),
     });
     if (candidate.rail) {
       legs.push({ kind: 'transfer', label: `${transfer} min transfer · Walk to platform` }, {
         kind: 'rail', line: candidate.rail, minutes: candidate.railMinutes, stops: 3,
-        from: 'Geha light rail station', to: 'Sha’ul HaMelekh',
+        from: 'Rehovot Train Station', to: 'Science Park',
         boardAt: clock(alight + transfer), alightAt: clock(alight + transfer + candidate.railMinutes),
       });
     }

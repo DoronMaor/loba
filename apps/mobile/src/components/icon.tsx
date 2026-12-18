@@ -7,6 +7,7 @@ const paths = {
   bus: 'M6 25V9a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v16H6Zm0-14h20M6 21h20M8 25v3m16-3v3M10 23h1m10 0h1',
   locate: 'M26 16a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16 2v6m0 16v6M2 16h6m16 0h6',
   plus: 'M16 5v22M5 16h22',
+  stop: 'M9 7h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z',
 };
 
 export function Icon({ name, size, color = '#161817' }: {

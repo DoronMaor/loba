@@ -4,19 +4,25 @@
     "slug": "loba",
     "scheme": "loba",
     "version": "0.1.0",
+    "icon": "./assets/branding/app-icon.png",
     "orientation": "portrait",
     "plugins": [
       "expo-router",
       "@maplibre/maplibre-react-native"
     ],
     "web": {
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/branding/app-icon.png"
     },
     "experiments": {
       "typedRoutes": true
     },
     "android": {
-      "package": "com.loba.preview"
+      "package": "com.loba.preview",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/branding/android-icon-foreground.png",
+        "backgroundColor": "#202020"
+      }
     },
     "ios": {
       "bundleIdentifier": "com.loba.preview"

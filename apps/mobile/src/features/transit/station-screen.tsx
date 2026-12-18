@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMorph } from '@/animations/use-morph';
 import { getTransitServiceDay, transitApi } from '@/api/transit';
 import { BusStopSign } from '@/components/bus-stop-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -53,6 +55,7 @@ export function StationScreen() {
   const [opposite, setOpposite] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showNumber, setShowNumber] = useState(false);
+  const morph = useMorph();
   const station = transitApi.getStation(id, opposite);
   const today = getTransitServiceDay();
   const serviceDay = dateAt(today, dayOffset).toISOString().slice(0, 10);
@@ -81,10 +84,10 @@ export function StationScreen() {
               <Text style={styles.numberText}>{opposite ? 'Original stop' : 'Opposite stop'} ⇄</Text>
             </FeedbackPressable>
           </View>
-          {showNumber && <Text accessibilityLiveRegion="polite" style={styles.stopInfo}>Stop number {station.number}</Text>}
+          {showNumber && <Animated.Text entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.stopInfo}>Stop number {station.number}</Animated.Text>}
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
-          {tab === 'Arrivals' ? <View style={styles.section}>
+          {tab === 'Arrivals' ? <Animated.View key="arrivals" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
             {station.arrivals.map((arrival) => (
               <FeedbackPressable key={arrival.line} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line } })} style={styles.arrival}>
                 <View style={styles.headingRow}>
@@ -99,7 +102,7 @@ export function StationScreen() {
               </FeedbackPressable>
             ))}
             {!station.arrivals.length && <Text style={styles.muted}>No upcoming arrivals.</Text>}
-          </View> : <View style={styles.section}>
+          </Animated.View> : <Animated.View key="timetable" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
             <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />
             <View style={styles.filters}>
               {[undefined, ...station.lineIds].map((item) => (
@@ -109,7 +112,7 @@ export function StationScreen() {
               ))}
             </View>
             {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>No scheduled departures for this date and line.</Text>}
-          </View>}
+          </Animated.View>}
     </TransitMapScreen>
   );
 }

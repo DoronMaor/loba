@@ -7,6 +7,7 @@ export type MapStop = {
   id: string;
   name: string;
   coordinates: [number, number];
+  busLine?: string;
 };
 
 export type OpenFreeMapProps = {
@@ -20,7 +21,7 @@ export type OpenFreeMapProps = {
   selectedStopId?: string;
   onSelectStop?: (id: string) => void;
   userLocation?: [number, number];
-  heading?: number;
+  showHeading?: boolean;
   onPress?: () => void;
   recenterKey?: number;
 };

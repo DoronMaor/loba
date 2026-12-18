@@ -1,0 +1,74 @@
+import { act, renderHook } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { getJourneyPreview } from '../src/api/journey';
+import { mockApi } from '../src/api';
+import { ActiveJourneyProvider, useActiveJourney } from '../src/features/journey/active-journey-context';
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <ActiveJourneyProvider>{children}</ActiveJourneyProvider>;
+}
+
+test('buildJourneySteps produces Rehovot steps with valid coordinates', async () => {
+  const journey = await getJourneyPreview('azrieli', 'recommended', { pickupMinutes: 0, dropoff: false });
+  expect(journey).toBeDefined();
+  if (!journey) throw new Error('Missing journey preview');
+
+  expect(journey.steps.length).toBeGreaterThanOrEqual(4);
+  expect(journey.steps[0].action).toBe('Chill walk');
+  expect(journey.steps.at(-1)?.kind).toBe('arrived');
+  for (const step of journey.steps) {
+    expect(step.coordinates).toHaveLength(2);
+    expect(step.coordinates[0]).toBeGreaterThan(34.7);
+    expect(step.coordinates[1]).toBeGreaterThan(31.8);
+  }
+});
+
+test('ActiveJourneyProvider starts, simulates steps, reroutes, and completes a trip', async () => {
+  const { result, unmount } = await renderHook(() => useActiveJourney(), { wrapper });
+  expect(result.current.status).toBe('idle');
+
+  await act(() => {
+    result.current.setAutoSimulate(false);
+  });
+
+  await act(async () => {
+    const started = await result.current.startJourney({ destinationId: 'azrieli', routeId: 'recommended' });
+    expect(started).toBe(true);
+  });
+
+  expect(result.current.status).toBe('active');
+  expect(result.current.currentStepIndex).toBe(0);
+
+  await act(() => {
+    result.current.advanceStep();
+  });
+  expect(result.current.currentStepIndex).toBe(1);
+
+  await act(() => {
+    result.current.triggerDisruption();
+  });
+  expect(result.current.status).toBe('disrupted');
+  expect(result.current.mode).toBe('updates');
+
+  await act(() => {
+    result.current.acknowledgeDisruption('zen');
+  });
+  expect(result.current.status).toBe('active');
+
+  const previousHistory = await mockApi.getRideHistory();
+  const steps = result.current.journey?.steps ?? [];
+  await act(() => {
+    for (let index = result.current.currentStepIndex; index < steps.length; index += 1) {
+      result.current.advanceStep();
+    }
+  });
+  expect(result.current.status).toBe('idle');
+  expect(result.current.remainingMinutes).toBe(0);
+  expect(result.current.journey).toBeUndefined();
+  expect(result.current.arrival?.destination).toBeDefined();
+  expect(await mockApi.getRideHistory()).toHaveLength(previousHistory.length + 1);
+  await act(() => { result.current.dismissArrival(); });
+  expect(result.current.arrival).toBeUndefined();
+  expect(result.current.status).toBe('idle');
+  unmount();
+});

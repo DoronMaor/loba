@@ -16,6 +16,7 @@ export function Screen({
   scroll = true,
   showBack = true,
   backFallback = '/',
+  onBackPress,
   header,
   footer,
   contentStyle,
@@ -28,6 +29,7 @@ export function Screen({
   scroll?: boolean;
   showBack?: boolean;
   backFallback?: Href;
+  onBackPress?: () => void;
   header?: ReactNode;
   footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
@@ -42,7 +44,7 @@ export function Screen({
       {!floating && (showBack || title || header) ? (
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            {showBack && <BackButton floating={false} dark={dark} fallbackHref={backFallback} />}
+            {showBack && <BackButton floating={false} dark={dark} fallbackHref={backFallback} onPress={onBackPress} />}
             {title ? <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, dark && styles.darkText]}>{title}</Text> : null}
           </View>
           {header}
@@ -72,7 +74,7 @@ export function Screen({
         </View>
       )}
       {footer ? <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>{footer}</View> : null}
-      {floating && showBack ? <BackButton fallbackHref={backFallback} /> : null}
+      {floating && showBack ? <BackButton fallbackHref={backFallback} onPress={onBackPress} /> : null}
     </View>
   );
 }

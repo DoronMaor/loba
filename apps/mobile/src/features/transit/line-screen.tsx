@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Polyline } from 'react-native-svg';
+import { useMorph } from '@/animations/use-morph';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { getTransitServiceDay, transitApi } from '@/api/transit';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
@@ -20,6 +22,7 @@ export function LineScreen() {
   const [reverse, setReverse] = useState(false);
   const [saved, setSaved] = useState(false);
   const [selectedStopId, setSelectedStopId] = useState<string>();
+  const morph = useMorph();
   const line = transitApi.getLine(id);
 
   if (!line) return (
@@ -36,7 +39,7 @@ export function LineScreen() {
 
   return (
     <TransitMapScreen kind="line" favorite={saved} onFavorite={() => setSaved(!saved)} map={
-      <View style={[styles.map, expanded && styles.mapExpanded]}>
+      <Animated.View layout={morph.layout} style={[styles.map, expanded && styles.mapExpanded]}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible accessibilityLabel={'Map of line ' + line.id}>
           <Svg width="100%" height="100%" viewBox="0 0 400 170" preserveAspectRatio="xMidYMid meet">
             <Polyline points={line.mapPoints.map(({ x, y }) => x + ',' + y).join(' ')} stroke="#fff" strokeWidth={9} strokeLinejoin="round" strokeLinecap="round" fill="none" />
@@ -49,7 +52,7 @@ export function LineScreen() {
         <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? 'Collapse map' : 'Expand map'} accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.mapToggle}>
           <Text style={styles.link}>{expanded ? 'Collapse' : 'Expand map'}</Text>
         </FeedbackPressable>
-      </View>
+      </Animated.View>
     }>
       <View style={styles.headingRow}>
         <Text accessibilityRole="header" style={styles.title}>{reverse ? line.to : line.from} → {reverse ? line.from : line.to}</Text>
@@ -62,7 +65,7 @@ export function LineScreen() {
         </FeedbackPressable>
       </View>
       <TransitTabs labels={tabs} value={tab} select={setTab} />
-      {tab === 'Stops' && <View>
+      {tab === 'Stops' && <Animated.View key="stops" layout={morph.layout} entering={morph.entering} exiting={morph.exiting}>
         {stops.map((stop) => (
           <FeedbackPressable key={stop.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/station/[id]', params: { id: stop.id } })} style={styles.stop}>
             <View style={[styles.node, { borderColor: line.color }]} />
@@ -70,8 +73,8 @@ export function LineScreen() {
             <Text style={styles.arrow}>›</Text>
           </FeedbackPressable>
         ))}
-      </View>}
-      {tab === 'Departures' && <View style={styles.section}>
+      </Animated.View>}
+      {tab === 'Departures' && <Animated.View key="departures" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
         <Text accessibilityRole="header" style={styles.label}>Departure stop</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stopChoices}>
           {stops.map((stop) => (
@@ -81,8 +84,8 @@ export function LineScreen() {
           ))}
         </ScrollView>
         {departures.length ? <Timetable rows={departures} /> : <Text style={styles.muted}>No scheduled departures for this stop.</Text>}
-      </View>}
-      {tab === 'Vehicles' && <View style={styles.section}>
+      </Animated.View>}
+      {tab === 'Vehicles' && <Animated.View key="vehicles" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
         {line.vehicles.map((vehicle) => (
           <FeedbackPressable key={vehicle.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
             <View style={styles.headingRow}>
@@ -93,7 +96,7 @@ export function LineScreen() {
           </FeedbackPressable>
         ))}
         {!line.vehicles.length && <Text style={styles.muted}>No vehicle positions available.</Text>}
-      </View>}
+      </Animated.View>}
     </TransitMapScreen>
   );
 }

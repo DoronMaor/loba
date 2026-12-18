@@ -5,12 +5,12 @@ The design chat records 18 screen families, including provisional approval for r
 | Screen family | Interaction to preserve |
 | --- | --- |
 | Home / live map | Calm live map and circular New Ride control. Place the selected stop preview above the Home actions with View stop in the header. Show approaching buses with route segments from their positions to the stop. Selecting a bus shows its destination, scheduled and expected departure from the stop, and delay status in the preview area. Label simulated tracking on the sample map. Tapping the map outside the card dismisses it and clears the bus overlay. |
-| New Ride | A short entry flow with state-specific controls |
+| New Ride | A short entry flow with a shared From and To picker and a floating back button. Back returns from map selection to the picker and from the picker to the form, keeping selections. A labeled Search chip expands into a focused text field above the suggestions. Default the origin to Current location and offer it as a shortcut chip in the From picker. Show Find routes in its disabled style until the rider selects a destination. |
 | Private ride integration | Model a pickup or drop-off as a journey leg |
 | Route results | Compare realistic alternatives and show the trade-offs |
 | Route details | Show the legs, timing, and transfer guidance |
-| Active ride / Zen | Show the current action with minimal distraction |
-| Active ride / live map | Show journey progress and the next relevant location |
+| Active ride / Zen | Show the current action with minimal distraction. View journey opens a map fitted to the whole route with a complete itinerary and swipeable step details. Browsing leaves ride progress intact. Minimize returns to the active map on Home. |
+| Active ride / live map | On Home, show the active route, relevant vehicle markers, and a compact current action. Active ride returns to Zen and Search stays available. Tapping End ride turns the button red and asks “Are you sure?” A second tap ends the ride. Label sample vehicles and hide them when the feed falls back to scheduled data. |
 | Lines search | Find a service by line and distinguish directions |
 | Line details | Stops, Departures, and Vehicles synchronized with the expandable map |
 | Station details | Arrivals, Where to?, and Timetable with date and line filters |
@@ -18,7 +18,7 @@ The design chat records 18 screen families, including provisional approval for r
 | Profile | Keep preferences focused on meaningful controls |
 | Splash | Morphing loba mark |
 | Disruption and rerouting | Explain what changed and surface the next action |
-| Ride completion | Confirm arrival and transition back home. Motion remains provisional. |
+| Ride completion | Save the completed ride and clear active guidance on arrival. Show an arrival recap and let the rider dismiss it with Done. |
 | Journey radar / vehicle details | Expandable map, live position in stop timeline, catchability, and boarding navigation |
 | Destination search | Discovery, spatial search, expanded results, and manual map selection |
 | Onboarding | Animated Zen introduction and progressive orbital button that transitions into Home |
@@ -58,4 +58,4 @@ Use motion to show where an action starts, where it lands, or what changed. Keep
 
 New Ride opens over roughly two-thirds of Home, with adaptive sizing and scrolling on short screens. The map stays visible above the panel. The same panel expands over 300 ms for search or map selection. Choosing a destination or starting point returns the panel to its resting height over 245 ms, with the selection filled in. It slides up in 320 ms and slides down in 210 ms when dismissed. Home retains its map position. Start and destination pickers stay inside the panel, and route results open after the rider confirms the search. Reduced motion opens and closes the panel immediately.
 
-Private ride options appear as compact chips in the New Ride form. Turning on the pickup option reveals the timing slider in a compact panel. The panel expands and fades in over 220 ms, collapses over 165 ms, and skips the transition when reduced motion is enabled.
+Private ride options appear as compact chips in the New Ride form. Turning on the pickup option mounts the timing slider in a compact panel and fades it into view. Turning it off removes the slider. Reduced Motion skips the transition.

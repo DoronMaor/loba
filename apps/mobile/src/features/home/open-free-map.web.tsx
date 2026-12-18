@@ -20,10 +20,12 @@ export function OpenFreeMap({
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import('maplibre-gl').Map | undefined>(undefined);
   const markerLibRef = useRef<typeof import('maplibre-gl').Marker | undefined>(undefined);
-  const stopMarkersRef = useRef<import('maplibre-gl').Marker[]>([]);
+  const stopMarkersRef = useRef(new Map<string, import('maplibre-gl').Marker>());
   const userMarkerRef = useRef<import('maplibre-gl').Marker | undefined>(undefined);
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
+  const onSelectStopRef = useRef(onSelectStop);
+  onSelectStopRef.current = onSelectStop;
   const camera = useRef({ center, zoom });
   const [status, setStatus] = useState('Loading map…');
   useEffect(() => {
@@ -34,49 +36,64 @@ export function OpenFreeMap({
   useEffect(() => {
     const map = mapRef.current;
     const Marker = markerLibRef.current;
-    if (!map || !Marker) return;
-    stopMarkersRef.current.forEach((m) => m.remove());
-    stopMarkersRef.current = (stops ?? []).map((stop) => {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.setAttribute('aria-label', `Sample stop near ${stop.name}`);
-      const isSelected = selectedStopId === stop.id;
+    if (!map || !Marker || status) return;
+    const markers = stopMarkersRef.current;
+    for (const stop of stops ?? []) {
+      const el = document.createElement(stop.busLine ? 'div' : 'button');
+      if (el instanceof HTMLButtonElement) el.type = 'button';
+      el.setAttribute('aria-label', stop.busLine ? stop.name : `Sample stop near ${stop.name}`);
+      if (stop.busLine) el.setAttribute('role', 'img');
       Object.assign(el.style, {
-        width: '28px',
+        width: stop.busLine ? '36px' : '28px',
         height: '28px',
         borderRadius: '14px',
-        border: isSelected ? '3px solid #213329' : '2px solid #ffffff',
-        backgroundColor: isSelected ? '#118342' : '#3566ae',
+        border: '2px solid #ffffff',
+        backgroundColor: stop.busLine ? '#25583e' : '#3566ae',
         color: '#ffffff',
         fontSize: '12px',
         fontWeight: '700',
-        cursor: 'pointer',
+        cursor: stop.busLine ? 'default' : 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         boxShadow: '0 2px 6px rgba(0,0,0,0.28)',
         padding: '0',
       });
-      el.textContent = 'B';
-      el.onclick = (e) => {
+      el.textContent = stop.busLine ?? 'B';
+      if (!stop.busLine) el.onclick = (e) => {
         e.stopPropagation();
-        onSelectStop?.(stop.id);
+        onSelectStopRef.current?.(stop.id);
       };
-      return new Marker({ element: el }).setLngLat(stop.coordinates).addTo(map);
-    });
+      markers.set(stop.id, new Marker({ element: el }).setLngLat(stop.coordinates).addTo(map));
+    }
     return () => {
-      stopMarkersRef.current.forEach((m) => m.remove());
-      stopMarkersRef.current = [];
+      markers.forEach((marker) => marker.remove());
+      markers.clear();
     };
-  }, [stops, selectedStopId, onSelectStop, status]);
+  }, [stops, status]);
+
+  useEffect(() => {
+    if (status) return;
+    for (const [id, marker] of stopMarkersRef.current) {
+      const element = marker.getElement();
+      if (!(element instanceof HTMLButtonElement)) continue;
+      const selected = id === selectedStopId;
+      element.style.border = selected ? '3px solid #213329' : '2px solid #ffffff';
+      element.style.backgroundColor = selected ? '#118342' : '#3566ae';
+      element.setAttribute('aria-pressed', String(selected));
+    }
+  }, [selectedStopId, stops, status]);
 
   useEffect(() => {
     const map = mapRef.current;
     const Marker = markerLibRef.current;
-    if (!map || !Marker) return;
-    userMarkerRef.current?.remove();
-    userMarkerRef.current = undefined;
-    if (userLocation) {
+    if (!map || !Marker || status) return;
+    if (!userLocation) {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = undefined;
+    } else if (userMarkerRef.current) {
+      userMarkerRef.current.setLngLat(userLocation);
+    } else {
       const el = document.createElement('div');
       el.setAttribute('aria-label', 'Your current location');
       Object.assign(el.style, {
@@ -89,17 +106,35 @@ export function OpenFreeMap({
       });
       userMarkerRef.current = new Marker({ element: el }).setLngLat(userLocation).addTo(map);
     }
-    return () => {
-      userMarkerRef.current?.remove();
-      userMarkerRef.current = undefined;
-    };
   }, [userLocation, status]);
 
   useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status) return;
+    const source = map.getSource<import('maplibre-gl').GeoJSONSource>('itinerary');
+    if (!route) {
+      if (source) {
+        if (map.getLayer('route')) map.removeLayer('route');
+        map.removeSource('itinerary');
+      }
+      return;
+    }
+    if (source) {
+      source.setData(route.sources.itinerary.data);
+      return;
+    }
+    map.addSource('itinerary', route.sources.itinerary);
+    const layer = route.layers.find((entry) => entry.id === 'route');
+    if (layer) map.addLayer(layer);
+  }, [route, status]);
+
+  useEffect(() => {
     let active = true;
+    let loaded = false;
     let map: import('maplibre-gl').Map | undefined;
     const element = container.current;
     if (!element) return;
+    setStatus('Loading map…');
     const fail = () => { if (active) setStatus('The map could not load.'); };
     const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
       ? 'The map is taking longer than expected.'
@@ -115,19 +150,21 @@ export function OpenFreeMap({
       map.on('click', () => {
         onPressRef.current?.();
       });
-      map.on('error', () => { if (!map?.isStyleLoaded()) fail(); });
+      map.on('error', () => { if (!loaded && !map?.isStyleLoaded()) fail(); });
       map.once('load', () => {
-        if (!map || !active) return;
-        if (route) {
-          map.addSource('itinerary', route.sources.itinerary);
-          const layer = route.layers.find((entry) => entry.id === 'route');
-          if (layer) map.addLayer(layer);
-        }
-        setStatus('');
+        loaded = true;
+        if (active) setStatus('');
       });
     }).catch(fail);
-    return () => { active = false; clearTimeout(timeout); mapRef.current = undefined; map?.remove(); };
-  }, [attribution, interactive, route]);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = undefined;
+      mapRef.current = undefined;
+      map?.remove();
+    };
+  }, [attribution, interactive]);
   return (
     <>
       {status && fallback}

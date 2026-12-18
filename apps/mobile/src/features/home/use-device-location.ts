@@ -1,4 +1,11 @@
-import { getForegroundPermissionsAsync, requestForegroundPermissionsAsync, watchPositionAsync, Accuracy, type LocationSubscription } from 'expo-location';
+import {
+  getForegroundPermissionsAsync,
+  getLastKnownPositionAsync,
+  requestForegroundPermissionsAsync,
+  watchPositionAsync,
+  Accuracy,
+  type LocationSubscription,
+} from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -10,6 +17,10 @@ export function useDeviceLocation(enabled: boolean) {
     if (!enabled) return;
     let active = true;
     let subscription: LocationSubscription | undefined;
+    function publish(longitude: number, latitude: number) {
+      if (!active) return;
+      setLocation((previous) => previous?.[0] === longitude && previous[1] === latitude ? previous : [longitude, latitude]);
+    }
 
     async function start() {
       let permission = await getForegroundPermissionsAsync();
@@ -22,8 +33,11 @@ export function useDeviceLocation(enabled: boolean) {
         setLocation(undefined);
         return;
       }
-      const watch = await watchPositionAsync({ accuracy: Accuracy.High, distanceInterval: 5 }, ({ coords }) => {
-        if (active) setLocation([coords.longitude, coords.latitude]);
+      const lastKnown = await getLastKnownPositionAsync();
+      if (!active) return;
+      if (lastKnown) publish(lastKnown.coords.longitude, lastKnown.coords.latitude);
+      const watch = await watchPositionAsync({ accuracy: Accuracy.Balanced, distanceInterval: 5 }, ({ coords }) => {
+        publish(coords.longitude, coords.latitude);
       }, () => { if (active) setLocation(undefined); });
       if (active) subscription = watch;
       else watch.remove();

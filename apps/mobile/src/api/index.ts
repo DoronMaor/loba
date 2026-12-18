@@ -48,7 +48,7 @@ export const mockApi = {
   },
   async planTrip(destinationId = 'rothschild'): Promise<Trip> {
     const destination = places.find((place) => place.id === destinationId) ?? places[4];
-    const stops = [...new Set(['Jabotinsky St.', 'Azrieli Center', destination.name])];
+    const stops = [...new Set(['Herzl St.', 'Weizmann Institute', destination.name])];
     return { id: 'demo-' + destination.id, destination: { ...destination }, minutes: 24, line: '51', origin: currentLocation.name, stops };
   },
   async getProfile() {

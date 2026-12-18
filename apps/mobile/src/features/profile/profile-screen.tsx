@@ -2,7 +2,9 @@ import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { StyleSheet, Switch, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { useMorph } from '@/animations/use-morph';
 import { mockApi } from '@/api';
 import { BackButton } from '@/components/back-button';
 import { Wordmark } from '@/components/brand/wordmark';
@@ -14,6 +16,7 @@ type Profile = Awaited<ReturnType<typeof mockApi.getProfile>>;
 export function ProfileScreen() {
   const [profile, setProfile] = useState<Profile>();
   const [notice, setNotice] = useState<string>();
+  const morph = useMorph();
   useFocusEffect(useCallback(() => {
     let active = true;
     void mockApi.getProfile().then((value) => { if (active) setProfile(value); });
@@ -68,7 +71,7 @@ export function ProfileScreen() {
         <Preference label="Language" value="English" onPress={() => setNotice('This preview is in English.')} />
         <Preference label="Privacy & data" onPress={() => router.push('/profile/privacy')} />
         <Preference label="Help & feedback" onPress={() => setNotice('Help and feedback are not connected in this preview.')} />
-        {notice && <Text accessibilityLiveRegion="polite" style={styles.subtitle}>{notice}</Text>}
+        {notice && <Animated.Text entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.subtitle}>{notice}</Animated.Text>}
     </Screen>
   );
 }

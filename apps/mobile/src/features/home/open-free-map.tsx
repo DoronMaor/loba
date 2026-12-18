@@ -1,11 +1,13 @@
 import { Component, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { Animated, Easing, StyleSheet, TurboModuleRegistry, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { BusStopSign } from '@/components/bus-stop-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { getThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
+import { useDeviceHeading } from './use-device-heading';
+import { useReducedMotion } from '@/animations/motion-preferences';
 
 class MapBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -46,24 +48,79 @@ const StopMarkers = memo(function StopMarkers({
         <Marker
           key={stop.id}
           lngLat={stop.coordinates}
-          onPress={() => onSelect(stop.id)}
+          onPress={stop.busLine ? undefined : () => onSelect(stop.id)}
         >
           <View
             accessible
-            accessibilityRole="button"
-            accessibilityLabel={`Sample stop near ${stop.name}`}
-            accessibilityState={{ selected: selectedStopId === stop.id }}
+            accessibilityRole={stop.busLine ? undefined : 'button'}
+            accessibilityLabel={stop.busLine ? stop.name : `Sample stop near ${stop.name}`}
+            accessibilityState={stop.busLine ? undefined : { selected: selectedStopId === stop.id }}
             style={[
               { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
               selectedStopId === stop.id && { transform: [{ scale: 1.15 }] },
+              stop.busLine && { width: 36, height: 25, borderRadius: 8, backgroundColor: '#25583e', borderWidth: 2, borderColor: '#fff' },
             ]}
           >
-            <BusStopSign />
+            {stop.busLine ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
           </View>
         </Marker>
       ))}
     </>
   );
+});
+
+function LocationMarker({ Marker, coordinates, showHeading }: {
+  Marker: MapLibre['Marker'];
+  coordinates: [number, number];
+  showHeading: boolean;
+}) {
+  const heading = useDeviceHeading(showHeading);
+  const reducedMotion = useReducedMotion();
+  const [angle] = useState(() => new Animated.Value(0));
+  const [rotation] = useState(() => angle.interpolate({
+    inputRange: [-360, 360], outputRange: ['-360deg', '360deg'],
+  }));
+  const previousHeading = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (heading === undefined) {
+      previousHeading.current = undefined;
+      return;
+    }
+    const previous = previousHeading.current;
+    const wrapped = ((previous ?? heading) % 360 + 360) % 360;
+    const target = (previous ?? heading) + ((heading - wrapped + 540) % 360 - 180);
+    previousHeading.current = target;
+    if (previous === undefined || reducedMotion !== false) {
+      angle.setValue(target);
+      return;
+    }
+    const animation = Animated.timing(angle, {
+      toValue: target, duration: 205, useNativeDriver: true, isInteraction: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [angle, heading, reducedMotion]);
+
+  return (
+    <Marker lngLat={coordinates}>
+      <View pointerEvents="none" accessible accessibilityLabel="Your current location" style={styles.location}>
+        {heading !== undefined && (
+          <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: rotation }] }]}>
+            <Svg width="100%" height="100%" viewBox="0 0 78 78">
+              <Path d="M39 39 L11.42 11.42 A39 39 0 0 1 66.58 11.42 Z" fill="#118342" fillOpacity={0.5} />
+            </Svg>
+          </Animated.View>
+        )}
+        <View style={styles.locationDot} />
+      </View>
+    </Marker>
+  );
+}
+
+const styles = StyleSheet.create({
+  location: { width: 78, height: 78, borderRadius: 39, backgroundColor: '#6bc97b55', alignItems: 'center', justifyContent: 'center' },
+  locationDot: { width: 23, height: 23, borderRadius: 12, borderWidth: 3, borderColor: '#fff', backgroundColor: '#141615' },
 });
 
 function NativeMap({
@@ -78,7 +135,7 @@ function NativeMap({
   selectedStopId,
   onSelectStop,
   userLocation,
-  heading,
+  showHeading = false,
   onPress,
   recenterKey,
 }: OpenFreeMapProps & { library: MapLibre }) {
@@ -92,22 +149,6 @@ function NativeMap({
     lastMarkerPress.current = Date.now();
     onSelectStop?.(id);
   }, [onSelectStop]);
-  const smoothedHeading = useRef(new Animated.Value(heading ?? 0)).current;
-  const currentHeading = useRef(heading ?? 0);
-  useEffect(() => {
-    if (heading === undefined) return;
-    const delta = ((heading - currentHeading.current + 540) % 360) - 180;
-    currentHeading.current += delta;
-    Animated.timing(smoothedHeading, {
-      toValue: currentHeading.current,
-      duration: 205,
-      useNativeDriver: true,
-    }).start();
-  }, [heading, smoothedHeading]);
-  const compassRotate = smoothedHeading.interpolate({
-    inputRange: [-360, 360],
-    outputRange: ['-360deg', '360deg'],
-  });
   useEffect(() => {
     let active = true;
     void getThemedMapStyle().then((style) => {
@@ -158,18 +199,7 @@ function NativeMap({
           onSelect={handleStopSelect}
         />
         {Array.isArray(userLocation) && userLocation.length === 2 && (
-          <Marker lngLat={userLocation}>
-            <View pointerEvents="none" accessible accessibilityLabel="Your current location" style={{ width: 78, height: 78, borderRadius: 39, backgroundColor: '#6bc97b55', alignItems: 'center', justifyContent: 'center' }}>
-              {heading !== undefined && (
-                <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: compassRotate }] }]}>
-                  <Svg width="100%" height="100%" viewBox="0 0 78 78">
-                    <Path d="M39 39 L11.42 11.42 A39 39 0 0 1 66.58 11.42 Z" fill="#118342" fillOpacity={0.5} />
-                  </Svg>
-                </Animated.View>
-              )}
-              <View style={{ width: 23, height: 23, borderRadius: 12, borderWidth: 3, borderColor: '#fff', backgroundColor: '#141615' }} />
-            </View>
-          </Marker>
+          <LocationMarker Marker={Marker} coordinates={userLocation} showHeading={showHeading} />
         )}
       </Map>}
       {status && !fallback && <OpenFreeMapStatus message={status} />}

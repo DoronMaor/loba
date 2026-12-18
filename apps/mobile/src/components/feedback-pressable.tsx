@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, type PressableProps } from 'react-native';
 
 import { useReducedMotion } from '@/animations/motion-preferences';
@@ -15,7 +15,7 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
   const [size, setSize] = useState<keyof typeof feedback>('regular');
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const reducedMotion = useReducedMotion();
   const hasStyleFn = typeof style === 'function';
 
@@ -41,8 +41,10 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
 
   const base = hasStyleFn ? style({ pressed, hovered }) : style;
   const transform = StyleSheet.flatten(base)?.transform;
-  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, feedback[size].scale] });
-  const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, props.disabled ? 1 : feedback[size].opacity] });
+  const { scale, opacity } = useMemo(() => ({
+    scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, feedback[size].scale] }),
+    opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, props.disabled ? 1 : feedback[size].opacity] }),
+  }), [progress, size, props.disabled]);
 
   return (
     <MotionPressable

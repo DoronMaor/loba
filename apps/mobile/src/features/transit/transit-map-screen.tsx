@@ -16,7 +16,7 @@ export function TransitMapScreen({ children, map, favorite, onFavorite, kind }: 
   const { top, bottom } = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
-      <HomeMap />
+      <HomeMap interactive={false} />
       <ScrollView contentContainerStyle={[styles.page, { paddingTop: top + 8, paddingBottom: bottom }]}>
         <View style={styles.mapHeader}>
           <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />

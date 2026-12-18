@@ -1,7 +1,7 @@
 import { buttons, colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -24,25 +24,40 @@ export function PreviewMap({ geometry = [] }: { geometry?: { path: string; kind:
   );
 }
 
-export function PlanningTop({ children, inline = false }: { children: ReactNode; inline?: boolean }) {
+export function PlanningTop({ children, inline = false, style }: { children: ReactNode; inline?: boolean; style?: StyleProp<ViewStyle> }) {
   const { top } = useSafeAreaInsets();
-  return <View style={[styles.top, { top: inline ? undefined : top + 16 }, inline && styles.inlineTop, inline && { marginTop: top + 3 }]}>{children}</View>;
+  return <View style={[styles.top, { top: inline ? undefined : top + 16 }, inline && styles.inlineTop, inline && { marginTop: top + 3 }, style]}>{children}</View>;
 }
 
 export function PlanningButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <FeedbackPressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={[styles.button, disabled && { opacity: 0.45 }]}><Text style={styles.buttonText}>{label}</Text></FeedbackPressable>;
+  return (
+    <FeedbackPressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={[styles.button, disabled && styles.disabledButton]}>
+      <Text style={[styles.buttonText, disabled && styles.disabledButtonText]}>{label}</Text>
+    </FeedbackPressable>
+  );
 }
 
 const savedPlaceLabels = ['Home', 'Work'] as const;
 export type SavedPlaceLabel = (typeof savedPlaceLabels)[number];
 
-export function SavedPlaceShortcuts({ field, selectedId, onSelect }: {
+export function SavedPlaceShortcuts({ field, selectedId, onSelect, onCurrentLocation }: {
   field: 'origin' | 'destination';
   selectedId?: string;
   onSelect: (label: SavedPlaceLabel) => void;
+  onCurrentLocation?: () => void;
 }) {
   return (
     <View style={styles.savedPlaces}>
+      {onCurrentLocation && (
+        <FeedbackPressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedId === 'current-location' }}
+          style={[styles.savedChip, selectedId === 'current-location' && styles.savedChipSelected]}
+          onPress={onCurrentLocation}
+        >
+          <Text style={[styles.savedLabel, selectedId === 'current-location' && styles.savedLabelSelected]}>Current location</Text>
+        </FeedbackPressable>
+      )}
       {savedPlaceLabels.map((label) => {
         const selected = selectedId === label.toLowerCase();
         return (
@@ -74,4 +89,6 @@ const styles = StyleSheet.create({
   inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
   button: buttons.primary,
   buttonText: typography.buttonLabel,
+  disabledButton: { backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.borderSoft },
+  disabledButtonText: { color: colors.inkMuted },
 });

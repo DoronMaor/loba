@@ -19,8 +19,13 @@ function NewRideSheetContent({ height, onDismiss }: { height: number; onDismiss:
   const shift = useRef(new Animated.Value(0)).current;
   const [closing, setClosing] = useState(false);
   const keyboardScope = useRef<ComponentRef<typeof View>>(null);
+  const backAction = useRef<(() => boolean) | null>(null);
   const dismiss = useCallback(() => setClosing(true), []);
-  useSheetKeyboard(keyboardScope, dismiss);
+  const handleBack = useCallback(() => {
+    if (!backAction.current?.()) dismiss();
+    return true;
+  }, [dismiss]);
+  useSheetKeyboard(keyboardScope, handleBack);
   const [expanded, setExpanded] = useState(false);
   const reducedMotion = useReducedMotion();
   const restingHeight = Math.min(height * 0.8, Math.max(440, height * 0.68));
@@ -78,12 +83,9 @@ function NewRideSheetContent({ height, onDismiss }: { height: number; onDismiss:
   }, [closing, onDismiss, progress, reducedMotion]);
 
   useFocusEffect(useCallback(() => {
-    const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      setClosing(true);
-      return true;
-    });
+    const back = BackHandler.addEventListener('hardwareBackPress', handleBack);
     return () => back.remove();
-  }, []));
+  }, [handleBack]));
 
   return (
     <View pointerEvents="box-none" style={styles.overlay}>
@@ -98,7 +100,7 @@ function NewRideSheetContent({ height, onDismiss }: { height: number; onDismiss:
       >
         <Animated.View style={{ transform: [{ translateY: shift }] }}>
           <View ref={keyboardScope} style={[styles.panel, { height: panelHeight }]}>
-            <PlanningScreen inSheet onExpandedChange={setExpanded} onClose={dismiss} />
+            <PlanningScreen inSheet onExpandedChange={setExpanded} onClose={dismiss} backActionRef={backAction} />
           </View>
           <View pointerEvents="none" style={[styles.extension, { height }]} />
         </Animated.View>

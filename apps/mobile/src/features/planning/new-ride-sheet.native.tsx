@@ -6,10 +6,21 @@ import { PlanningScreen } from './planning-screen';
 
 export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolean; height: number; onDismiss: () => void }) {
   const sheet = useRef<BottomSheet>(null);
+  const backAction = useRef<(() => boolean) | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [session, setSession] = useState(0);
   const snapPoints = useMemo(() => [Math.min(height * 0.8, Math.max(440, height * 0.68)), '100%'], [height]);
   const animationConfigs = useBottomSheetTimingConfigs({ duration: 140 });
   const dismiss = useCallback(() => sheet.current?.close(), []);
+  const handleBack = useCallback(() => {
+    if (!backAction.current?.()) dismiss();
+    return true;
+  }, [dismiss]);
+  const handleClose = useCallback(() => {
+    setExpanded(false);
+    setSession((value) => value + 1);
+    onDismiss();
+  }, [onDismiss]);
   const renderBackdrop = useCallback((props: BottomSheetBackdropProps) => (
     <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.07} pressBehavior="close">
       <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel="Dismiss new ride" />
@@ -26,19 +37,16 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
 
   useFocusEffect(useCallback(() => {
     if (!open) return;
-    const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      dismiss();
-      return true;
-    });
+    const back = BackHandler.addEventListener('hardwareBackPress', handleBack);
     return () => back.remove();
-  }, [dismiss, open]));
+  }, [handleBack, open]));
 
   return (
     <View
       pointerEvents={open ? 'auto' : 'none'}
       style={styles.overlay}
       accessibilityViewIsModal={open}
-      onAccessibilityEscape={dismiss}
+      onAccessibilityEscape={handleBack}
     >
       <BottomSheet
         ref={sheet}
@@ -52,9 +60,9 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
         keyboardBlurBehavior="restore"
         backdropComponent={renderBackdrop}
         backgroundStyle={styles.background}
-        onClose={onDismiss}
+        onClose={handleClose}
       >
-        <PlanningScreen inSheet nativeSheet onExpandedChange={setExpanded} onClose={dismiss} />
+        <PlanningScreen key={session} inSheet nativeSheet onExpandedChange={setExpanded} onClose={dismiss} backActionRef={backAction} />
       </BottomSheet>
     </View>
   );
