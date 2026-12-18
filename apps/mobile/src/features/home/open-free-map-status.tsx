@@ -1,0 +1,27 @@
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { FeedbackPressable } from '@/components/feedback-pressable';
+
+export function OpenFreeMapStatus({ message }: { message: string }) {
+  return (
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.overlay]}>
+      <View style={styles.card}>
+        <Text accessibilityLiveRegion="polite" style={styles.message}>{message}</Text>
+        <FeedbackPressable
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL('https://openfreemap.org/quick_start/')}
+          style={styles.link}
+        >
+          <Text style={styles.linkText}>Open map demo in browser</Text>
+        </FeedbackPressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: { alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { maxWidth: 300, backgroundColor: '#fff', borderRadius: 16, padding: 16 },
+  message: { color: '#213329', fontSize: 15 },
+  link: { minHeight: 48, justifyContent: 'center' },
+  linkText: { color: '#286444', fontWeight: '700' },
+});

@@ -1,0 +1,33 @@
+# Mobile frontend standards
+
+loba targets Expo SDK 58, React Native, and web. The current app uses fixture API adapters and illustrated maps. Use the same rider flows on each platform and allow platform-appropriate keyboard, gesture, and accessibility behavior.
+
+## Code
+
+- Keep Expo Router files in `src/app/` thin. Features own screen state and presentation, shared components own repeated controls, and `src/api/` owns the interface for backend data. [Expo Router source layout](https://docs.expo.dev/router/reference/src-directory/)
+- Keep frequent animation frames on transforms and opacity. Keep the position and animation values outside React state. Resize layout once for a sheet transition, and translate the panel into place. Stop ongoing animations when the owning view leaves focus. [React Native performance](https://reactnative.dev/docs/performance.html) · [Reanimated performance](https://docs.swmansion.com/react-native-reanimated/docs/guides/performance/)
+- Use the app-wide motion preference for functional motion. The Home location dot stays still while its halo fades out and back in. A directional wedge follows usable device compass readings. Preserve informative states and immediate feedback with reduced motion enabled. [Apple Motion](https://developer.apple.com/design/human-interface-guidelines/motion) · [WCAG guidance on moving content](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)
+- Use stable IDs and virtualized lists for large results. Measure before replacing FlatList or adding memoization broadly. Run performance checks in a release build on physical hardware. Expo export verifies bundling and TypeScript checks contracts. Device profiling verifies frame pacing. [React Native list optimization](https://reactnative.dev/docs/optimizing-flatlist-configuration) · [React Native performance](https://reactnative.dev/docs/performance.html)
+
+## Rider experience
+
+- Keep Home interactive for quick stop previews. Open the full stop only through a deliberate action. Keep New Ride a dismissible, task-focused sheet with the origin and destination preserved between its form and pickers. [Apple Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
+- Target a comfortable hit area of at least 44 points on iOS and 48 dp on Android for key actions. Keep selected, disabled, and loading states legible without relying on color alone. Check large fonts, mixed-direction text, and screen reader announcements. [Apple Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) · [Android accessibility](https://developer.android.com/guide/topics/ui/accessibility/apps)
+- On web, keep tab focus inside an open modal, support Escape, and restore focus when it closes. Verify arrow-key behavior for actual tab strips. For route timing, distinguish schedule from live estimates, and preserve the selected route when going back. [ARIA dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) · [ARIA tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/)
+
+## Free, open-source libraries
+
+| Library | When to use it |
+| --- | --- |
+| Expo Router and core Animated | Already in use for navigation and simple motion. Keep these for stable flows and straightforward feedback. [Expo animation guidance](https://docs.expo.dev/develop/user-interface/animation/) |
+| Reanimated and React Native Gesture Handler | SDK-compatible versions run the native sheet gestures and Home stop preview animation. [Expo Reanimated](https://docs.expo.dev/versions/latest/sdk/reanimated/) · [Expo gestures](https://docs.expo.dev/tutorial/gestures/) |
+| Gorhom Bottom Sheet | Runs native New Ride with drag dismissal, snap points, and integrated scrolling and text input. Run the keyboard and back-navigation checks on the built app. [Project](https://github.com/gorhom/react-native-bottom-sheet) · [Configuration](https://ui.gorhom.dev/components/bottom-sheet/props/) |
+| Expo Haptics | Confirms an explicit place selection on native. [Expo Haptics](https://docs.expo.dev/versions/latest/sdk/haptics/) |
+| Expo Image | Loads the bundled My Rides empty-state illustration. UI icons remain vector components. [Expo Image](https://docs.expo.dev/versions/latest/sdk/image/) |
+| FlashList | Recycles rows in transit search. Assess on a physical device with realistic result counts. [FlashList](https://shopify.github.io/flash-list/docs/) |
+| TanStack Query | Caches transit and planning search through the local API adapters with native focus handling. [TanStack Query React Native guide](https://tanstack.com/query/latest/docs/framework/react/react-native) |
+| MapLibre | Renders OpenFreeMap Positron with loba’s muted green and off-white palette for Home, Explore map, planning, route previews, transit details, active rides, and profile. Home centers on the device position when foreground location is available and anchors the simulated transit overlay to its demo area. Existing illustrated maps provide a fallback when the basemap cannot load. [MapLibre Expo setup](https://maplibre.org/maplibre-react-native/docs/setup/expo/) · [OpenFreeMap quick start](https://openfreemap.org/quick_start/) |
+| React Native Testing Library and Maestro | Cover accessible names and component states with Testing Library. Cover Home, New Ride, search, and back navigation on a native build with Maestro. [Expo unit testing](https://docs.expo.dev/develop/unit-testing/) · [Expo Maestro guide](https://docs.expo.dev/tutorial/cicd/e2e-tests/) |
+
+Before adopting a dependency, verify Expo SDK compatibility and test the exact platform behavior it will replace. Profile Home stop previews, sheet expansion, keyboard dismissal, long search lists, and the active ride screen in release mode. Include TalkBack, VoiceOver, reduced motion, keyboard-only web navigation, and interrupted transitions in the checks.
+

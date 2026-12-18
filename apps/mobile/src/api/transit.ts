@@ -1,0 +1,237 @@
+import { mockApi } from './index';
+
+const schedule = [
+  { time: '20:42', expected: '20:44', status: '+2 min', line: '51' },
+  { time: '20:52', expected: '20:52', status: 'On time', line: '66' },
+  { time: '21:02', expected: '21:07', status: '+5 min', line: '82' },
+  { time: '21:12', expected: '21:12', status: 'Scheduled', line: '51' },
+  { time: '21:24', expected: '21:24', status: 'Scheduled', line: '164' },
+  { time: '21:36', expected: '21:36', status: 'Scheduled', line: '25' },
+];
+
+type MapPoint = { x: number; y: number };
+
+export type ApproachingBus = {
+  id: string;
+  color: string;
+  position: MapPoint;
+  route: MapPoint[];
+  destination: string;
+  scheduledDeparture: string;
+  expectedDeparture: string;
+  status: string;
+};
+
+export type TransitDeparture = (typeof schedule)[number];
+
+export type TransportMode = 'bus' | 'train' | 'lightRail';
+export type TransitSearchKind = 'lines' | 'stations';
+
+interface Line {
+  id: string;
+  from: string;
+  to: string;
+  color: string;
+  mode?: TransportMode;
+  operator?: string;
+}
+
+const lines: Line[] = [
+  { id: '51', from: 'Petah Tikva', to: 'Tel Aviv', color: '#3366b5' },
+  { id: '66', from: 'Petah Tikva', to: 'Carmelit Terminal', color: '#376eb7' },
+  { id: '82', from: 'Petah Tikva', to: 'Tel Aviv University', color: '#365ca3' },
+  { id: '164', from: 'Bnei Brak', to: 'Rishon LeZion', color: '#3763aa' },
+  { id: '25', from: 'Bnei Brak', to: 'Tel Aviv', color: '#406ca7' },
+  { id: 'R1', from: 'Petah Tikva', to: 'Bat Yam', color: '#ab324c', mode: 'lightRail', operator: 'Dankal' },
+  { id: 'RE1', from: 'Herzliya', to: 'Jerusalem Yitzhak Navon', color: '#476275', mode: 'train', operator: 'Israel Railways' },
+];
+
+interface Stop {
+  id: string;
+  name: string;
+  detail: string;
+  minutes: number;
+  number: string;
+  mode: TransportMode;
+  lineIds: string[];
+}
+
+const stops: Stop[] = [
+  { id: 'central', name: 'Central Station', detail: 'Origin terminal', minutes: 0, number: '31840', mode: 'bus', lineIds: ['51', '66', '82'] },
+  { id: 'rothschild', name: 'Pinsker / Rothschild', detail: '0.8 km · 3 min', minutes: 2, number: '31842', mode: 'bus', lineIds: ['51', '66', '82'] },
+  { id: 'jabotinsky', name: 'Jabotinsky / Rothschild', detail: '1.4 km · 6 min', minutes: 5, number: '31844', mode: 'bus', lineIds: ['51', '66', '164'] },
+  { id: 'beilinson', name: 'Beilinson Hospital', detail: '2.1 km · 9 min', minutes: 8, number: '31846', mode: 'bus', lineIds: ['51', '66'] },
+  { id: 'geha', name: 'Geha Junction', detail: '3.8 km · 12 min', minutes: 11, number: '31848', mode: 'bus', lineIds: ['51', '82', '25'] },
+  { id: 'azrieli', name: 'Azrieli Center', detail: '9.4 km · 30 min', minutes: 21, number: '31850', mode: 'bus', lineIds: ['51', '82', '164'] },
+  { id: 'savidor-rail', name: 'Tel Aviv Savidor Center', detail: 'Tel Aviv', minutes: 0, number: '3700', mode: 'train', lineIds: ['RE1'] },
+  { id: 'hashalom-rail', name: 'Tel Aviv HaShalom', detail: 'Tel Aviv', minutes: 5, number: '4600', mode: 'train', lineIds: ['RE1'] },
+  { id: 'geha-light-rail', name: 'Geha Light Rail', detail: 'Bnei Brak', minutes: 0, number: '9120', mode: 'lightRail', lineIds: ['R1'] },
+  { id: 'shaul-light-rail', name: 'Sha’ul HaMelekh', detail: 'Tel Aviv', minutes: 10, number: '9210', mode: 'lightRail', lineIds: ['R1'] },
+];
+
+const vehicles = [
+  { id: '1032', next: 'Geha Junction', status: '+5 min', stop: 19, speed: 21, updated: 8 },
+  { id: '1048', next: 'Beilinson Hospital', status: 'On time', stop: 12, speed: 34, updated: 4 },
+  { id: '1051', next: 'Pinsker / Rothschild', status: '+2 min', stop: 3, speed: 18, updated: 12 },
+];
+
+const arrivals = [
+  { line: '51', name: 'Tel Aviv Central Station', via: 'Geha · Azrieli', minutes: 2, catchability: 'Likely missed', next: 12 },
+  { line: '66', name: 'Carmelit Terminal', via: 'Bnei Brak · Ramat Gan', minutes: 6, catchability: '2 min spare', next: 16 },
+  { line: '82', name: 'Tel Aviv University', via: 'Geha · University', minutes: 9, catchability: '5 min spare', next: 22 },
+];
+
+const oppositeArrivals = [
+  { line: '51', name: 'Petah Tikva Central Station', via: 'Jabotinsky · Pinsker', minutes: 5, catchability: '1 min spare', next: 15 },
+  { line: '66', name: 'Petah Tikva Central Station', via: 'Bnei Brak · Beilinson', minutes: 8, catchability: '4 min spare', next: 18 },
+];
+
+const oppositeDestinations = [
+  { name: 'Petah Tikva', detail: 'Pinsker · Central Station', lines: ['51', '66'], minutes: 5 },
+];
+
+const destinations = [
+  { name: 'Tel Aviv', detail: 'Azrieli · Carmelit · University', lines: ['51', '66', '82'], minutes: 6 },
+  { name: 'Ramat Gan', detail: 'Bursa · Jabotinsky', lines: ['66', '51'], minutes: 6 },
+  { name: 'Bnei Brak', detail: 'Geha · City center', lines: ['82', '25'], minutes: 9 },
+];
+
+type SearchLine = ReturnType<typeof lineResult>;
+type SearchStation = ReturnType<typeof stationResult>;
+export type TransitSearchResult = SearchLine | SearchStation;
+
+const recentIds: Record<TransitSearchKind, string[]> = { lines: [], stations: [] };
+
+function lineResult(line: Line) {
+  return { ...line, kind: 'lines' as const, mode: line.mode ?? 'bus', operator: line.operator ?? 'Dan' };
+}
+
+function stationResult(stop: Stop) {
+  return {
+    id: stop.id, kind: 'stations' as const, name: stop.name, number: stop.number, mode: stop.mode,
+    lines: stop.lineIds.flatMap((id) => {
+      const line = lines.find((item) => item.id === id);
+      return line ? [{ id, color: line.color }] : [];
+    }),
+  };
+}
+
+function searchRecords(kind: TransitSearchKind): TransitSearchResult[] {
+  return kind === 'lines' ? lines.map(lineResult) : stops.map(stationResult);
+}
+
+function matches(fields: string[], query: string) {
+  const haystack = fields.join(' ').toLocaleLowerCase();
+  return query.split(/\s+/).every((word) => haystack.includes(word));
+}
+
+export function getTransitServiceDay(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  const read = (type: 'year' | 'month' | 'day') => parts.find((part) => part.type === type)?.value;
+  return [read('year'), read('month'), read('day')].join('-');
+}
+
+export const transitApi = {
+  getStationApproachingBuses(id: string, elapsedSeconds = 0): ApproachingBus[] {
+    const mapStop = mockApi.getHomeMap().find((stop) => stop.id === id);
+    const stop = stops.find((entry) => entry.id === id);
+    if (!mapStop || stop?.mode !== 'bus') return [];
+
+    const station = { x: parseFloat(mapStop.x), y: parseFloat(mapStop.y) };
+    const busLines = lines.filter((line) => (line.mode ?? 'bus') === 'bus' && stop.lineIds.includes(line.id));
+    return busLines.map((line, index) => {
+      const offset = index - (busLines.length - 1) / 2;
+      const approachY = station.y + (station.y < 32 ? 18 : -21);
+      const start = { x: 50 + offset * 19, y: approachY + offset * 4 };
+      const turn = { x: station.x + (50 - station.x) * 0.28 + offset * 4, y: approachY + (station.y - approachY) * 0.58 };
+      const progress = ((elapsedSeconds + index * 7 + 3) % 34) / 34;
+      const firstLeg = progress < 0.55;
+      const from = firstLeg ? start : turn;
+      const to = firstLeg ? turn : station;
+      const fraction = firstLeg ? progress / 0.55 : (progress - 0.55) / 0.45;
+      const position = {
+        x: from.x + (to.x - from.x) * fraction,
+        y: from.y + (to.y - from.y) * fraction,
+      };
+      const departure = schedule.find((entry) => entry.line === line.id);
+      return {
+        id: line.id, color: line.color, destination: line.to, position,
+        route: firstLeg ? [position, turn, station] : [position, station],
+        scheduledDeparture: departure?.time ?? 'Unavailable',
+        expectedDeparture: departure?.expected ?? 'Unavailable',
+        status: departure?.status ?? 'Unavailable',
+      };
+    });
+  },
+  getStationPreview(id: string) {
+    const station = transitApi.getStation(id);
+    if (!station) return undefined;
+    const departures = [...station.arrivals].sort((first, second) => first.minutes - second.minutes).slice(0, 2)
+      .map((entry) => ({
+        line: entry.line, destination: entry.name, minutes: entry.minutes,
+        color: lines.find((line) => line.id === entry.line)?.color ?? '#286444',
+      }));
+    return { id: station.id, name: station.name, number: station.number, departures };
+  },
+  getStationTimetable(id: string, serviceDay: string, opposite = false, lineId?: string): TransitDeparture[] {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDay)) return [];
+    const today = getTransitServiceDay();
+    if (serviceDay < today) return [];
+    const station = transitApi.getStation(id, opposite);
+    if (!station) return [];
+    const entries = station.schedule.filter((entry) => station.lineIds.includes(entry.line) && (!lineId || entry.line === lineId));
+    return serviceDay === today ? entries : entries.map((entry) => ({
+      ...entry, expected: entry.time, status: 'Scheduled',
+    }));
+  },
+  search(kind: TransitSearchKind, query: string): TransitSearchResult[] {
+    const filter = query.trim().toLocaleLowerCase();
+    if (!filter) return [];
+    return searchRecords(kind).filter((entry) => entry.kind === 'lines'
+      ? matches([entry.id, entry.from, entry.to, entry.operator], filter)
+      : matches([entry.name, entry.number, ...entry.lines.map((line) => line.id)], filter));
+  },
+  getRecentSearches(kind: TransitSearchKind): TransitSearchResult[] {
+    const records = searchRecords(kind);
+    return recentIds[kind].flatMap((id) => records.filter((entry) => entry.id === id));
+  },
+  rememberSearch(kind: TransitSearchKind, id: string): void {
+    if (!searchRecords(kind).some((entry) => entry.id === id)) return;
+    recentIds[kind] = [id, ...recentIds[kind].filter((recent) => recent !== id)].slice(0, 8);
+  },
+  listLines(query: string) {
+    const filter = query.trim().toLowerCase();
+    return lines.filter((line) => [line.id, line.from, line.to].some((text) => text.toLowerCase().includes(filter)));
+  },
+  getLine(id: string) {
+    const line = lines.find((entry) => entry.id === id);
+    const lineStops = stops.filter((stop) => stop.lineIds.includes(id));
+    return line ? {
+      ...lineResult(line),
+      stops: lineStops,
+      mapPoints: lineStops.map((stop, index) => {
+        const progress = lineStops.length === 1 ? 0.5 : index / (lineStops.length - 1);
+        return { stopId: stop.id, x: 45 + progress * 310, y: 133 - progress * 99 + Math.sin(progress * 7) * 18 };
+      }),
+      vehicles: line.mode ? [] : vehicles,
+      schedule: line.mode ? schedule.slice(0, 3).map((entry) => ({ ...entry, line: id })) : schedule,
+    } : undefined;
+  },
+  getStation(id: string, opposite = false) {
+    const station = stops.find((entry) => entry.id === id);
+    if (!station) return undefined;
+    const number = String(Number(station.number) + (opposite ? 1 : 0));
+    const stationLines = station.lineIds.flatMap((lineId) => lines.filter((line) => line.id === lineId));
+    const stationArrivals = station.mode === 'bus'
+      ? (opposite ? oppositeArrivals : arrivals).filter((entry) => station.lineIds.includes(entry.line))
+      : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, catchability: 'On time', next: 16 }));
+    return {
+      ...station, number,
+      arrivals: stationArrivals,
+      destinations: station.mode === 'bus' ? (opposite ? oppositeDestinations : destinations) : stationLines.map((line) => ({ name: opposite ? line.from : line.to, detail: station.name, lines: [line.id], minutes: 6 })),
+      schedule: station.mode === 'bus' ? schedule : schedule.slice(0, 3).map((entry) => ({ ...entry, line: station.lineIds[0] })),
+    };
+  },
+};

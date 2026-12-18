@@ -1,0 +1,101 @@
+import { memo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { OpenFreeMap } from './open-free-map';
+
+const parks = [
+  'M110 82 143 83 178 115 173 139 147 155 121 125 101 112Z',
+  'M23 214Q39 191 57 216L72 241 60 265 14 257Z',
+  'M273 185Q318 163 311 198L285 224 254 213Z',
+  'M0 307 25 320 48 346 43 366 0 374Z',
+  'M328 320 372 303 390 319 390 378 362 395 312 373Z',
+  'M208 483 224 471Q249 484 257 512L238 520 217 507Z',
+  'M0 498 36 504 29 545 0 566Z',
+];
+
+const mainRoads = [
+  'M-20 139Q85 170 156 192T414 267',
+  'M-20 250Q30 251 76 285T170 321Q282 354 410 394',
+  'M-22 377Q68 356 158 354T278 304Q334 273 410 213',
+  'M-20 462 67 492Q122 501 179 518T410 578',
+  'M44 700Q115 570 128 504T160 346Q167 308 195 271T238 183 286-34',
+  'M-20 453Q63 365 113 207T203 145Q222 136 255-26',
+  'M240 704Q266 567 284 496T321 385Q347 349 414 326',
+  'M-15 555Q41 502 84 462T133 437Q158 438 171 395',
+  'M-10 581Q50 575 88 586T205 631 414 556',
+  'M174 105Q236 132 282 116T414 114',
+];
+
+const IllustratedMap = memo(function IllustratedMap() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" viewBox="0 0 390 760" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id="map-fade" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor="#f4f5f1" stopOpacity={0} />
+            <Stop offset="70%" stopColor="#f4f5f1" stopOpacity={0} />
+            <Stop offset="100%" stopColor="#f4f5f1" stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect width={390} height={760} fill="#e5e9e0" />
+        {parks.map((path) => <Path key={path} d={path} fill="#c6e2b8" />)}
+        <G stroke="#f4f5ef" strokeWidth={1.45} fill="none">
+          {Array.from({ length: 26 }, (_, index) => {
+            const x = -100 + index * 25;
+            return <Path key={x} d={`M${x} -20q-25 150-72 301t-58 264l-32 238`} />;
+          })}
+          {Array.from({ length: 31 }, (_, index) => {
+            const y = -85 + index * 28;
+            return <Path key={y} d={`M-20 ${y}q97 32 174 53t272 80`} />;
+          })}
+        </G>
+        <G fill="none" stroke="#fff" strokeWidth={4.6} strokeLinecap="round">
+          {mainRoads.map((path) => <Path key={path} d={path} />)}
+        </G>
+        <Rect width={390} height={760} fill="url(#map-fade)" />
+      </Svg>
+    </View>
+  );
+});
+
+import type { MapStop } from './open-free-map-config';
+
+export const HomeMap = memo(function HomeMap({
+  attribution = true,
+  center,
+  stops,
+  selectedStopId,
+  onSelectStop,
+  userLocation,
+  heading,
+  onPress,
+  recenterKey,
+}: {
+  attribution?: boolean;
+  center?: [number, number];
+  stops?: readonly MapStop[];
+  selectedStopId?: string;
+  onSelectStop?: (id: string) => void;
+  userLocation?: [number, number];
+  heading?: number;
+  onPress?: () => void;
+  recenterKey?: number;
+}) {
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <OpenFreeMap
+        interactive
+        center={center}
+        attribution={attribution}
+        stops={stops}
+        selectedStopId={selectedStopId}
+        onSelectStop={onSelectStop}
+        userLocation={userLocation}
+        heading={heading}
+        onPress={onPress}
+        recenterKey={recenterKey}
+        fallback={<IllustratedMap />}
+      />
+    </View>
+  );
+});

@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "loba",
+    "slug": "loba",
+    "scheme": "loba",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-router",
+      "@maplibre/maplibre-react-native"
+    ],
+    "web": {
+      "output": "single"
+    },
+    "experiments": {
+      "typedRoutes": true
+    },
+    "android": {
+      "package": "com.loba.preview"
+    },
+    "ios": {
+      "bundleIdentifier": "com.loba.preview"
+    }
+  }
+}

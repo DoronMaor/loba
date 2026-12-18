@@ -1,0 +1,19 @@
+appId: com.loba.preview
+name: Plan a ride from Home
+---
+- launchApp
+- assertVisible: "New ride"
+- tapOn:
+    id: "home-new-ride"
+- tapOn:
+    id: "new-ride-destination"
+- assertVisible: "Choose on map"
+- tapOn:
+    id: "destination-home"
+- assertVisible: "Current location"
+- tapOn: "Find routes.*"
+- assertVisible: "Recommended"
+- tapOn:
+    id: "route-recommended"
+- assertVisible: "Start ride"
+
