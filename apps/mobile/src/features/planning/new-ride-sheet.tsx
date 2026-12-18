@@ -9,7 +9,12 @@ import { useSheetKeyboard } from './use-sheet-keyboard';
 const useNativeDriver = Platform.OS !== 'web';
 const settle = Easing.bezier(0.22, 0.75, 0.24, 1);
 
-export function NewRideSheet({ height, onDismiss }: { height: number; onDismiss: () => void }) {
+export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolean; height: number; onDismiss: () => void }) {
+  if (!open) return null;
+  return <NewRideSheetContent height={height} onDismiss={onDismiss} />;
+}
+
+function NewRideSheetContent({ height, onDismiss }: { height: number; onDismiss: () => void }) {
   const progress = useRef(new Animated.Value(0)).current;
   const shift = useRef(new Animated.Value(0)).current;
   const [closing, setClosing] = useState(false);
@@ -43,7 +48,7 @@ export function NewRideSheet({ height, onDismiss }: { height: number; onDismiss:
       shift.setValue(current + delta);
       animation = Animated.timing(shift, {
         toValue: 0,
-        duration: expanded ? 300 : 245,
+        duration: expanded ? 180 : 160,
         easing: settle,
         useNativeDriver,
         isInteraction: false,
@@ -63,7 +68,7 @@ export function NewRideSheet({ height, onDismiss }: { height: number; onDismiss:
     }
     const animation = Animated.timing(progress, {
       toValue: end,
-      duration: closing ? 210 : 320,
+      duration: closing ? 140 : 180,
       easing: closing ? Easing.in(Easing.quad) : settle,
       useNativeDriver,
       isInteraction: false,

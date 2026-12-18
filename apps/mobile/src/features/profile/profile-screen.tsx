@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { mockApi } from '@/api';
+import { BackButton } from '@/components/back-button';
 import { Wordmark } from '@/components/brand/wordmark';
 import { HomeMap } from '@/features/home/home-map';
 
@@ -44,7 +45,7 @@ export function ProfileScreen() {
         </FeedbackPressable>
         <Text accessibilityRole="header" style={styles.section}>Your network</Text>
         <View style={styles.network}>
-          <HomeMap />
+          <HomeMap interactive={false} />
           <Svg width="100%" height="100%" viewBox="0 0 340 105" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
             <Path d="M62 43 210 65 275 43" fill="none" stroke="#2588e8" strokeDasharray="7 5" strokeWidth={3} />
             <Circle cx={62} cy={43} r={8} fill="#245b36" stroke="white" strokeWidth={3} />
@@ -115,7 +116,7 @@ export function PrivacyScreen() {
 }
 
 export function Back({ dark = false }: { dark?: boolean }) {
-  return <FeedbackPressable accessibilityRole="button" accessibilityLabel="Go back" style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/')}><Text style={[styles.chevron, dark && styles.white]}>‹</Text></FeedbackPressable>;
+  return <BackButton floating={false} dark={dark} accessibilityLabel="Go back" />;
 }
 function Preference({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
   return <FeedbackPressable accessibilityRole="button" onPress={onPress} style={styles.preference}><Text style={[styles.rowTitle, styles.grow]}>{label}</Text>{value && <Text style={styles.subtitle}>{value}</Text>}<Text style={styles.arrow}>›</Text></FeedbackPressable>;

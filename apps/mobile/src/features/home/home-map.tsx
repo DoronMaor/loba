@@ -62,6 +62,7 @@ import type { MapStop } from './open-free-map-config';
 
 export const HomeMap = memo(function HomeMap({
   attribution = true,
+  interactive = true,
   center,
   stops,
   selectedStopId,
@@ -72,6 +73,7 @@ export const HomeMap = memo(function HomeMap({
   recenterKey,
 }: {
   attribution?: boolean;
+  interactive?: boolean;
   center?: [number, number];
   stops?: readonly MapStop[];
   selectedStopId?: string;
@@ -82,9 +84,9 @@ export const HomeMap = memo(function HomeMap({
   recenterKey?: number;
 }) {
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View pointerEvents={interactive ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
       <OpenFreeMap
-        interactive
+        interactive={interactive}
         center={center}
         attribution={attribution}
         stops={stops}

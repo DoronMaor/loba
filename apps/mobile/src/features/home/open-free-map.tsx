@@ -1,6 +1,6 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { Animated, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
+import { Animated, Easing, StyleSheet, TurboModuleRegistry, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { BusStopSign } from '@/components/bus-stop-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -29,6 +29,43 @@ function loadMapLibre(): MapLibre | undefined {
   }
 }
 
+const StopMarkers = memo(function StopMarkers({
+  Marker,
+  stops,
+  selectedStopId,
+  onSelect,
+}: {
+  Marker: MapLibre['Marker'];
+  stops?: OpenFreeMapProps['stops'];
+  selectedStopId?: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <>
+      {stops?.filter((stop) => Array.isArray(stop.coordinates) && stop.coordinates.length === 2).map((stop) => (
+        <Marker
+          key={stop.id}
+          lngLat={stop.coordinates}
+          onPress={() => onSelect(stop.id)}
+        >
+          <View
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={`Sample stop near ${stop.name}`}
+            accessibilityState={{ selected: selectedStopId === stop.id }}
+            style={[
+              { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+              selectedStopId === stop.id && { transform: [{ scale: 1.15 }] },
+            ]}
+          >
+            <BusStopSign />
+          </View>
+        </Marker>
+      ))}
+    </>
+  );
+});
+
 function NativeMap({
   library,
   fallback,
@@ -51,6 +88,10 @@ function NativeMap({
   const [mapStyle, setMapStyle] = useState<string>();
   const camera = useRef<CameraRef>(null);
   const lastMarkerPress = useRef(0);
+  const handleStopSelect = useCallback((id: string) => {
+    lastMarkerPress.current = Date.now();
+    onSelectStop?.(id);
+  }, [onSelectStop]);
   const smoothedHeading = useRef(new Animated.Value(heading ?? 0)).current;
   const currentHeading = useRef(heading ?? 0);
   useEffect(() => {
@@ -59,7 +100,7 @@ function NativeMap({
     currentHeading.current += delta;
     Animated.timing(smoothedHeading, {
       toValue: currentHeading.current,
-      duration: 180,
+      duration: 205,
       useNativeDriver: true,
     }).start();
   }, [heading, smoothedHeading]);
@@ -110,29 +151,12 @@ function NativeMap({
             <Layer {...routeLayer} />
           </GeoJSONSource>
         )}
-        {stops?.filter((stop) => Array.isArray(stop.coordinates) && stop.coordinates.length === 2).map((stop) => (
-          <Marker
-            key={stop.id}
-            lngLat={stop.coordinates}
-            onPress={() => {
-              lastMarkerPress.current = Date.now();
-              onSelectStop?.(stop.id);
-            }}
-          >
-            <View
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={`Sample stop near ${stop.name}`}
-              accessibilityState={{ selected: selectedStopId === stop.id }}
-              style={[
-                { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-                selectedStopId === stop.id && { transform: [{ scale: 1.15 }] },
-              ]}
-            >
-              <BusStopSign />
-            </View>
-          </Marker>
-        ))}
+        <StopMarkers
+          Marker={Marker}
+          stops={stops}
+          selectedStopId={selectedStopId}
+          onSelect={handleStopSelect}
+        />
         {Array.isArray(userLocation) && userLocation.length === 2 && (
           <Marker lngLat={userLocation}>
             <View pointerEvents="none" accessible accessibilityLabel="Your current location" style={{ width: 78, height: 78, borderRadius: 39, backgroundColor: '#6bc97b55', alignItems: 'center', justifyContent: 'center' }}>

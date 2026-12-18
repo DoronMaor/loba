@@ -141,7 +141,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
         )}
         <FormScroll key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
-            <View style={styles.row}><Text accessibilityRole="header" style={styles.heading}>New ride</Text><FeedbackPressable accessibilityRole="button" accessibilityLabel="Close new ride" onPress={() => onClose ? onClose() : router.replace('/')}><Text style={styles.close}>×</Text></FeedbackPressable></View>
+            <View style={styles.row}><Text accessibilityRole="header" style={styles.heading}>New ride</Text></View>
             <FeedbackPressable style={styles.field} accessibilityRole="button" onPress={() => search('origin')}><Text style={styles.label}>FROM</Text><View style={styles.originValue}>{origin.id === currentLocation.id && <Icon name="locate" size={17} color="#286444" />}<Text style={styles.value}>{origin.name}</Text></View></FeedbackPressable>
             <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
               <SavedPlaceShortcuts field="origin" selectedId={origin.id} onSelect={(label) => shortcut(label, 'origin')} />

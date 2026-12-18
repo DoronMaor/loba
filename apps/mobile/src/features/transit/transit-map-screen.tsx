@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/back-button';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { HomeMap } from '@/features/home/home-map';
 
@@ -18,9 +19,7 @@ export function TransitMapScreen({ children, map, favorite, onFavorite, kind }: 
       <HomeMap />
       <ScrollView contentContainerStyle={[styles.page, { paddingTop: top + 8, paddingBottom: bottom }]}>
         <View style={styles.mapHeader}>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/search')} style={styles.mapButton}>
-            <Text style={styles.arrow}>‹</Text>
-          </FeedbackPressable>
+          <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={favorite ? 'Remove favorite ' + kind : 'Favorite ' + kind} accessibilityState={{ selected: favorite }} onPress={onFavorite} style={styles.mapButton}>
             <Text style={[styles.favorite, favorite && styles.favoriteActive]}>{favorite ? '★' : '☆'}</Text>
           </FeedbackPressable>

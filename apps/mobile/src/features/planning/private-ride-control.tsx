@@ -34,7 +34,7 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
     }
     const animation = Animated.timing(reveal, {
       toValue,
-      duration: enabled ? 220 : 165,
+      duration: enabled ? 140 : 110,
       easing: enabled ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
       useNativeDriver: false,
       isInteraction: false,

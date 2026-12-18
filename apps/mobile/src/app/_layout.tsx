@@ -7,7 +7,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ApiQueryProvider>
-        <MotionPreferences><Stack screenOptions={{ headerShown: false }} /></MotionPreferences>
+        <MotionPreferences><Stack screenOptions={{ headerShown: false, freezeOnBlur: true }} /></MotionPreferences>
       </ApiQueryProvider>
     </GestureHandlerRootView>
   );

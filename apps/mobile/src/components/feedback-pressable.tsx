@@ -17,6 +17,7 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
   const [hovered, setHovered] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
   const reducedMotion = useReducedMotion();
+  const hasStyleFn = typeof style === 'function';
 
   useEffect(() => {
     if (reducedMotion !== false) {
@@ -26,21 +27,22 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
     return () => progress.stopAnimation();
   }, [progress, reducedMotion]);
   function respond(isPressed: boolean) {
-    setPressed(isPressed);
+    if (hasStyleFn) setPressed(isPressed);
     progress.stopAnimation();
     if (reducedMotion !== false) return;
     Animated.timing(progress, {
       toValue: isPressed ? 1 : 0,
-      duration: isPressed ? 95 : 160,
+      duration: isPressed ? 40 : 80,
       easing: Easing.out(isPressed ? Easing.quad : Easing.cubic),
       useNativeDriver: Platform.OS !== 'web',
       isInteraction: false,
     }).start();
   }
 
-  const base = typeof style === 'function' ? style({ pressed, hovered }) : style;
+  const base = hasStyleFn ? style({ pressed, hovered }) : style;
   const transform = StyleSheet.flatten(base)?.transform;
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, feedback[size].scale] });
+  const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, props.disabled ? 1 : feedback[size].opacity] });
 
   return (
     <MotionPressable
@@ -48,16 +50,17 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         const edge = Math.min(width, height);
-        setSize(edge <= 32 ? 'small' : edge <= 56 ? 'regular' : 'large');
+        const nextSize = edge <= 32 ? 'small' : edge <= 56 ? 'regular' : 'large';
+        if (nextSize !== size) setSize(nextSize);
         onLayout?.(event);
       }}
-      onHoverIn={(event) => { setHovered(true); onHoverIn?.(event); }}
-      onHoverOut={(event) => { setHovered(false); onHoverOut?.(event); }}
+      onHoverIn={(event) => { if (hasStyleFn) setHovered(true); onHoverIn?.(event); }}
+      onHoverOut={(event) => { if (hasStyleFn) setHovered(false); onHoverOut?.(event); }}
       onPressIn={(event) => { respond(true); onPressIn?.(event); }}
       onPressOut={(event) => { respond(false); onPressOut?.(event); }}
       style={[
         base,
-        pressed && !props.disabled && { opacity: feedback[size].opacity },
+        !hasStyleFn && { opacity },
         !props.disabled && typeof transform !== 'string' && { transform: [...(transform ?? []), { scale }] },
       ]}
     />

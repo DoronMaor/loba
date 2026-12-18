@@ -6,6 +6,7 @@ import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { transitApi, type TransitSearchKind, type TransitSearchResult, type TransportMode } from '@/api/transit';
+import { BackButton } from '@/components/back-button';
 import { BusStopSign } from '@/components/bus-stop-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
@@ -80,9 +81,7 @@ export function TransitSearchScreen() {
     <SafeAreaView style={styles.screen}>
       <View style={styles.page}>
         <View style={styles.header}>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={styles.back}>
-            <Text style={styles.chevron}>‹</Text>
-          </FeedbackPressable>
+          <BackButton floating={false} accessibilityLabel="Back to Home" style={styles.back} />
           <Text accessibilityRole="header" style={styles.heading}>Search</Text>
         </View>
         <View style={styles.tabs} accessibilityRole="tablist">

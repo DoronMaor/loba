@@ -1,38 +1,56 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { BackHandler, StyleSheet, View } from 'react-native';
-import BottomSheet, { BottomSheetBackdrop, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import BottomSheet, { BottomSheetBackdrop, useBottomSheetTimingConfigs, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { PlanningScreen } from './planning-screen';
 
-function Backdrop(props: BottomSheetBackdropProps) {
-  return <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.07} />;
-}
-
-export function NewRideSheet({ height, onDismiss }: { height: number; onDismiss: () => void }) {
+export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolean; height: number; onDismiss: () => void }) {
   const sheet = useRef<BottomSheet>(null);
   const [expanded, setExpanded] = useState(false);
   const snapPoints = useMemo(() => [Math.min(height * 0.8, Math.max(440, height * 0.68)), '100%'], [height]);
+  const animationConfigs = useBottomSheetTimingConfigs({ duration: 140 });
   const dismiss = useCallback(() => sheet.current?.close(), []);
+  const renderBackdrop = useCallback((props: BottomSheetBackdropProps) => (
+    <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.07} pressBehavior="close">
+      <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel="Dismiss new ride" />
+    </BottomSheetBackdrop>
+  ), [dismiss]);
+
+  useEffect(() => {
+    if (open) {
+      sheet.current?.snapToIndex(expanded ? 1 : 0);
+    } else {
+      sheet.current?.close();
+    }
+  }, [open, expanded]);
+
   useFocusEffect(useCallback(() => {
+    if (!open) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       dismiss();
       return true;
     });
     return () => back.remove();
-  }, [dismiss]));
+  }, [dismiss, open]));
 
   return (
-    <View style={styles.overlay} accessibilityViewIsModal onAccessibilityEscape={dismiss}>
+    <View
+      pointerEvents={open ? 'auto' : 'none'}
+      style={styles.overlay}
+      accessibilityViewIsModal={open}
+      onAccessibilityEscape={dismiss}
+    >
       <BottomSheet
         ref={sheet}
-        index={expanded ? 1 : 0}
+        index={open ? (expanded ? 1 : 0) : -1}
         snapPoints={snapPoints}
+        animationConfigs={animationConfigs}
         enableDynamicSizing={false}
         enablePanDownToClose
         enableContentPanningGesture
         keyboardBehavior="extend"
         keyboardBlurBehavior="restore"
-        backdropComponent={Backdrop}
+        backdropComponent={renderBackdrop}
         backgroundStyle={styles.background}
         onClose={onDismiss}
       >

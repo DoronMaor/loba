@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { getPreviewRoute, type RouteLeg } from '@/api/planning';
 import { FeedbackPressable } from '@/components/feedback-pressable';
+import { BackButton } from '@/components/back-button';
 import { Icon } from '@/components/icon';
-import { PlanningButton, PlanningTop, PlanningViewport } from './planning-ui';
+import { PlanningButton, PlanningViewport } from './planning-ui';
 import { RouteMapPreview } from './route-map-preview';
 
 type Preview = Awaited<ReturnType<typeof getPreviewRoute>>;
@@ -44,7 +45,7 @@ function TransitLeg({ leg }: { leg: Transit }) {
 
 export function RouteDetailsScreen() {
   const { destinationId, routeId, origin, pickup, dropoff } = useLocalSearchParams<{ destinationId?: string; routeId?: string; origin?: string; pickup?: string; dropoff?: string }>();
-  const { bottom } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const [preview, setPreview] = useState<Preview>();
   const [loading, setLoading] = useState(Boolean(destinationId && routeId));
 
@@ -61,12 +62,7 @@ export function RouteDetailsScreen() {
 
   return (
     <PlanningViewport neutral>
-      <PlanningTop inline>
-        <FeedbackPressable accessibilityRole="button" style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/plan')}>
-          <Text style={styles.stop}>‹  Route options</Text>
-        </FeedbackPressable>
-      </PlanningTop>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: top + 12 }]}>
         {loading && <ActivityIndicator color="#202020" />}
         {!loading && !preview && <Text style={styles.muted}>This route is unavailable. Return to route options to choose another.</Text>}
         {preview && <>
@@ -87,12 +83,12 @@ export function RouteDetailsScreen() {
       {preview && <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>
         <PlanningButton label="Start ride" onPress={() => router.push({ pathname: '/journey', params: { destinationId: preview.trip.destination.id, routeId: preview.route.id, origin: preview.trip.origin, pickup, dropoff } })} />
       </View>}
+      <BackButton fallbackHref="/plan" />
     </PlanningViewport>
   );
 }
 
 const styles = StyleSheet.create({
-  back: { flex: 1, justifyContent: 'center', minHeight: 44 },
   scroll: { flex: 1 },
   content: { padding: 16, gap: 11 },
   map: { height: 182, borderRadius: 17, overflow: 'hidden', backgroundColor: '#e3e8de' },

@@ -14,12 +14,11 @@ export function StopPreview({ stop, bus, onOpen }: {
   onOpen: () => void;
 }) {
   const motion = useSharedValue(0);
-
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (reducedMotion === null) return;
-    motion.value = reducedMotion ? 1 : withTiming(1, { duration: 190, easing: Easing.out(Easing.cubic) });
+    motion.value = reducedMotion ? 1 : withTiming(1, { duration: 140, easing: Easing.out(Easing.cubic) });
   }, [motion, reducedMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({

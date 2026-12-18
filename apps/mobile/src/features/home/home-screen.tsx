@@ -1,12 +1,11 @@
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Linking, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Splash } from '@/animations/splash/splash';
-import { useReducedMotion } from '@/animations/motion-preferences';
 import { mockApi } from '@/api';
 import { transitApi, type ApproachingBus } from '@/api/transit';
 import { BrandBadge } from '@/components/brand/wordmark';
@@ -45,39 +44,12 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [showSplash, setShowSplash] = useState(() => !didPlaySplash);
   const [rideSheetOpen, setRideSheetOpen] = useState(false);
-  const location = useDeviceLocation(!showSplash && !rideSheetOpen);
-  const heading = useDeviceHeading(location !== undefined && !rideSheetOpen);
+  const location = useDeviceLocation(!showSplash);
+  const heading = useDeviceHeading(location !== undefined);
   const mapPoint = location ? projectMapPoint(location) : sampleMapPoint;
   const sampleOffsetX = sampleMapPoint.x - mapPoint.x;
   const sampleOffsetY = sampleMapPoint.y - mapPoint.y;
   const sampleAreaVisible = Math.abs(sampleOffsetX) < width && Math.abs(sampleOffsetY) < height;
-  const reducedMotion = useReducedMotion();
-  const headingRotation = useRef(new Animated.Value(0)).current;
-  const previousHeading = useRef<number | undefined>(undefined);
-  const compassRotation = useMemo(() => headingRotation.interpolate({
-    inputRange: [0, 360], outputRange: ['0deg', '360deg'],
-  }), [headingRotation]);
-
-  useEffect(() => {
-    if (heading === undefined) {
-      previousHeading.current = undefined;
-      return;
-    }
-    const previous = previousHeading.current;
-    const wrappedPrevious = ((previous ?? heading) % 360 + 360) % 360;
-    const target = (previous ?? heading) + ((heading - wrappedPrevious + 540) % 360 - 180);
-    previousHeading.current = target;
-    if (previous === undefined || reducedMotion !== false) {
-      headingRotation.setValue(target);
-      return;
-    }
-    const animation = Animated.timing(headingRotation, {
-      toValue: target, duration: 180, easing: Easing.out(Easing.quad),
-      useNativeDriver: Platform.OS !== 'web', isInteraction: false,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [heading, headingRotation, reducedMotion]);
   const closeRideSheet = useCallback(() => setRideSheetOpen(false), []);
   const [stops] = useState(mockApi.getHomeMap);
   const [selectedStopId, setSelectedStopId] = useState<string>();
@@ -103,6 +75,15 @@ export function HomeScreen() {
     setRecenterKey((n) => n + 1);
   }
 
+  const handleSelectStop = useCallback((id: string) => {
+    setSelectedBus(undefined);
+    setSelectedStopId((previous) => previous === id ? undefined : id);
+  }, []);
+  const handleMapPress = useCallback(() => {
+    setSelectedBus(undefined);
+    setSelectedStopId(undefined);
+  }, []);
+
   return (
     <View style={[styles.screen, { width: screenWidth }]}>
       <StatusBar barStyle={showSplash ? 'light-content' : 'dark-content'} />
@@ -114,16 +95,10 @@ export function HomeScreen() {
               attribution={false}
               stops={sampleAreaVisible ? stops : undefined}
               selectedStopId={selectedStopId}
-              onSelectStop={(id) => {
-                setSelectedBus(undefined);
-                setSelectedStopId((previous) => previous === id && !selectedBus ? undefined : id);
-              }}
+              onSelectStop={handleSelectStop}
               userLocation={location}
               heading={heading}
-              onPress={() => {
-                setSelectedBus(undefined);
-                setSelectedStopId(undefined);
-              }}
+              onPress={handleMapPress}
               recenterKey={recenterKey}
             />
           </View>
@@ -192,7 +167,7 @@ export function HomeScreen() {
         </View>
       </View>
 
-      {rideSheetOpen && <NewRideSheet height={height} onDismiss={closeRideSheet} />}
+      {!showSplash && <NewRideSheet open={rideSheetOpen} height={height} onDismiss={closeRideSheet} />}
       {showSplash && <Splash width={screenWidth} height={height} top={top} onFinish={finishSplash} />}
     </View>
   );

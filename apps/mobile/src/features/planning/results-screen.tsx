@@ -2,14 +2,16 @@ import { RouteMapPreview } from './route-map-preview';
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listPreviewRoutes } from '@/api/planning';
+import { BackButton } from '@/components/back-button';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { PlanningTop, PlanningViewport } from './planning-ui';
+import { PlanningViewport } from './planning-ui';
 
 type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
 
 export function ResultsScreen() {
-
+  const { top } = useSafeAreaInsets();
   const { destinationId, origin, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; origin?: string; pickup?: string; dropoff?: string }>();
   const [preview, setPreview] = useState<Preview>();
   const [pending, setPending] = useState(true);
@@ -31,12 +33,7 @@ export function ResultsScreen() {
 
   return (
     <PlanningViewport neutral>
-      <PlanningTop inline>
-        <FeedbackPressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/plan')} style={styles.back}>
-          <Text style={styles.backText}>‹  New ride</Text>
-        </FeedbackPressable>
-      </PlanningTop>
-      <ScrollView style={styles.list} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.list} contentContainerStyle={[styles.content, { paddingTop: top + 12 }]}>
         {preview && <View pointerEvents="none" style={styles.map}><RouteMapPreview geometry={preview.headlineGeometry} /></View>}
         <Text accessibilityRole="header" style={styles.heading}>{trip?.destination.name ?? 'Route options'}</Text>
         <Text style={styles.muted}>{departure ? departure + ' · ' : ''}Leave now · Sample routes</Text>
@@ -71,13 +68,12 @@ export function ResultsScreen() {
           );
         })}
       </ScrollView>
+      <BackButton fallbackHref="/plan" />
     </PlanningViewport>
   );
 }
 
 const styles = StyleSheet.create({
-  back: { flex: 1, justifyContent: 'center', minHeight: 44 },
-  backText: { color: '#202020', fontSize: 16, fontWeight: '600' },
   list: { flex: 1, minHeight: 0 },
   content: { padding: 16, gap: 11 },
   map: { height: 148, borderRadius: 18, overflow: 'hidden', backgroundColor: '#e3e8de' },
