@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { colors, typography } from '@/theme';
 import { getPreviewRoute, type RouteLeg } from '@/api/planning';
-import { FeedbackPressable } from '@/components/feedback-pressable';
-import { BackButton } from '@/components/back-button';
 import { Icon } from '@/components/icon';
-import { PlanningButton, PlanningViewport } from './planning-ui';
+import { Screen } from '@/components/screen';
+import { PlanningButton } from './planning-ui';
 import { RouteMapPreview } from './route-map-preview';
 
 type Preview = Awaited<ReturnType<typeof getPreviewRoute>>;
@@ -45,7 +44,6 @@ function TransitLeg({ leg }: { leg: Transit }) {
 
 export function RouteDetailsScreen() {
   const { destinationId, routeId, origin, pickup, dropoff } = useLocalSearchParams<{ destinationId?: string; routeId?: string; origin?: string; pickup?: string; dropoff?: string }>();
-  const { top, bottom } = useSafeAreaInsets();
   const [preview, setPreview] = useState<Preview>();
   const [loading, setLoading] = useState(Boolean(destinationId && routeId));
 
@@ -61,42 +59,42 @@ export function RouteDetailsScreen() {
   }, [destinationId, routeId, origin, pickup, dropoff]);
 
   return (
-    <PlanningViewport neutral>
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: top + 12 }]}>
-        {loading && <ActivityIndicator color="#202020" />}
-        {!loading && !preview && <Text style={styles.muted}>This route is unavailable. Return to route options to choose another.</Text>}
-        {preview && <>
-          <View pointerEvents="none" style={styles.map}><RouteMapPreview geometry={preview.route.geometry} /></View>
-          <Text accessibilityRole="header" style={styles.heading}>{preview.trip.destination.name}</Text>
-          <View style={styles.summary}><Text style={styles.duration}>{preview.route.minutes} min</Text><Text style={styles.arrive}>Arrive {preview.route.arrivalAt}</Text></View>
-          <View style={styles.timeline}>
-            <TimelineStop label={preview.trip.origin} time={preview.departuresAt} />
-            {preview.route.legs.map((leg, index) => 'line' in leg ? (
-              <TransitLeg key={index} leg={leg} />
-            ) : (
-              <Text key={index} style={[styles.note, leg.kind === 'transfer' && styles.transfer]}>{leg.label}</Text>
-            ))}
-            <TimelineStop label={preview.trip.destination.name} time={preview.route.arrivalAt} />
-          </View>
-        </>}
-      </ScrollView>
-      {preview && <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>
+    <Screen
+      variant="floating"
+      backFallback="/plan"
+      contentStyle={styles.content}
+      footer={preview ? (
         <PlanningButton label="Start ride" onPress={() => router.push({ pathname: '/journey', params: { destinationId: preview.trip.destination.id, routeId: preview.route.id, origin: preview.trip.origin, pickup, dropoff } })} />
-      </View>}
-      <BackButton fallbackHref="/plan" />
-    </PlanningViewport>
+      ) : undefined}
+    >
+      {loading && <ActivityIndicator color="#202020" />}
+      {!loading && !preview && <Text style={styles.muted}>This route is unavailable. Return to route options to choose another.</Text>}
+      {preview && <>
+        <View pointerEvents="none" style={styles.map}><RouteMapPreview geometry={preview.route.geometry} /></View>
+        <Text accessibilityRole="header" style={styles.heading}>{preview.trip.destination.name}</Text>
+        <View style={styles.summary}><Text style={styles.duration}>{preview.route.minutes} min</Text><Text style={styles.arrive}>Arrive {preview.route.arrivalAt}</Text></View>
+        <View style={styles.timeline}>
+          <TimelineStop label={preview.trip.origin} time={preview.departuresAt} />
+          {preview.route.legs.map((leg, index) => 'line' in leg ? (
+            <TransitLeg key={index} leg={leg} />
+          ) : (
+            <Text key={index} style={[styles.note, leg.kind === 'transfer' && styles.transfer]}>{leg.label}</Text>
+          ))}
+          <TimelineStop label={preview.trip.destination.name} time={preview.route.arrivalAt} />
+        </View>
+      </>}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { padding: 16, gap: 11 },
+  content: { paddingHorizontal: 16, gap: 11 },
   map: { height: 182, borderRadius: 17, overflow: 'hidden', backgroundColor: '#e3e8de' },
-  heading: { fontSize: 25, fontWeight: '800', color: '#202020' },
+  heading: { ...typography.title, fontSize: 25 },
   summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: -9 },
-  duration: { color: '#202020', fontSize: 28, fontWeight: '800' },
-  arrive: { color: '#202020', fontSize: 14 },
-  muted: { color: '#626662', fontSize: 12 },
+  duration: { ...typography.title, fontSize: 28 },
+  arrive: { ...typography.description, color: colors.ink },
+  muted: typography.hint,
   timeline: { gap: 9, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#d7ded7', paddingTop: 10 },
   leg: { gap: 6 },
   stopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

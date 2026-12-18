@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, radii, typography } from '@/theme';
 import { listPreviewRoutes } from '@/api/planning';
 import { BackButton } from '@/components/back-button';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -78,9 +79,9 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 11 },
   map: { height: 148, borderRadius: 18, overflow: 'hidden', backgroundColor: '#e3e8de' },
   arrival: { color: '#3f4b43', fontSize: 13, fontWeight: '600' },
-  heading: { fontSize: 24, fontWeight: '800', color: '#202020' },
-  muted: { fontSize: 13, color: '#616561' },
-  card: { backgroundColor: '#fff', borderRadius: 18, borderColor: '#e3e5e2', borderWidth: 1, padding: 12, gap: 7 },
+  heading: typography.title,
+  muted: { ...typography.hint, fontSize: 13 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.lg, borderColor: colors.border, borderWidth: 1, padding: 12, gap: 7 },
   selectRoute: { gap: 7 },
   summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   type: { color: '#176a41', fontSize: 12, fontWeight: '700' },

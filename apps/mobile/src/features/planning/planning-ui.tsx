@@ -1,3 +1,4 @@
+import { buttons, colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -68,9 +69,9 @@ const styles = StyleSheet.create({
   savedChipSelected: { backgroundColor: '#23312a' },
   savedLabelSelected: { color: '#eef6ee' },
   savedLabel: { color: '#28342c', fontWeight: '700', fontSize: 13 },
-  viewport: { flex: 1, alignSelf: 'center', backgroundColor: '#e3e8de' },
-  top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: 18, backgroundColor: '#fff', minHeight: 50, paddingHorizontal: 14, gap: 10 },
-  inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: '#e6e9e5', borderRadius: 16 },
-  button: { minHeight: 50, borderRadius: 25, backgroundColor: '#202020', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  viewport: { flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
+  top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: radii.lg, backgroundColor: colors.surface, minHeight: 50, paddingHorizontal: 14, gap: 10 },
+  inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
+  button: buttons.primary,
+  buttonText: typography.buttonLabel,
 });

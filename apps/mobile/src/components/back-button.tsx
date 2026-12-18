@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { buttons, colors, typography } from '@/theme';
 import { FeedbackPressable } from './feedback-pressable';
 
 export function BackButton({
@@ -50,21 +51,14 @@ export function BackButton({
 
 const styles = StyleSheet.create({
   floating: {
+    ...buttons.iconCircle,
     position: 'absolute',
     left: 24,
     zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e6e9e5',
-    alignItems: 'center',
-    justifyContent: 'center',
     boxShadow: '0px 4px 12px #151b181f',
   },
   floatingText: {
-    color: '#202020',
+    color: colors.ink,
     fontSize: 26,
     fontWeight: '500',
     lineHeight: 28,
@@ -77,10 +71,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inlineText: {
+    ...typography.bigTitle,
     fontSize: 36,
-    color: '#151515',
+    fontWeight: '400',
   },
   darkText: {
-    color: '#fff',
+    color: colors.white,
   },
 });
