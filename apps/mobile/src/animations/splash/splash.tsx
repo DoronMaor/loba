@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -15,11 +16,14 @@ export function Splash({ width, height, top, onFinish }: {
   onFinish: () => void;
 }) {
   const progress = useSharedValue(0);
+  const [artworkReady, setArtworkReady] = useState(false);
+  const markArtworkReady = useCallback(() => setArtworkReady(true), []);
 
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (reducedMotion === null) return;
+    if (!artworkReady || reducedMotion === null) return;
+    SplashScreen.hide();
     if (reducedMotion) {
       onFinish();
       return;
@@ -30,7 +34,7 @@ export function Splash({ width, height, top, onFinish }: {
       if (finished) scheduleOnRN(onFinish);
     }));
     return () => cancelAnimation(progress);
-  }, [onFinish, progress, reducedMotion]);
+  }, [artworkReady, onFinish, progress, reducedMotion]);
 
   const frames = useMemo(() => {
     const keyframes = getSplashKeyframes(width, height, top);
@@ -59,7 +63,7 @@ export function Splash({ width, height, top, onFinish }: {
     <View pointerEvents="auto" style={styles.overlay} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[styles.shape, shapeStyle]}>
         <Animated.View style={logoStyle}>
-          <Wordmark size={29} />
+          <Wordmark size={29} onReady={markArtworkReady} />
         </Animated.View>
       </Animated.View>
     </View>

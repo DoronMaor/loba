@@ -8,7 +8,16 @@
     "orientation": "portrait",
     "plugins": [
       "expo-router",
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/branding/android-icon-foreground.png",
+          "imageWidth": 288,
+          "resizeMode": "contain",
+          "backgroundColor": "#202020"
+        }
+      ]
     ],
     "web": {
       "output": "single",

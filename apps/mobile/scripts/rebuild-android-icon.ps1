@@ -48,12 +48,22 @@ try {
         Copy-Item -LiteralPath (Join-Path $sourceBranding $icon) -Destination $buildBranding -Force
     }
 
+    $sourceLock = Join-Path $sourceDirectory 'package-lock.json'
+    $buildLock = Join-Path $buildDirectory 'package-lock.json'
+    if (!(Test-Path -LiteralPath (Join-Path $buildDirectory 'node_modules\expo-splash-screen\package.json')) -or
+        !(Test-Path -LiteralPath $buildLock) -or
+        (Get-FileHash -LiteralPath $sourceLock).Hash -ne (Get-FileHash -LiteralPath $buildLock).Hash) {
+        Copy-Item -LiteralPath (Join-Path $sourceDirectory 'package.json'), $sourceLock -Destination $buildDirectory -Force
+        npm.cmd install --allow-scripts= --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { throw 'Could not sync dependencies for the Android build.' }
+    }
+
     $env:ANDROID_HOME = $AndroidSdk
     $env:JAVA_HOME = $JavaHome
     $env:GRADLE_USER_HOME = $gradleRoot
 
     npx.cmd expo prebuild --platform android --no-install
-    if ($LASTEXITCODE -ne 0) { throw 'Expo could not generate the Android launcher assets.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Expo could not generate the Android launcher and splash assets.' }
     npx.cmd expo run:android --no-bundler
     if ($LASTEXITCODE -ne 0) { throw 'Expo could not build or install the Android app.' }
 } finally {

@@ -42,11 +42,11 @@ npm.cmd run android
 
 After the build finishes, run `subst G: /D` to remove the temporary drive mapping. If npm reports `EALLOWSCRIPTS` because your user `.npmrc` sets `allow-scripts`, use `npm.cmd install --allow-scripts=` for that install.
 
-### Rebuild the Android launcher icon
+### Rebuild the Android launcher icon and splash screen
 
-The launcher icon and web favicon use the artwork in [assets/branding](assets/branding/). Android picks up launcher icon changes when you install a rebuilt app.
+The launcher, in-app wordmark, and web favicon use the artwork in [assets/branding](assets/branding/). Android shows a system launch screen with the same dark background and centered wordmark as the first frame of the app animation. A native rebuild is required for launcher and system splash changes.
 
-With your USB-debugging-enabled phone connected, run this from the original `apps/mobile` folder. The script uses the existing short-path build copy at `D:\lb`, syncs the app config and icon files, regenerates the Android launcher assets, and installs the build. Keep the build copy’s dependencies current with the main project.
+With your USB-debugging-enabled phone connected, run this from the original `apps/mobile` folder. The script uses the existing short-path build copy at `D:\lb`, syncs app config, branding, and changed dependencies, then regenerates the Android assets and installs the build.
 
 ```powershell
 .\scripts\rebuild-android-icon.ps1
