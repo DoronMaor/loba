@@ -66,14 +66,18 @@ const styles = StyleSheet.create({
   },
   inline: {
     minHeight: 44,
-    minWidth: 44,
-    alignItems: 'center',
+    minWidth: 28,
+    alignItems: 'flex-start',
     justifyContent: 'center',
+    paddingRight: 4,
   },
   inlineText: {
     ...typography.bigTitle,
     fontSize: 36,
+    lineHeight: 36,
     fontWeight: '400',
+    includeFontPadding: false,
+    marginTop: -2,
   },
   darkText: {
     color: colors.white,

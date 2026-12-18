@@ -1,12 +1,12 @@
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { mockApi } from '@/api';
 import { BackButton } from '@/components/back-button';
 import { Wordmark } from '@/components/brand/wordmark';
+import { Screen } from '@/components/screen';
 import { HomeMap } from '@/features/home/home-map';
 
 type Profile = Awaited<ReturnType<typeof mockApi.getProfile>>;
@@ -21,14 +21,12 @@ export function ProfileScreen() {
   }, []));
 
   return (
-    <SafeAreaView style={styles.light}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.header}>
-          <Back />
-          <Text style={styles.avatar}>D</Text>
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>Your loba<Text style={styles.green}>.</Text></Text>
-        <Text style={styles.subtitle}>Personalized for the way you move.</Text>
+    <Screen
+      header={<Text style={styles.avatar}>D</Text>}
+      title={<>Your loba<Text style={styles.green}>.</Text></>}
+      subtitle="Personalized for the way you move."
+      contentStyle={styles.container}
+    >
         <FeedbackPressable accessibilityRole="button" onPress={() => router.push('/profile/privacy')} style={styles.intelligence}>
           <Text style={styles.eyebrow}>PERSONAL INTELLIGENCE</Text>
           <View style={styles.paceRow}>
@@ -71,8 +69,7 @@ export function ProfileScreen() {
         <Preference label="Privacy & data" onPress={() => router.push('/profile/privacy')} />
         <Preference label="Help & feedback" onPress={() => setNotice('Help and feedback are not connected in this preview.')} />
         {notice && <Text accessibilityLiveRegion="polite" style={styles.subtitle}>{notice}</Text>}
-      </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -88,9 +85,7 @@ export function PrivacyScreen() {
     void mockApi.setLearning(value);
   }
   return (
-    <SafeAreaView style={styles.dark}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.header}><Wordmark size={29} /><Back dark /></View>
+    <Screen dark showBack={false} header={<><Wordmark size={29} /><Back dark /></>} contentStyle={styles.container}>
         <View style={styles.shield}>
           <Svg width={150} height={150} viewBox="0 0 150 150">
             <Circle cx={75} cy={75} r={66} stroke="#69cc88" fill="none" strokeWidth={5} strokeDasharray="57 9" />
@@ -110,8 +105,7 @@ export function PrivacyScreen() {
         <FeedbackPressable accessibilityRole="button" style={styles.continue} onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}>
           <Text style={styles.rowTitle}>Continue</Text>
         </FeedbackPressable>
-      </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

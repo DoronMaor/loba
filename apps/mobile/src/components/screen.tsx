@@ -1,8 +1,8 @@
 import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 import { BackButton } from './back-button';
 
 export type ScreenVariant = 'page' | 'floating';
@@ -10,6 +10,8 @@ export type ScreenVariant = 'page' | 'floating';
 export function Screen({
   children,
   variant = 'page',
+  title,
+  subtitle,
   dark = false,
   scroll = true,
   showBack = true,
@@ -20,6 +22,8 @@ export function Screen({
 }: {
   children: ReactNode;
   variant?: ScreenVariant;
+  title?: ReactNode;
+  subtitle?: string;
   dark?: boolean;
   scroll?: boolean;
   showBack?: boolean;
@@ -31,16 +35,20 @@ export function Screen({
   const { width } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const floating = variant === 'floating';
-  const bodyPaddingTop = top + (floating ? spacing.md : spacing.sm);
+  const bodyPaddingTop = top + spacing.md;
 
   const inner = (
     <>
-      {!floating && (showBack || header) ? (
+      {!floating && (showBack || title || header) ? (
         <View style={styles.header}>
-          {showBack && <BackButton floating={false} dark={dark} fallbackHref={backFallback} />}
+          <View style={styles.headerLeft}>
+            {showBack && <BackButton floating={false} dark={dark} fallbackHref={backFallback} />}
+            {title ? <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, dark && styles.darkText]}>{title}</Text> : null}
+          </View>
           {header}
         </View>
       ) : null}
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {children}
     </>
   );
@@ -91,6 +99,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+    width: '100%',
+  },
+  headerLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    minWidth: 0,
+  },
+  title: {
+    ...typography.bigTitle,
+    lineHeight: 36,
+    includeFontPadding: false,
+    flexShrink: 1,
+  },
+  subtitle: typography.description,
+  darkText: {
+    color: colors.white,
   },
   footer: {
     paddingHorizontal: 16,

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { StyleSpecification } from 'maplibre-gl';
+import { colors } from '@/theme';
 import type { createRouteMapStyle } from '@/api/route-map';
 
 export type MapStop = {
@@ -38,19 +39,51 @@ export function getThemedMapStyle() {
       ...style,
       layers: style.layers.map((layer) => {
         if (layer.type === 'background') {
-          return { ...layer, paint: { ...layer.paint, 'background-color': '#e5e9e0' } };
+          return { ...layer, paint: { ...layer.paint, 'background-color': colors.mapBg } };
         }
         if (layer.type === 'fill') {
           const id = layer.id.toLowerCase();
-          const color = /park|wood|forest|grass|garden/.test(id) ? '#c6e2b8'
-            : /water/.test(id) ? '#c2dbda'
-            : /building/.test(id) ? '#dce3d7'
-            : /residential|landuse/.test(id) ? '#e3e8df'
+          const color = /park|wood|forest|grass|garden/.test(id) ? '#beddb0'
+            : /water/.test(id) ? '#b7d6d5'
+            : /building/.test(id) ? '#d6dfd0'
+            : /residential|landuse/.test(id) ? '#e2e7dd'
             : undefined;
-          if (color) return { ...layer, paint: { ...layer.paint, 'fill-color': color } };
+          if (color) {
+            return {
+              ...layer,
+              paint: {
+                ...layer.paint,
+                'fill-color': color,
+                ...(/building/.test(id) ? { 'fill-opacity': 0.85 } : {}),
+              },
+            };
+          }
         }
         if (layer.type === 'line' && 'source-layer' in layer && layer['source-layer'] === 'transportation') {
-          return { ...layer, paint: { ...layer.paint, 'line-color': /casing|outline/.test(layer.id) ? '#d7dfd4' : '#fcfdf9' } };
+          const id = layer.id.toLowerCase();
+          if (/rail|transit/.test(id)) {
+            return { ...layer, paint: { ...layer.paint, 'line-color': '#b4c2b7' } };
+          }
+          const isCasing = /casing|outline/.test(id);
+          const isMajor = /motorway|trunk|primary/.test(id);
+          const isSecondary = /secondary|tertiary/.test(id);
+          const lineColor = isCasing
+            ? (isMajor ? '#c8d4c4' : '#d5ded2')
+            : (isMajor ? '#ffffff' : isSecondary ? '#fafcf7' : '#f3f6ef');
+          return { ...layer, paint: { ...layer.paint, 'line-color': lineColor } };
+        }
+        if (layer.type === 'symbol') {
+          const id = layer.id.toLowerCase();
+          const isMajorLabel = /place|city|town|village|country/.test(id);
+          return {
+            ...layer,
+            paint: {
+              ...layer.paint,
+              'text-color': isMajorLabel ? '#213329' : '#465a4e',
+              'text-halo-color': '#f6f8f3',
+              'text-halo-width': 1.5,
+            },
+          };
         }
         return layer;
       }),

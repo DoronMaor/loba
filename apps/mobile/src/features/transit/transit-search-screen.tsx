@@ -3,13 +3,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
 import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { colors, radii, typography } from '@/theme';
 import { transitApi, type TransitSearchKind, type TransitSearchResult, type TransportMode } from '@/api/transit';
-import { BackButton } from '@/components/back-button';
 import { BusStopSign } from '@/components/bus-stop-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
+import { Screen } from '@/components/screen';
 
 const tabs = [
   { id: 'lines', label: 'Lines' },
@@ -78,13 +78,8 @@ export function TransitSearchScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.page}>
-        <View style={styles.header}>
-          <BackButton floating={false} accessibilityLabel="Back to Home" style={styles.back} />
-          <Text accessibilityRole="header" style={styles.heading}>Search</Text>
-        </View>
-        <View style={styles.tabs} accessibilityRole="tablist">
+    <Screen title="Search" scroll={false} contentStyle={styles.page}>
+      <View style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => (
             <FeedbackPressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: tab.id === kind }} onPress={() => setKind(tab.id)} style={[styles.tab, tab.id === kind && styles.activeTab]}>
               <Text style={[styles.tabLabel, tab.id === kind && styles.activeLabel]}>{tab.label}</Text>
@@ -118,36 +113,31 @@ export function TransitSearchScreen() {
           renderItem={({ item }) => <SearchRow entry={item} onOpen={() => open(item)} />}
           ListEmptyComponent={<Text style={styles.empty}>{hasQuery ? (results.isPending ? 'Searching…' : 'No matches found.') : kind === 'lines' ? 'No recent lines.' : 'No recent stations.'}</Text>}
         />
-      </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f7f8f5' },
-  page: { flex: 1, width: '100%', maxWidth: 490, alignSelf: 'center', paddingHorizontal: 16, gap: 13 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  back: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
-  heading: { fontSize: 29, color: '#1c2620', fontWeight: '800' },
-  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 18, backgroundColor: '#e9ede8' },
+  page: { gap: 13 },
+  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
-  activeTab: { backgroundColor: '#24342b' },
-  tabLabel: { color: '#405347', fontWeight: '700', fontSize: 14 },
-  activeLabel: { color: '#f4f8f2' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: '#dce4db', backgroundColor: '#fff' },
-  input: { flex: 1, minWidth: 0, minHeight: 45, fontSize: 15, color: '#1c2620' },
+  activeTab: { backgroundColor: colors.darkElevated },
+  tabLabel: { color: colors.inkMuted, fontWeight: '700', fontSize: 14 },
+  activeLabel: { color: colors.white },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.surface },
+  input: { flex: 1, minWidth: 0, minHeight: 45, fontSize: 15, color: colors.ink },
   clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  listHeading: { fontSize: 14, fontWeight: '800', color: '#3e5546' },
+  listHeading: { ...typography.eyebrow, fontSize: 13, color: colors.green },
   list: { gap: 8, paddingBottom: 16 },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 11, borderRadius: 16, borderWidth: 1, borderColor: '#e1e7df', backgroundColor: '#fff' },
+  card: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 11, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   lineIcon: { minWidth: 43, height: 43, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  lineIconText: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  stationIcon: { width: 43, height: 43, borderRadius: 12, backgroundColor: '#eaf1e9', alignItems: 'center', justifyContent: 'center' },
+  lineIconText: { color: colors.white, fontWeight: '800', fontSize: 14 },
+  stationIcon: { width: 43, height: 43, borderRadius: 12, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
   rowContent: { flex: 1, gap: 4 },
-  rowTitle: { fontSize: 15, fontWeight: '800', color: '#1c2620' },
-  secondary: { fontSize: 12, color: '#566359' },
+  rowTitle: typography.body,
+  secondary: typography.hint,
   lineChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  lineChip: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: '#eff2ef', fontSize: 11, fontWeight: '800' },
-  chevron: { color: '#435a4c', fontSize: 24 },
-  empty: { color: '#626d64', paddingVertical: 8 },
+  lineChip: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.surfaceMuted, fontSize: 11, fontWeight: '800' },
+  chevron: { color: colors.inkMuted, fontSize: 24 },
+  empty: { ...typography.description, paddingVertical: 8 },
 });
