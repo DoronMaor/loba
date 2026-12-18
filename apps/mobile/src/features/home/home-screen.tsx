@@ -1,21 +1,19 @@
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Linking, PanResponder, Platform, Pressable, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 
 import { Splash } from '@/animations/splash/splash';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { mockApi } from '@/api';
 import { transitApi, type ApproachingBus } from '@/api/transit';
 import { BrandBadge } from '@/components/brand/wordmark';
-import { BusStopSign } from '@/components/bus-stop-sign';
 import { Icon } from '@/components/icon';
 import { NewRideSheet } from '@/features/planning/new-ride-sheet';
 import { HomeMap } from './home-map';
 import { openFreeMapCenter, openFreeMapZoom } from './open-free-map-config';
-import { SampleApproachingBuses } from './sample-approaching-buses';
 import { StopPreview } from './stop-preview';
 import { useDeviceHeading } from './use-device-heading';
 import { useDeviceLocation } from './use-device-location';
@@ -86,8 +84,6 @@ export function HomeScreen() {
   const [selectedBus, setSelectedBus] = useState<ApproachingBus>();
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
   const selectedStop = selectedStopId && sampleAreaVisible ? transitApi.getStationPreview(selectedStopId) : undefined;
-  const position = useRef({ x: 0, y: 0 });
-  const mapOffset = useRef(new Animated.ValueXY()).current;
   const finishSplash = useCallback(() => {
     didPlaySplash = true;
     setShowSplash(false);
@@ -95,21 +91,6 @@ export function HomeScreen() {
   const top = insets.top + 18;
   const bottom = insets.bottom + 23;
   const screenWidth = Platform.OS === 'web' ? Math.min(width, 480) : width;
-
-  const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) + Math.abs(gesture.dy) > 9,
-    onPanResponderMove: (_, { dx, dy }) => mapOffset.setValue({
-      x: Math.max(-65, Math.min(65, position.current.x + dx)),
-      y: Math.max(-65, Math.min(65, position.current.y + dy)),
-    }),
-    onPanResponderTerminate: () => mapOffset.setValue(position.current),
-    onPanResponderRelease: (_, { dx, dy }) => {
-      position.current = {
-        x: Math.max(-65, Math.min(65, position.current.x + dx)),
-        y: Math.max(-65, Math.min(65, position.current.y + dy)),
-      };
-    },
-  }), [mapOffset]);
 
   function open(action: Action) {
     setSelectedStopId(undefined);
@@ -155,9 +136,6 @@ export function HomeScreen() {
 
         <View pointerEvents="box-none" style={[styles.topBar, { top, left: 15 + insets.left, right: 15 + insets.right }]}>
           <View pointerEvents="none"><BrandBadge style={[styles.brand, showSplash && styles.hidden]} /></View>
-          <FeedbackPressable accessibilityRole="button" onPress={() => router.push('/explore-map')} style={styles.explore}>
-            <Text style={styles.actionLabel}>Explore map</Text>
-          </FeedbackPressable>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => open('Profile')} style={styles.round}>
             <Icon name="profile" size={29} />
           </FeedbackPressable>
@@ -226,7 +204,6 @@ const styles = StyleSheet.create({
   map: { position: 'absolute', top: -68, bottom: -68, right: -68, left: -68 },
   topBar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { boxShadow: '0px 6px 16px #151b1826' },
-  explore: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 24, backgroundColor: '#fcfcfa' },
   hidden: { opacity: 0 },
   round: { width: 54, height: 54, borderRadius: 30, backgroundColor: '#fcfcfa', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 19px #2230202b' },
   recenter: { position: 'absolute' },
