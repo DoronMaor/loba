@@ -46,13 +46,25 @@ After the build finishes, run `subst G: /D` to remove the temporary drive mappin
 
 The launcher, in-app wordmark, and web favicon use the artwork in [assets/branding](assets/branding/). Android shows a system launch screen with the same dark background and centered wordmark as the first frame of the app animation. A native rebuild is required for launcher and system splash changes.
 
-With your USB-debugging-enabled phone connected, run this from the original `apps/mobile` folder. The script uses the existing short-path build copy at `D:\lb`, syncs app config, branding, and changed dependencies, then regenerates the Android assets and installs the build.
+With your USB-debugging-enabled phone connected, run this from the original `apps/mobile` folder. The script uses the existing short-path build copy at `D:\lb` and installs a debug build for the connected device’s ABI. It regenerates the Android project when its config, branding, or dependency lockfile changes.
 
 ```powershell
 .\scripts\rebuild-android-icon.ps1
 ```
 
 If your build copy or drive letter differs, pass `-BuildDirectory` or `-GradleDrive`. The script removes any temporary drive mapping it created. Start Metro from the original `apps/mobile` folder using the commands above to load the latest app code.
+
+### Build a standalone Android APK
+
+Run this from the original `apps/mobile` folder for a local ARM64 APK that runs without Metro.
+
+```powershell
+.\scripts\build-android-standalone.ps1
+```
+
+Both scripts reuse the generated Android project on repeat runs. Use `-RegenerateNative` to force Expo prebuild. The standalone script uses the Gradle daemon and build cache. Gradle picks its worker count unless you pass a limit such as `-MaxWorkers 2`.
+
+Keep Gradle’s configuration cache separate from the build cache. In this project, the configuration-cache check failed on Node commands in Expo’s generated Gradle file. The scripts use the build cache, which reuses task outputs. [React Native build-speed guide](https://reactnative.dev/docs/build-speed)
 
 ## Project layout
 

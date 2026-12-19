@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, useBottomSheetTimingConfigs, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
@@ -10,7 +10,7 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
   const [expanded, setExpanded] = useState(false);
   const [session, setSession] = useState(0);
   const snapPoints = useMemo(() => [Math.min(height * 0.8, Math.max(440, height * 0.68)), '100%'], [height]);
-  const animationConfigs = useBottomSheetTimingConfigs({ duration: 140 });
+  const animationConfigs = useBottomSheetTimingConfigs({ duration: 240 });
   const dismiss = useCallback(() => sheet.current?.close(), []);
   const handleBack = useCallback(() => {
     if (!backAction.current?.()) dismiss();
@@ -26,14 +26,6 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
       <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel="Dismiss new ride" />
     </BottomSheetBackdrop>
   ), [dismiss]);
-
-  useEffect(() => {
-    if (open) {
-      sheet.current?.snapToIndex(expanded ? 1 : 0);
-    } else {
-      sheet.current?.close();
-    }
-  }, [open, expanded]);
 
   useFocusEffect(useCallback(() => {
     if (!open) return;
@@ -57,7 +49,7 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
         enablePanDownToClose
         enableContentPanningGesture
         keyboardBehavior="extend"
-        keyboardBlurBehavior="restore"
+        keyboardBlurBehavior="none"
         backdropComponent={renderBackdrop}
         backgroundStyle={styles.background}
         onClose={handleClose}

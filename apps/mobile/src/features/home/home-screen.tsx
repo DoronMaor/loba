@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Splash } from '@/animations/splash/splash';
 import { useMorph } from '@/animations/use-morph';
@@ -142,7 +142,7 @@ export function HomeScreen() {
           </View>
         </View>
 
-        <View pointerEvents="box-none" style={[styles.attribution, { top: top + 60, end: 15 + insets.right }]}>
+        <View pointerEvents="box-none" style={[styles.attribution, { bottom: insets.bottom + 4, end: 12 + insets.right }]}>
           <Text style={styles.credit} accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>© OpenStreetMap</Text>
           <Text style={styles.credit} accessibilityRole="link" onPress={() => void Linking.openURL('https://openmaptiles.org/')}>© OpenMapTiles</Text>
         </View>
@@ -201,6 +201,18 @@ export function HomeScreen() {
             />
           </Animated.View>
         )}
+        <View pointerEvents="none" style={[styles.bottomFade, { height: insets.bottom + 150 }]}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="home-bottom-fade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#f7f6f5" stopOpacity={0} />
+                <Stop offset="0.55" stopColor="#f7f6f5" stopOpacity={0.62} />
+                <Stop offset="1" stopColor="#f7f6f5" stopOpacity={0.92} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#home-bottom-fade)" />
+          </Svg>
+        </View>
         <View
           pointerEvents="box-none"
           onLayout={({ nativeEvent }) => setBottomBarHeight(nativeEvent.layout.height)}
@@ -259,7 +271,7 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignSelf: 'center', backgroundColor: '#e5e9e0' },
+  screen: { flex: 1, alignSelf: 'center', backgroundColor: '#f2f3f5' },
   content: { flex: 1, overflow: 'hidden' },
   map: { position: 'absolute', top: -68, bottom: -68, right: -68, left: -68 },
   topBar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -268,6 +280,7 @@ const styles = StyleSheet.create({
   round: { width: 54, height: 54, borderRadius: 30, backgroundColor: '#fcfcfa', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 19px #2230202b' },
   recenter: { position: 'absolute' },
   previewPosition: { position: 'absolute', left: 0, right: 0 },
+  bottomFade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bottomBar: { position: 'absolute', alignSelf: 'center', width: '100%', maxWidth: 460, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-evenly' },
   action: { alignItems: 'center', gap: 8, minWidth: 72 },
   secondary: { width: 70, height: 70, borderRadius: 35 },
@@ -283,7 +296,7 @@ const styles = StyleSheet.create({
   stop: { position: 'absolute', width: 25, height: 25, marginLeft: -12.5, marginTop: -12.5, justifyContent: 'center', alignItems: 'center' },
   stopSelected: { backgroundColor: '#d8efd9', borderRadius: 15, boxShadow: '0px 0px 0px 4px #7cce9466' },
   attribution: { position: 'absolute', flexDirection: 'row', gap: 6 },
-  credit: { color: '#25382e', backgroundColor: '#fcfcfa', fontSize: 10, paddingHorizontal: 4, paddingVertical: 2 },
+  credit: { color: '#141d18', fontSize: 9, fontWeight: '500' },
   location: { position: 'absolute', left: '50%', top: '50%', marginLeft: -39, marginTop: -39, width: 78, height: 78, borderRadius: 39, backgroundColor: '#6bc97b55', alignItems: 'center', justifyContent: 'center' },
   locationDot: { width: 23, height: 23, borderRadius: 12, borderWidth: 3, borderColor: '#fff', backgroundColor: '#141615' },
   activeRideBannerWrap: { position: 'absolute', zIndex: 4 },

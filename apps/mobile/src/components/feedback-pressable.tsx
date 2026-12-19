@@ -6,9 +6,9 @@ import { useReducedMotion } from '@/animations/motion-preferences';
 const MotionPressable = Animated.createAnimatedComponent(Pressable);
 
 const feedback = {
-  small: { opacity: 0.72, scale: 0.92 },
-  regular: { opacity: 0.82, scale: 0.96 },
-  large: { opacity: 0.9, scale: 0.98 },
+  small: { opacity: 0.72, scale: 0.97 },
+  regular: { opacity: 0.82, scale: 0.985 },
+  large: { opacity: 0.9, scale: 0.995 },
 } as const;
 
 export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHoverIn, onHoverOut, ...props }: PressableProps) {
@@ -32,7 +32,7 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
     if (reducedMotion !== false) return;
     Animated.timing(progress, {
       toValue: isPressed ? 1 : 0,
-      duration: isPressed ? 40 : 80,
+      duration: isPressed ? 65 : 110,
       easing: Easing.out(isPressed ? Easing.quad : Easing.cubic),
       useNativeDriver: Platform.OS !== 'web',
       isInteraction: false,

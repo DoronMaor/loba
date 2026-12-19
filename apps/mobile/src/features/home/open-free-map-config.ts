@@ -44,10 +44,10 @@ export function getThemedMapStyle() {
         }
         if (layer.type === 'fill') {
           const id = layer.id.toLowerCase();
-          const color = /park|wood|forest|grass|garden/.test(id) ? '#beddb0'
-            : /water/.test(id) ? '#b7d6d5'
-            : /building/.test(id) ? '#d6dfd0'
-            : /residential|landuse/.test(id) ? '#e2e7dd'
+          const color = /park|wood|forest|grass|garden/.test(id) ? '#dcebdc'
+            : /water/.test(id) ? '#c2deef'
+            : /building/.test(id) ? '#e0e3e7'
+            : /residential|landuse/.test(id) ? '#edeff2'
             : undefined;
           if (color) {
             return {
@@ -63,14 +63,14 @@ export function getThemedMapStyle() {
         if (layer.type === 'line' && 'source-layer' in layer && layer['source-layer'] === 'transportation') {
           const id = layer.id.toLowerCase();
           if (/rail|transit/.test(id)) {
-            return { ...layer, paint: { ...layer.paint, 'line-color': '#b4c2b7' } };
+            return { ...layer, paint: { ...layer.paint, 'line-color': '#b6bbc2' } };
           }
           const isCasing = /casing|outline/.test(id);
           const isMajor = /motorway|trunk|primary/.test(id);
           const isSecondary = /secondary|tertiary/.test(id);
           const lineColor = isCasing
-            ? (isMajor ? '#c8d4c4' : '#d5ded2')
-            : (isMajor ? '#ffffff' : isSecondary ? '#fafcf7' : '#f3f6ef');
+            ? (isMajor ? '#cdd2d9' : '#dfe2e6')
+            : (isMajor ? '#ffffff' : isSecondary ? '#fdfdfd' : '#fafbfc');
           return { ...layer, paint: { ...layer.paint, 'line-color': lineColor } };
         }
         if (layer.type === 'symbol') {
@@ -80,8 +80,8 @@ export function getThemedMapStyle() {
             ...layer,
             paint: {
               ...layer.paint,
-              'text-color': isMajorLabel ? '#213329' : '#465a4e',
-              'text-halo-color': '#f6f8f3',
+              'text-color': isMajorLabel ? '#303640' : '#515b68',
+              'text-halo-color': '#ffffff',
               'text-halo-width': 1.5,
             },
           };

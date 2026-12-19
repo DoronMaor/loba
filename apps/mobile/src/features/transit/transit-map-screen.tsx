@@ -44,7 +44,7 @@ export function TransitTabs<T extends string>({ labels, value, select }: { label
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#e5e9e0' },
+  screen: { flex: 1, backgroundColor: '#f2f3f5' },
   page: { width: '100%', maxWidth: 520, alignSelf: 'center', flexGrow: 1 },
   mapHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14 },
   mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 4px 12px #24392b2b' },

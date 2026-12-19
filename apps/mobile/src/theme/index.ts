@@ -6,7 +6,7 @@ export const colors = {
   surface: '#ffffff',
   surfaceMuted: '#edf0ec',
   surfaceSoft: '#ececec',
-  mapBg: '#e5e9e0',
+  mapBg: '#f2f3f5',
   dark: '#151716',
   darkElevated: '#202020',
   ink: '#202020',

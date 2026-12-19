@@ -1,8 +1,8 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { useMorph } from '@/animations/use-morph';
+import { useReducedMotion } from '@/animations/motion-preferences';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection } from '@/components/selection-feedback';
 
@@ -22,7 +22,19 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
   onToggle: (value: boolean) => void;
   timing?: { minutes: number; onChange: (minutes: number) => void };
 }) {
-  const morph = useMorph();
+  const reducedMotion = useReducedMotion();
+  const hasTiming = Boolean(timing);
+  const bodyHeight = useSharedValue(0);
+  const progress = useSharedValue(Number(enabled));
+  useLayoutEffect(() => {
+    progress.value = reducedMotion !== false || !hasTiming
+      ? Number(enabled)
+      : withTiming(Number(enabled), { duration: 200, easing: Easing.out(Easing.cubic) });
+  }, [enabled, progress, reducedMotion, hasTiming]);
+  const reveal = useAnimatedStyle(() => ({
+    height: bodyHeight.value ? progress.value * bodyHeight.value : enabled ? 'auto' : 0,
+    opacity: progress.value,
+  }));
 
   const label = `Private ride ${direction} transit`;
   return (
@@ -41,16 +53,24 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
         <Text style={[styles.label, enabled && styles.labelActive]}>Private ride</Text>
         </FeedbackPressable>
       </View>
-      {timing && enabled && (
-        <Animated.View entering={morph.entering} exiting={morph.exiting} style={styles.revealBody}>
-          <TimeSlider {...timing} />
+      {timing && (
+        <Animated.View
+          style={[styles.clip, reveal]}
+          pointerEvents={enabled ? 'auto' : 'none'}
+          accessibilityElementsHidden={!enabled}
+          importantForAccessibility={enabled ? 'auto' : 'no-hide-descendants'}
+          aria-hidden={!enabled}
+        >
+          <View style={styles.revealBody} onLayout={({ nativeEvent }) => { bodyHeight.value = nativeEvent.layout.height; }}>
+            <TimeSlider {...timing} enabled={enabled} />
+          </View>
         </Animated.View>
       )}
     </View>
   );
 }
 
-function TimeSlider({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
+function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes: number; onChange: (minutes: number) => void }) {
   const width = useRef(0);
   const start = useRef(0);
   const responder = useMemo(() => {
@@ -88,7 +108,7 @@ function TimeSlider({ minutes, onChange }: { minutes: number; onChange: (minutes
         {...responder.panHandlers}
         {...keyboard}
         accessible
-        tabIndex={0}
+        tabIndex={enabled ? 0 : -1}
         accessibilityRole="adjustable"
         accessibilityLabel="Time to reach transit"
         accessibilityValue={{ min, max, now: minutes, text: `${minutes} minutes` }}
@@ -118,7 +138,8 @@ const styles = StyleSheet.create({
   iconActive: { opacity: 0.95 },
   label: { fontSize: 12, fontWeight: '700', color: '#334239' },
   labelActive: { color: '#eef6ee' },
-  revealBody: { width: '100%', maxWidth: 330, paddingTop: 7 },
+  clip: { overflow: 'hidden' },
+  revealBody: { flexShrink: 0, width: '100%', maxWidth: 330, paddingTop: 7 },
   sliderArea: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: '#23312a', borderWidth: 1, borderColor: '#34473b' },
   sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   caption: { color: '#c2d0c5', fontSize: 13, fontWeight: '600' },

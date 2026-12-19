@@ -174,7 +174,7 @@ export function JourneyScreen() {
         </View>
 
         {mode === 'zen' && (
-          <Animated.View key="zen" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.modeSection}>
+          <Animated.View key="zen" entering={morph.entering} style={styles.modeSection}>
             <View style={styles.topControls}>
               <FeedbackPressable
                 accessibilityRole="button"
@@ -226,14 +226,14 @@ export function JourneyScreen() {
         )}
 
         {mode === 'map' && (
-          <Animated.View key="map" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.modeSection}>
+          <Animated.View key="map" entering={morph.entering} style={styles.modeSection}>
             <JourneyPlan steps={steps} currentStepIndex={currentStepIndex} route={routeStyle} busLine={routeLine} />
             <Button label="Return to Zen" onPress={() => setMode('zen')} />
           </Animated.View>
         )}
 
         {mode === 'updates' && (
-          <Animated.View key="updates" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.modeSection}>
+          <Animated.View key="updates" entering={morph.entering} style={styles.modeSection}>
             <View style={styles.center}>
               <Ring size={ringSize} color={info.color}>
                 <Icon name="bus" size={73} color={info.color} />

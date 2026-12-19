@@ -4,7 +4,7 @@ import { BackButton } from '@/components/back-button';
 import { SheetScroll, SheetInput } from './planning-sheet-controls';
 import { useQuery } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/selection-feedback';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, BackHandler, Keyboard, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -75,7 +75,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
   const loading = searchResults.isPending;
   const error = searchResults.isError;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onExpandedChange?.(mode !== 'form');
   }, [mode, onExpandedChange]);
 
@@ -138,19 +138,19 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
         </>
       )}
       {showPreview && (
-        <Animated.View entering={morph.entering} exiting={morph.exiting} style={styles.searchMap}>
+        <Animated.View entering={morph.entering} style={styles.searchMap}>
           <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview /></View>
           <BackButton style={styles.mapBack} onPress={stepBack} />
         </Animated.View>
       )}
       {mapMode && (
-        <Animated.View entering={morph.entering} exiting={morph.exiting} style={styles.mapCanvas} {...mapGesture.panHandlers}>
+        <Animated.View entering={morph.entering} style={styles.mapCanvas} {...mapGesture.panHandlers}>
           <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview pin /></View>
           <BackButton style={styles.mapBack} onPress={stepBack} />
           <FeedbackPressable accessibilityRole="button" accessibilityLabel="Select next preview location" style={styles.mapTarget} onPress={() => setMapIndex((value) => value + 1)}><Text style={styles.value}>⌖</Text></FeedbackPressable>
         </Animated.View>
       )}
-      <Animated.View layout={morph.layout} style={[
+      <View style={[
         styles.sheet,
         (searchMode || (mode === 'form' && inSheet)) && styles.fillSheet,
         mode === 'form' && !inSheet && styles.standaloneForm,
@@ -193,7 +193,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
             />
           </> : null}
           {mode === 'search' ? <>
-            <Animated.View layout={morph.layout} style={searchOpen ? styles.searchField : styles.searchTrigger}>
+            <View style={searchOpen ? styles.searchField : styles.searchTrigger}>
               {searchOpen ? (
                 <>
                   <Icon name="search" size={19} color="#41564a" />
@@ -219,7 +219,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
                   <Text style={styles.value}>Search</Text>
                 </FeedbackPressable>
               )}
-            </Animated.View>
+            </View>
             {!query.trim() && <SavedPlaceShortcuts
               field={field}
               selectedId={field === 'origin' ? origin.id : destination?.id}
@@ -241,7 +241,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
             <PlanningButton label="Go here" disabled={!mapPlace} onPress={() => { if (mapPlace) choose(mapPlace); }} />
           </> : null}
         </FormScroll>
-      </Animated.View>
+      </View>
     </PlanningViewport>
   );
 }
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   value: { fontSize: 15, fontWeight: '700', color: '#202020' },
   input: { flex: 1, minHeight: 45, color: '#202020', fontSize: 16 },
   searchTrigger: { alignSelf: 'flex-start' },
-  searchChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#edf0ec' },
+  searchChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 47, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#edf0ec' },
   searchField: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: '#aab8ad', backgroundColor: '#fff' },
   clearSearch: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   muted: { fontSize: 13, color: '#606560' },

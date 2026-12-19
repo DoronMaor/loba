@@ -87,7 +87,7 @@ export function StationScreen() {
           {showNumber && <Animated.Text entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.stopInfo}>Stop number {station.number}</Animated.Text>}
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
-          {tab === 'Arrivals' ? <Animated.View key="arrivals" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
+          {tab === 'Arrivals' ? <Animated.View key="arrivals" entering={morph.entering} style={styles.section}>
             {station.arrivals.map((arrival) => (
               <FeedbackPressable key={arrival.line} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line } })} style={styles.arrival}>
                 <View style={styles.headingRow}>
@@ -102,7 +102,7 @@ export function StationScreen() {
               </FeedbackPressable>
             ))}
             {!station.arrivals.length && <Text style={styles.muted}>No upcoming arrivals.</Text>}
-          </Animated.View> : <Animated.View key="timetable" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
+          </Animated.View> : <Animated.View key="timetable" entering={morph.entering} style={styles.section}>
             <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />
             <View style={styles.filters}>
               {[undefined, ...station.lineIds].map((item) => (
@@ -118,7 +118,7 @@ export function StationScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#e5e9e0' },
+  screen: { flex: 1, backgroundColor: '#f2f3f5' },
   arrow: { color: '#25382e', fontSize: 26, fontWeight: '500' },
   mapFocus: { height: 160, alignItems: 'center', justifyContent: 'center' },
   halo: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: '#65bd8136' },

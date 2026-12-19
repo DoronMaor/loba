@@ -32,14 +32,14 @@ const IllustratedMap = memo(function IllustratedMap() {
       <Svg width="100%" height="100%" viewBox="0 0 390 760" preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="map-fade" x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0%" stopColor="#f4f5f1" stopOpacity={0} />
-            <Stop offset="70%" stopColor="#f4f5f1" stopOpacity={0} />
-            <Stop offset="100%" stopColor="#f4f5f1" stopOpacity={1} />
+            <Stop offset="0%" stopColor="#f2f3f5" stopOpacity={0} />
+            <Stop offset="70%" stopColor="#f2f3f5" stopOpacity={0} />
+            <Stop offset="100%" stopColor="#f2f3f5" stopOpacity={1} />
           </LinearGradient>
         </Defs>
-        <Rect width={390} height={760} fill="#e5e9e0" />
-        {parks.map((path) => <Path key={path} d={path} fill="#c6e2b8" />)}
-        <G stroke="#f4f5ef" strokeWidth={1.45} fill="none">
+        <Rect width={390} height={760} fill="#f2f3f5" />
+        {parks.map((path) => <Path key={path} d={path} fill="#dcebdc" />)}
+        <G stroke="#fafbfc" strokeWidth={1.45} fill="none">
           {Array.from({ length: 26 }, (_, index) => {
             const x = -100 + index * 25;
             return <Path key={x} d={`M${x} -20q-25 150-72 301t-58 264l-32 238`} />;

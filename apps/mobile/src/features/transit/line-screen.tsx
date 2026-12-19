@@ -65,7 +65,7 @@ export function LineScreen() {
         </FeedbackPressable>
       </View>
       <TransitTabs labels={tabs} value={tab} select={setTab} />
-      {tab === 'Stops' && <Animated.View key="stops" layout={morph.layout} entering={morph.entering} exiting={morph.exiting}>
+      {tab === 'Stops' && <Animated.View key="stops" entering={morph.entering}>
         {stops.map((stop) => (
           <FeedbackPressable key={stop.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/station/[id]', params: { id: stop.id } })} style={styles.stop}>
             <View style={[styles.node, { borderColor: line.color }]} />
@@ -74,7 +74,7 @@ export function LineScreen() {
           </FeedbackPressable>
         ))}
       </Animated.View>}
-      {tab === 'Departures' && <Animated.View key="departures" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
+      {tab === 'Departures' && <Animated.View key="departures" entering={morph.entering} style={styles.section}>
         <Text accessibilityRole="header" style={styles.label}>Departure stop</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stopChoices}>
           {stops.map((stop) => (
@@ -85,7 +85,7 @@ export function LineScreen() {
         </ScrollView>
         {departures.length ? <Timetable rows={departures} /> : <Text style={styles.muted}>No scheduled departures for this stop.</Text>}
       </Animated.View>}
-      {tab === 'Vehicles' && <Animated.View key="vehicles" layout={morph.layout} entering={morph.entering} exiting={morph.exiting} style={styles.section}>
+      {tab === 'Vehicles' && <Animated.View key="vehicles" entering={morph.entering} style={styles.section}>
         {line.vehicles.map((vehicle) => (
           <FeedbackPressable key={vehicle.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
             <View style={styles.headingRow}>

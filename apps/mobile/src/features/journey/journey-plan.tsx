@@ -141,7 +141,7 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
 const styles = StyleSheet.create({
   plan: { gap: 12 },
   heading: { color: '#18221a', fontSize: 28, fontWeight: '800' },
-  map: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#e5e9e0' },
+  map: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#f2f3f5' },
   resetMap: { position: 'absolute', top: 10, end: 10, minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, backgroundColor: '#fff' },
   panel: { backgroundColor: '#19241e', borderRadius: 18, overflow: 'hidden' },
   pager: { direction: 'ltr' },

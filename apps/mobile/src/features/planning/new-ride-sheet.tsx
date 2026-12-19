@@ -53,7 +53,7 @@ function NewRideSheetContent({ height, onDismiss }: { height: number; onDismiss:
       shift.setValue(current + delta);
       animation = Animated.timing(shift, {
         toValue: 0,
-        duration: expanded ? 180 : 160,
+        duration: expanded ? 240 : 200,
         easing: settle,
         useNativeDriver,
         isInteraction: false,
@@ -73,7 +73,7 @@ function NewRideSheetContent({ height, onDismiss }: { height: number; onDismiss:
     }
     const animation = Animated.timing(progress, {
       toValue: end,
-      duration: closing ? 140 : 180,
+      duration: closing ? 180 : 240,
       easing: closing ? Easing.in(Easing.quad) : settle,
       useNativeDriver,
       isInteraction: false,
