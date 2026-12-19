@@ -2,6 +2,8 @@
 
 loba targets Expo SDK 58, React Native, and web. The current app uses fixture API adapters and illustrated maps. Use the same rider flows on each platform and allow platform-appropriate keyboard, gesture, and accessibility behavior.
 
+The New ride picker keeps From / Starting point or To / Destination visible above search and map selection. Show saved places before typing and category filters during search. Open the map only through Choose on map.
+
 ## Code
 
 - Keep Expo Router files in `src/app/` thin. Features own screen state and presentation, shared components own repeated controls, and `src/api/` owns the interface for backend data. [Expo Router source layout](https://docs.expo.dev/router/reference/src-directory/)
@@ -31,4 +33,3 @@ loba targets Expo SDK 58, React Native, and web. The current app uses fixture AP
 | React Native Testing Library and Maestro | Cover accessible names and component states with Testing Library. Cover Home, New Ride, search, and back navigation on a native build with Maestro. [Expo unit testing](https://docs.expo.dev/develop/unit-testing/) · [Expo Maestro guide](https://docs.expo.dev/tutorial/cicd/e2e-tests/) |
 
 Before adopting a dependency, verify Expo SDK compatibility and test the exact platform behavior it will replace. Profile Home stop previews, sheet expansion, keyboard dismissal, long search lists, and the active ride screen in release mode. Include TalkBack, VoiceOver, reduced motion, keyboard-only web navigation, and interrupted transitions in the checks.
-

@@ -44,10 +44,8 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
   const [origin, setOrigin] = useState<Place>(currentLocation);
   const [destination, setDestination] = useState<Place>();
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [saved, setSaved] = useState<Place[]>([]);
   const [mapChoices, setMapChoices] = useState<Place[]>([]);
-  const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<Filter>('All');
   const [pickup, setPickup] = useState(false);
   const [dropoff, setDropoff] = useState(false);
@@ -82,9 +80,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
   function search(nextField: typeof field, nextQuery = '') {
     setField(nextField);
     setQuery(nextQuery);
-    setSearchOpen(Boolean(nextQuery));
     setFilter('All');
-    setExpanded(false);
     setMode('search');
   }
 
@@ -104,6 +100,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
 
   const mapPlace = mapChoices[mapIndex % Math.max(1, mapChoices.length)];
   const matching = places.filter((place) => {
+    if (!query.trim()) return place.id !== 'home' && place.id !== 'work';
     if (filter === 'Stations') return stationPattern.test(place.name);
     if (filter === 'Addresses') return /\d/.test(place.name);
     if (filter === 'Places') return !stationPattern.test(place.name) && !/\d/.test(place.name);
@@ -114,7 +111,10 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
   const FormScroll = nativeSheet ? SheetScroll : ScrollView;
   const searchMode = mode === 'search';
   const mapMode = mode === 'map';
-  const showPreview = searchMode && !expanded;
+  const from = field === 'origin';
+  const fieldName = from ? 'starting point' : 'destination';
+  const hasQuery = Boolean(query.trim());
+  const selectedId = from ? origin.id : destination?.id;
 
   function openMap() {
     Keyboard.dismiss();
@@ -125,28 +125,19 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
   return (
     <PlanningViewport neutral={mode !== 'form' || inSheet}>
       {mode === 'form' && !inSheet && <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview /></View>}
-      {mode === 'form' ? (!inSheet && <PlanningTop><BrandBadge /></PlanningTop>) : (
-        <>
-          {searchMode && !showPreview && (
-            <BackButton style={{ top: top + 6, left: undefined, start: 24 }} onPress={stepBack} />
-          )}
-          {mapMode ? (
-            <PlanningTop inline style={styles.pickerTop}>
-              <Text accessibilityRole="header" style={styles.value}>Choose on map</Text>
-            </PlanningTop>
-          ) : <View style={{ height: top + (showPreview ? 0 : 49) }} />}
-        </>
-      )}
-      {showPreview && (
-        <Animated.View entering={morph.entering} style={styles.searchMap}>
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview /></View>
-          <BackButton style={styles.mapBack} onPress={stepBack} />
-        </Animated.View>
+      {mode === 'form' && !inSheet && <PlanningTop><BrandBadge /></PlanningTop>}
+      {mode !== 'form' && (
+        <View style={[styles.pickerTop, { paddingTop: top + 4 }]}>
+          <BackButton floating={false} onPress={stepBack} />
+          <View style={styles.resultBody}>
+            <Text style={styles.direction}>{from ? 'FROM' : 'TO'}</Text>
+            <Text accessibilityRole="header" style={styles.title}>{from ? 'Starting point' : 'Destination'}</Text>
+          </View>
+        </View>
       )}
       {mapMode && (
         <Animated.View entering={morph.entering} style={styles.mapCanvas} {...mapGesture.panHandlers}>
           <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview pin /></View>
-          <BackButton style={styles.mapBack} onPress={stepBack} />
           <FeedbackPressable accessibilityRole="button" accessibilityLabel="Select next preview location" style={styles.mapTarget} onPress={() => setMapIndex((value) => value + 1)}><Text style={styles.value}>⌖</Text></FeedbackPressable>
         </Animated.View>
       )}
@@ -159,17 +150,28 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
       ]}>
         {mode === 'form' && !nativeSheet && <View style={styles.handle} />}
         {searchMode && (
-          <View style={[styles.row, styles.searchActions]}>
-            <FeedbackPressable accessibilityRole="button" onPress={openMap} style={styles.chip}><Text style={styles.value}>Choose on map</Text></FeedbackPressable>
-            <FeedbackPressable accessibilityRole="button" onPress={() => setExpanded((value) => !value)} style={styles.chip}>
-              <Text style={styles.value}>{expanded ? 'Show map ↓' : 'Expand ↑'}</Text>
-            </FeedbackPressable>
+          <View style={styles.searchField}>
+            <Icon name="search" size={24} color="#41564a" />
+            <SearchInput
+              accessibilityLabel={`Search for a ${fieldName}`}
+              placeholder="Place, address or stop"
+              placeholderTextColor="#59655c"
+              returnKeyType="search"
+              value={query}
+              onChangeText={(text: string) => { setQuery(text); if (!text.trim()) setFilter('All'); }}
+              style={styles.input}
+            />
+            {query.length > 0 && (
+              <FeedbackPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => { setQuery(''); setFilter('All'); }} style={styles.clearSearch}>
+                <Text style={styles.close}>×</Text>
+              </FeedbackPressable>
+            )}
           </View>
         )}
         <FormScroll key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
             <View style={styles.row}><Text accessibilityRole="header" style={styles.heading}>New ride</Text></View>
-            <FeedbackPressable style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
+            <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
               <Text style={styles.label}>FROM</Text>
               <View style={styles.originValue}>
                 {origin.id === currentLocation.id && <Icon name="locate" size={17} color="#286444" />}
@@ -193,52 +195,68 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
             />
           </> : null}
           {mode === 'search' ? <>
-            <View style={searchOpen ? styles.searchField : styles.searchTrigger}>
-              {searchOpen ? (
-                <>
-                  <Icon name="search" size={19} color="#41564a" />
-                  <SearchInput
-                    autoFocus
-                    accessibilityLabel={field === 'origin' ? 'Search for a starting point' : 'Search for a destination'}
-                    placeholder={field === 'origin' ? 'Search for a starting point' : 'Search for a destination'}
-                    placeholderTextColor="#59655c"
-                    returnKeyType="search"
-                    value={query}
-                    onChangeText={setQuery}
-                    style={styles.input}
-                  />
-                  {query ? (
-                    <FeedbackPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={styles.clearSearch}>
-                      <Text style={styles.close}>×</Text>
-                    </FeedbackPressable>
-                  ) : null}
-                </>
-              ) : (
-                <FeedbackPressable accessibilityRole="button" style={styles.searchChip} onPress={() => setSearchOpen(true)}>
-                  <Icon name="search" size={19} color="#41564a" />
-                  <Text style={styles.value}>Search</Text>
-                </FeedbackPressable>
-              )}
-            </View>
-            {!query.trim() && <SavedPlaceShortcuts
-              field={field}
-              selectedId={field === 'origin' ? origin.id : destination?.id}
-              onSelect={(label) => shortcut(label, field)}
-              onCurrentLocation={field === 'origin' ? () => choose(currentLocation, 'origin') : undefined}
-            />}
-            <View style={styles.row}><Text accessibilityRole="header" style={styles.value}>{query.trim() ? (loading ? 'Searching…' : error ? 'Search unavailable' : `${matching.length} matching places`) : 'Suggested for you'}</Text></View>
-            <View style={styles.filters}>{filters.map((item) => <FeedbackPressable key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[styles.chip, filter === item && styles.selected]}><Text style={filter === item ? styles.selectedText : styles.muted}>{item}</Text></FeedbackPressable>)}</View>
+            {!hasQuery && (
+              <View style={styles.shortcuts}>
+                {from && (
+                  <FeedbackPressable accessibilityRole="button" onPress={() => choose(currentLocation)} style={styles.action}>
+                    <Icon name="locate" size={22} color="#286444" />
+                    <Text style={styles.actionText}>Current location</Text>
+                  </FeedbackPressable>
+                )}
+                <View style={styles.row}>
+                  {(['Home', 'Work'] as const).map((label) => {
+                    const id = label === 'Home' ? 'home' : 'work';
+                    const selected = selectedId === id;
+                    return (
+                      <FeedbackPressable key={id} testID={field + '-' + id} accessibilityRole="button"
+                        accessibilityLabel={`Set ${fieldName} to ${label}`} accessibilityState={{ selected }}
+                        style={[styles.saved, selected && styles.selected]} onPress={() => shortcut(label, field)}>
+                        <Icon name={id} size={21} color={selected ? '#fff' : '#286444'} />
+                        <Text style={[styles.value, selected && styles.selectedText]}>{label}</Text>
+                      </FeedbackPressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+            <FeedbackPressable accessibilityRole="button" onPress={openMap} style={styles.action}>
+              <Icon name="map" size={22} color="#286444" />
+              <Text style={styles.actionText}>Choose on map</Text>
+            </FeedbackPressable>
+            {hasQuery && (
+              <View style={styles.filters}>
+                {filters.map((item) => (
+                  <FeedbackPressable key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }}
+                    onPress={() => setFilter(item)} style={[styles.chip, filter === item && styles.selected]}>
+                    <Text style={filter === item ? styles.selectedText : styles.muted}>{item}</Text>
+                  </FeedbackPressable>
+                ))}
+              </View>
+            )}
+            <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.sectionTitle}>
+              {loading ? 'Searching…' : error ? 'Search unavailable' : hasQuery ? `${matching.length} matching ${matching.length === 1 ? 'place' : 'places'}` : 'Suggested places'}
+            </Text>
             {loading ? <ActivityIndicator color="#202020" /> : null}
             {error ? <Text style={styles.muted}>Change your search to try again.</Text> : null}
-            {!loading && !error && !matching.length ? <Text style={styles.muted}>Try another destination or choose on the map.</Text> : null}
-            {!loading && !error ? matching.map((place, index) => <FeedbackPressable key={place.id} accessibilityRole="button" onPress={() => choose(place)} style={[styles.result, index === 0 && styles.highlight]}><View style={styles.marker}><Text style={styles.selectedText}>{index + 1}</Text></View><View style={styles.resultBody}><Text style={styles.value}>{place.name}</Text><Text style={styles.muted}>{place.detail}</Text></View><Text style={styles.muted}>›</Text></FeedbackPressable>) : null}
+            {!loading && !error && !matching.length ? <Text style={styles.muted}>Try another search or choose on the map.</Text> : null}
+            {!loading && !error && matching.map((place) => (
+              <FeedbackPressable key={place.id} accessibilityRole="button" onPress={() => choose(place)} style={styles.result}>
+                <View style={styles.marker}>
+                  <Icon name={stationPattern.test(place.name) ? 'bus' : 'pin'} size={21} color="#41564a" />
+                </View>
+                <View style={styles.resultBody}>
+                  <Text style={styles.value}>{place.name}</Text>
+                  <Text style={styles.muted}>{place.detail}</Text>
+                </View>
+              </FeedbackPressable>
+            ))}
           </> : null}
           {mode === 'map' ? <>
-            <Text style={styles.label}>SELECTED LOCATION</Text>
+            <Text style={styles.label}>{from ? 'STARTING POINT' : 'DESTINATION'}</Text>
             <Text style={styles.heading}>{mapPlace?.name ?? 'Select a location'}</Text>
             <Text style={styles.muted}>{mapPlace?.detail ?? 'Preview locations are unavailable.'}</Text>
-            <Text style={styles.muted}>Swipe the map or tap the location control to browse sample destinations.</Text>
-            <PlanningButton label="Go here" disabled={!mapPlace} onPress={() => { if (mapPlace) choose(mapPlace); }} />
+            <Text style={styles.muted}>Swipe the map or tap the location control to browse sample locations.</Text>
+            <PlanningButton label={`Set ${fieldName}`} disabled={!mapPlace} onPress={() => { if (mapPlace) choose(mapPlace); }} />
           </> : null}
         </FormScroll>
       </View>
@@ -247,15 +265,19 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
 }
 
 const styles = StyleSheet.create({
-  pickerTop: { width: undefined, alignSelf: 'stretch', marginHorizontal: 16 },
-  mapBack: { top: 10, left: undefined, start: 10 },
+  pickerTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8, paddingBottom: 10 },
+  direction: { fontSize: 12, fontWeight: '800', letterSpacing: 1.3, color: '#286444' },
+  title: { fontSize: 23, fontWeight: '800', color: '#202820' },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#202820', paddingTop: 8 },
+  shortcuts: { gap: 10 },
+  action: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
+  actionText: { fontSize: 15, fontWeight: '600', color: '#286444' },
+  saved: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, minHeight: 52, borderRadius: 14, backgroundColor: '#edf0ec' },
   sheet: { marginTop: 'auto', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#f9f9f9', paddingTop: 10 },
   fillSheet: { flex: 1, marginTop: 0, minHeight: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   standaloneForm: { maxHeight: '75%' },
   searchSheet: { paddingTop: 6 },
   searchContent: { paddingTop: 7 },
-  searchActions: { paddingHorizontal: 18, paddingBottom: 2 },
-  searchMap: { height: '26%', minHeight: 68, maxHeight: 205, marginTop: 6, marginHorizontal: 16, borderRadius: 16, overflow: 'hidden', backgroundColor: '#e3e8de' },
   mapCanvas: { flex: 1, minHeight: 0, marginTop: 6, overflow: 'hidden', backgroundColor: '#e3e8de' },
   mapSheet: { maxHeight: '48%', marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   handle: { width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: '#bdbdbd' },
@@ -267,18 +289,15 @@ const styles = StyleSheet.create({
   label: { fontSize: 11, fontWeight: '700', color: '#626262' },
   value: { fontSize: 15, fontWeight: '700', color: '#202020' },
   input: { flex: 1, minHeight: 45, color: '#202020', fontSize: 16 },
-  searchTrigger: { alignSelf: 'flex-start' },
-  searchChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 47, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#edf0ec' },
-  searchField: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: '#aab8ad', backgroundColor: '#fff' },
+  searchField: { marginHorizontal: 18, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: '#aab8ad', backgroundColor: '#fff' },
   clearSearch: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   muted: { fontSize: 13, color: '#606560' },
-  chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eaeaea' },
+  chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eaeaea' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   selected: { backgroundColor: '#202020' },
   selectedText: { color: '#fff' },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 13 },
-  highlight: { backgroundColor: '#e9ede8' },
-  marker: { backgroundColor: '#202020', width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#dee3de' },
+  marker: { backgroundColor: '#edf0ec', width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   originValue: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   resultBody: { flex: 1, gap: 3 },
   mapTarget: { position: 'absolute', top: '47%', right: 20, borderRadius: 24, backgroundColor: '#fff', width: 48, height: 48, alignItems: 'center', justifyContent: 'center', zIndex: 1 },

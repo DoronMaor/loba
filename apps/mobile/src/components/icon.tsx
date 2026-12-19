@@ -1,6 +1,10 @@
 import Svg, { Path } from 'react-native-svg';
 
 const paths = {
+  home: 'M4 14 16 4l12 10v14h-9v-9h-6v9H4Z',
+  work: 'M4 10h24v17H4ZM11 10V5h10v5M4 16q12 6 24 0M16 17v4',
+  pin: 'M16 29S6 19 6 13a10 10 0 1 1 20 0c0 6-10 16-10 16ZM20 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  map: 'M3 7l9-4 8 4 9-4v22l-9 4-8-4-9 4ZM12 3v22M20 7v22',
   profile: 'M16 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm-9 15v-3a9 9 0 0 1 18 0v3',
   calendar: 'M18 27H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4M4 11h11M9 2v6M19 2v6M30 22a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-8-4v4h3',
   search: 'M21 14a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 7 7',

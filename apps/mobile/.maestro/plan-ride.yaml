@@ -7,7 +7,12 @@ name: Plan a ride from Home
     id: "home-new-ride"
 - assertVisible: "Current location"
 - tapOn:
+    id: "new-ride-origin"
+- assertVisible: "Starting point"
+- tapOn: "Current location"
+- tapOn:
     id: "new-ride-destination"
+- assertVisible: "Destination"
 - assertVisible: "Choose on map"
 - tapOn:
     id: "destination-home"
@@ -16,4 +21,3 @@ name: Plan a ride from Home
 - tapOn:
     id: "route-recommended"
 - assertVisible: "Start ride"
-
