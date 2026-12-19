@@ -1,3 +1,4 @@
+import { clock, minute } from './trip-time';
 import type { Trip } from './index';
 import { getPreviewRoute, type PreviewRoute, type RouteRequest } from './planning';
 
@@ -152,10 +153,8 @@ export async function getJourneyPreview(destinationId = 'azrieli', routeId = 're
   const { route } = preview;
   const legs = route.legs.filter((leg) => 'line' in leg);
   const stops = [...new Set([...legs.flatMap((leg) => [leg.from, leg.to]), preview.trip.destination.name])];
-  const [hours, minutes] = route.arrivalAt.split(':').map(Number);
   const savedMinutes = 3;
-  const actual = hours * 60 + minutes - savedMinutes;
-  const actualArrival = Math.floor(actual / 60) + ':' + String(actual % 60).padStart(2, '0');
+  const actualArrival = clock(route.arrival - savedMinutes * minute);
   const trip = { ...preview.trip, line: route.line, minutes: route.minutes, stops };
   const steps = buildJourneySteps(route, trip);
 

@@ -1,6 +1,10 @@
 import Svg, { Path } from 'react-native-svg';
 
 const paths = {
+  swap: 'M9 26V5L3 11M9 5l6 6M23 6v21l6-6m-6 6-6-6',
+  walk: 'M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM7 17l2-5 7-3 4 6 6 2M16 9l-3 10 7 4 2 6M13 19l-2 5-5 5',
+  rail: 'M7 21V8q0-5 9-5t9 5v13q0 3-3 3H10q-3 0-3-3ZM7 15h18M16 6v9M11 20h1m8 0h1M12 24l-5 5m13-5 5 5',
+  check: 'M5 16l7 7L27 8',
   home: 'M4 14 16 4l12 10v14h-9v-9h-6v9H4Z',
   work: 'M4 10h24v17H4ZM11 10V5h10v5M4 16q12 6 24 0M16 17v4',
   pin: 'M16 29S6 19 6 13a10 10 0 1 1 20 0c0 6-10 16-10 16ZM20 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',

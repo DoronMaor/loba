@@ -4,6 +4,8 @@ loba targets Expo SDK 58, React Native, and web. The current app uses fixture AP
 
 The New ride picker keeps From / Starting point or To / Destination visible above search and map selection. Show saved places before typing and category filters during search. Open the map only through Choose on map.
 
+Route selection uses an editable trip header with a swap action and a time picker for Leave now, Depart at, and Arrive by. Accept local times through the same minute seven calendar days ahead. For sample routes, calculate departures separately from the arrival deadline and hide routes that would have to leave in the past. Carry the selected dates and times into the itinerary and active journey. Cards compare duration, arrival, lines, transfer count, and boarding time in a consistent order. Flag departures that leave less time than the pickup and walk require. Show the route map after selection, alongside the itinerary.
+
 ## Code
 
 - Keep Expo Router files in `src/app/` thin. Features own screen state and presentation, shared components own repeated controls, and `src/api/` owns the interface for backend data. [Expo Router source layout](https://docs.expo.dev/router/reference/src-directory/)

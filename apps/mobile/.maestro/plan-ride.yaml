@@ -17,7 +17,16 @@ name: Plan a ride from Home
 - tapOn:
     id: "destination-home"
 - tapOn: "Find routes.*"
-- assertVisible: "Recommended"
+- assertVisible:
+    id: "route-recommended"
+- tapOn: "Swap starting point and destination"
+- assertVisible: "To: Current location"
+- tapOn: "Swap starting point and destination"
+- assertVisible: "To: Home"
+- tapOn: "Leave now.*"
+- tapOn: "Tomorrow"
+- tapOn: "Apply"
+- assertVisible: "Depart at .*Tomorrow.*"
 - tapOn:
     id: "route-recommended"
 - assertVisible: "Start ride"

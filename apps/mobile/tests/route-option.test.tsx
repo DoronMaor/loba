@@ -1,0 +1,36 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { listPreviewRoutes } from '../src/api/planning';
+import { RouteOption } from '../src/features/planning/route-option';
+
+test('a direct route shows its bus and opens from the entire card', async () => {
+  const { routes } = await listPreviewRoutes('azrieli', { pickupMinutes: 0, dropoff: false });
+  const direct = routes.find((route) => route.id === 'direct')!;
+  const select = jest.fn();
+  await render(<RouteOption route={direct} onSelect={select} />);
+  expect(screen.getByText(/No transfers/)).toBeVisible();
+  expect(screen.getByText('51')).toBeVisible();
+  await fireEvent.press(screen.getByText('42 min'));
+  expect(select).toHaveBeenCalledTimes(1);
+});
+
+test('a pickup counts toward reaching the bus and the selected summary is read-only', async () => {
+  const { routes } = await listPreviewRoutes('azrieli', { pickupMinutes: 10, dropoff: true, schedule: { mode: 'depart', at: new Date(2026, 4, 1, 9, 41).getTime() } });
+  const fastest = routes.find((route) => route.id === 'fastest')!;
+  await render(<RouteOption route={fastest} />);
+  expect(screen.getByText('Bus at 9:54')).toBeVisible();
+  expect(screen.getByText(/14 min to reach the stop/)).toBeVisible();
+  expect(screen.getByText(/1 transfer/)).toBeVisible();
+  expect(screen.getByText('R1')).toBeVisible();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('reversing to current location and delaying departure keeps route times consistent', async () => {
+  const { trip, routes } = await listPreviewRoutes('current-location', {
+    origin: 'Home', schedule: { mode: 'depart', at: new Date(2026, 4, 1, 10, 11).getTime() }, pickupMinutes: 0, dropoff: false,
+  });
+  expect(trip.origin).toBe('Home');
+  expect(trip.destination.name).toBe('Current location');
+  expect(routes[0].departuresAt).toBe('10:11');
+  expect(routes[0].arrivalAt).toBe('10:45');
+  expect(routes[0].legs.find((leg) => leg.kind === 'bus')).toMatchObject({ boardAt: '10:17' });
+});

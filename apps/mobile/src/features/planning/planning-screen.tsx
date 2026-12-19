@@ -24,22 +24,28 @@ type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
 const stationPattern = /station|stop|savidor/i;
 
-export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: { inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
+export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: {
+  picker?: { field: 'origin' | 'destination'; selectedId?: string; onChoose: (place: Place) => void; onBack: () => void };
+  inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
   const { top, bottom } = useSafeAreaInsets();
-  const [mode, setMode] = useState<Mode>('form');
+  const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
     Keyboard.dismiss();
+    if (picker && mode === 'search') {
+      picker.onBack();
+      return true;
+    }
     setMode(mode === 'map' ? 'search' : 'form');
     return true;
-  }, [mode]);
+  }, [mode, picker]);
   useImperativeHandle(backActionRef, () => stepBack, [stepBack]);
   useFocusEffect(useCallback(() => {
     if (inSheet) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', stepBack);
     return () => subscription.remove();
   }, [inSheet, stepBack]));
-  const [field, setField] = useState<'origin' | 'destination'>('destination');
+  const [field, setField] = useState<'origin' | 'destination'>(picker?.field ?? 'destination');
   const [currentLocation] = useState(mockApi.getCurrentLocation);
   const [origin, setOrigin] = useState<Place>(currentLocation);
   const [destination, setDestination] = useState<Place>();
@@ -87,6 +93,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
   function choose(place: Place, target = field) {
     confirmSelection();
     Keyboard.dismiss();
+    if (picker) return picker.onChoose(place);
     if (target === 'origin') setOrigin(place);
     else setDestination(place);
     setMode('form');
@@ -114,7 +121,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
   const from = field === 'origin';
   const fieldName = from ? 'starting point' : 'destination';
   const hasQuery = Boolean(query.trim());
-  const selectedId = from ? origin.id : destination?.id;
+  const selectedId = picker ? picker.selectedId : from ? origin.id : destination?.id;
 
   function openMap() {
     Keyboard.dismiss();
@@ -190,7 +197,7 @@ export function PlanningScreen({ inSheet = false, nativeSheet = false, onClose, 
               disabled={!destination}
               onPress={() => {
                 if (!destination) return;
-                router.push({ pathname: '/plan/results', params: { destinationId: destination.id, origin: origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
+                router.push({ pathname: '/plan/results', params: { destinationId: destination.id, originId: origin.id, origin: origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
               }}
             />
           </> : null}

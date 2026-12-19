@@ -12,6 +12,7 @@ export interface StartJourneyParams {
   routeId?: string;
   origin?: string;
   pickup?: string;
+  schedule?: RouteRequest['schedule'];
   dropoff?: string;
 }
 
@@ -78,6 +79,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     setStatus('loading');
     const request: RouteRequest = {
       origin: params.origin,
+      schedule: params.schedule,
       pickupMinutes: Number(params.pickup) || 0,
       dropoff: params.dropoff === '1',
     };
