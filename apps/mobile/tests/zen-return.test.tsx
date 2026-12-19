@@ -10,7 +10,6 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
-jest.mock('../src/features/journey/journey-plan', () => ({ JourneyPlan: () => null }));
 jest.mock('../src/components/brand/wordmark', () => ({ Wordmark: () => null }));
 jest.mock('../src/animations/use-morph', () => ({ useMorph: () => ({}) }));
 jest.mock('react-native-reanimated', () => ({ View: require('react-native').View }));
@@ -40,6 +39,7 @@ test('arrival keeps the outgoing Zen scene until Home takes over', async () => {
 
 test('minimizing as the ride ends requests a single dismissal', async () => {
   const { rerender } = await render(<JourneyScreen />);
+  expect(screen.queryByText('View journey')).toBeNull();
   await fireEvent.press(screen.getByText('Minimize to map'));
   mockRide = { status: 'idle', arrival: { destination: 'Home' } };
   await rerender(<JourneyScreen />);

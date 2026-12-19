@@ -1,0 +1,54 @@
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { coordsFor } from '@/api/journey';
+import type { getLineRide } from '@/api/planning';
+import { createRouteMapStyle } from '@/api/route-map';
+import type { transitApi } from '@/api/transit';
+import { useReducedMotion } from '@/animations/motion-preferences';
+import { HomeMap } from '@/features/home/home-map';
+import type { MapStop } from '@/features/home/open-free-map-config';
+import { fitRoute } from '@/features/journey/ride-guidance';
+import { colors } from '@/theme';
+
+export type Line = NonNullable<ReturnType<typeof transitApi.getLine>>;
+
+export function LineMap({ line, ride, reverse, selectedId }: {
+  line: Line;
+  ride?: ReturnType<typeof getLineRide>;
+  reverse?: boolean;
+  selectedId?: string;
+}) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const reduced = useReducedMotion();
+  const map = useMemo(() => {
+    const stops = ride ? ride.stops.map((name) => ({ name, id: name, coordinates: coordsFor(name) }))
+      : reverse ? [...line.stops].reverse() : line.stops;
+    const points = stops.map((stop) => stop.coordinates);
+    const kind = line.mode === 'bus' ? 'bus' : 'rail';
+    const color = kind === 'bus' ? colors.blue : colors.rail;
+    const start = ride?.board ?? 0;
+    const end = ride?.exit ?? stops.length - 1;
+    const route = createRouteMapStyle(ride ? [
+      { kind, coordinates: points, muted: true },
+      { kind, coordinates: points.slice(start, end + 1) },
+    ] : [{ kind, coordinates: points }]);
+    const markers: MapStop[] = stops.map(({ id, name, coordinates }, i) => {
+      const focus = id === selectedId;
+      const icon = focus ? 'pin' : i === end ? 'flag' : i === start ? kind : 'dot';
+      return { id, coordinates, name, guidance: { icon, label: name,
+        color: focus || i === end ? colors.dark : i < start || i > end ? colors.inkMuted : color } };
+    });
+    // Draw the chosen stop above nearby markers on short maps.
+    markers.sort((a, b) => Number(a.id === selectedId) - Number(b.id === selectedId));
+    return { route, markers, ...fitRoute(points, size.width, size.height) };
+  }, [line, ride, reverse, selectedId, size]);
+
+  return (
+    <View testID="line-map" pointerEvents="none" style={StyleSheet.absoluteFill} accessible
+      accessibilityLabel={ride ? `Your ride from ${ride.leg.from} to ${ride.leg.to}` : 'Sample map of line ' + line.id}
+      onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
+      {size.width > 0 && <HomeMap interactive={false} route={map.route} stops={map.markers}
+        center={map.center} zoom={map.zoom} animateCamera={reduced === false} />}
+    </View>
+  );
+}

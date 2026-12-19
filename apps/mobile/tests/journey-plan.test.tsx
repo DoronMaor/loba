@@ -1,22 +1,94 @@
+import { ScrollView } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { getJourneyPreview } from '../src/api/journey';
 import { JourneyPlan } from '../src/features/journey/journey-plan';
 
-jest.mock('../src/features/home/home-map', () => ({ HomeMap: () => null }));
 jest.mock('../src/components/selection-feedback', () => ({ confirmSelection: jest.fn() }));
 
 test('the pager starts at the active step, permits browsing, and returns to the latest step', async () => {
   const ride = await getJourneyPreview('home', 'recommended');
   const steps = ride!.steps;
-  const plan = (index: number) => <JourneyPlan steps={steps} currentStepIndex={index} />;
+  const plan = (index: number, recenterKey = 0) => <JourneyPlan recenterKey={recenterKey} steps={steps} currentStepIndex={index} remainingMinutes={18} />;
   const { rerender } = await render(plan(2));
   await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
-  expect(screen.getByText('Step 3 of ' + steps.length)).toBeVisible();
+  expect(screen.getByText('3/' + steps.length + ' ▾')).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Previous' }));
   await rerender(plan(3));
-  expect(screen.getByText('Step 2 of ' + steps.length)).toBeVisible();
-  await fireEvent.press(screen.getByRole('button', { name: 'Back to current step' }));
-  expect(screen.getByText('Step 4 of ' + steps.length)).toBeVisible();
-  await rerender(plan(4));
-  expect(screen.getByText('Step 5 of ' + steps.length)).toBeVisible();
+  expect(screen.getByText('Past · 2/' + steps.length + ' ▾')).toBeVisible();
+  expect(screen.queryByText('Back to current step')).toBeNull();
+  const pager = screen.getByTestId('journey-pager');
+  await rerender(plan(3, 1));
+  expect(screen.getByTestId('journey-pager')).toBe(pager);
+  expect(screen.getByText('4/' + steps.length + ' ▾')).toBeVisible();
+  await rerender(plan(4, 1));
+  expect(screen.getByText('5/' + steps.length + ' ▾')).toBeVisible();
+});
+
+test('swiping previews a step and the banner expands into a selectable itinerary', async () => {
+  const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+  const onBrowse = jest.fn();
+  await render(<JourneyPlan steps={steps} currentStepIndex={0} onBrowse={onBrowse} />);
+  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  await fireEvent.scroll(screen.getByTestId('journey-pager'), { nativeEvent: { contentOffset: { x: 360, y: 0 } } });
+  expect(onBrowse).toHaveBeenLastCalledWith(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
+  expect(screen.getByText('All steps')).toBeVisible();
+  await fireEvent.press(screen.getByText('Now'));
+  expect(onBrowse).toHaveBeenLastCalledWith(0);
+  expect(screen.queryByText('All steps')).toBeNull();
+});
+
+test('Next and Previous ignore old page offsets during a button animation', async () => {
+  const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+  const onBrowse = jest.fn();
+  await render(<JourneyPlan steps={steps} currentStepIndex={1} onBrowse={onBrowse} />);
+  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  const offset = (x: number) => fireEvent.scroll(screen.getByTestId('journey-pager'), {
+    nativeEvent: { contentOffset: { x, y: 0 } },
+  });
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await offset(390);
+  await offset(720);
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous' }));
+  await offset(680);
+  await offset(360);
+  expect(onBrowse.mock.calls).toEqual([[2], [1]]);
+  await offset(0);
+  expect(onBrowse).toHaveBeenLastCalledWith(0);
+});
+
+test('the itinerary centers the preview using measured row and viewport heights', async () => {
+  const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+  await render(<JourneyPlan steps={steps} currentStepIndex={2} />);
+  const layout = (id: string, height: number, y = 0) => fireEvent(screen.getByTestId(id), 'layout', {
+    nativeEvent: { layout: { width: 360, height, y } },
+  });
+  await layout('journey-step-panel', 83);
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo');
+  try {
+    await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
+    await layout('journey-row-3', 80, 240);
+    await layout('journey-itinerary', 300);
+    expect(scroll).toHaveBeenCalledWith({ y: 130, animated: false });
+    await layout('journey-row-4', 60, 320);
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    expect(scroll).toHaveBeenCalledWith({ y: 200, animated: false });
+  } finally {
+    scroll.mockRestore();
+  }
+});
+
+test('recenter keeps the expanded itinerary and measured banner mounted', async () => {
+  const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+  const plan = (key: number) => <JourneyPlan steps={steps} currentStepIndex={1} recenterKey={key} />;
+  const { rerender } = await render(plan(0));
+  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
+  const list = screen.getByTestId('journey-itinerary');
+  await rerender(plan(1));
+  expect(screen.getByTestId('journey-itinerary')).toBe(list);
+  expect(screen.getByTestId('journey-pager')).toBeVisible();
+  expect(screen.getByText('2/' + steps.length + ' ▴')).toBeVisible();
 });

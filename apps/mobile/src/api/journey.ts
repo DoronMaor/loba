@@ -1,5 +1,4 @@
 import { clock, minute } from './trip-time';
-import type { Trip } from './index';
 import { getPreviewRoute, type PreviewRoute, type RouteRequest } from './planning';
 
 export type JourneyActionState =
@@ -34,6 +33,21 @@ export interface JourneyDisruption {
 }
 
 const rehovotStopCoords: Record<string, [number, number]> = {
+  'Kiryat Moshe': [34.7942, 31.8888],
+  'Central Market': [34.8084, 31.8926],
+  'Herzl / Binyamin': [34.8112, 31.8963],
+  'Municipal Library': [34.8107, 31.8984],
+  'City Hall': [34.8118, 31.9001],
+  'Herzl / Weizmann': [34.8107, 31.9021],
+  'Faculty of Agriculture': [34.8085, 31.9047],
+  'North Gate': [34.8116, 31.9101],
+  'North Campus': [34.8078, 31.9106],
+  'Mada Street': [34.8081, 31.9114],
+  'Industrial Park': [34.8041, 31.9043],
+  'Bilu Street': [34.8051, 31.8957],
+  'South Terminal': [34.8097, 31.8842],
+  'Rehovot Center': [34.8113, 31.8935],
+  'East Terminal': [34.8188, 31.9138],
   'Home': [34.8135, 31.8918],
   'Work': [34.8108, 31.914],
   'Lev HaMoshava': [34.8142, 31.895],
@@ -58,7 +72,7 @@ const disruptions: JourneyDisruption[] = [
   { title: 'Change of plans', detail: 'Service slowed on Herzl St.', action: 'Get off at Rehovot Mall and walk 3 min.', time: '10:31', color: '#f39280' },
 ];
 
-export function buildJourneySteps(route: PreviewRoute, trip: Trip): JourneyStep[] {
+export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; destination: { name: string } }): JourneyStep[] {
   const steps: JourneyStep[] = [];
   route.legs.forEach((leg, index) => {
     if (leg.kind === 'private') {

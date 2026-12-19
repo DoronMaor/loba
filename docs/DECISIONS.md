@@ -11,3 +11,7 @@
 | Open | Integrations, legal publication, retention periods, data transfers, and release order beyond the core trip. | [Partnerships](PARTNERSHIPS.md) · [Legal](LEGAL.md) |
 
 For each new decision, record the date, owner, context, outcome, trade-offs, and source. Link superseded decisions to their replacements.
+
+### 2026-12-19 — Active journey navigation
+
+The founder approved consolidating journey browsing on Home in the design discussion. Zen keeps one map exit. The Home banner expands to retain direct access to every step without a separate screen. [Active ride specification](DESIGN.md#active-ride)

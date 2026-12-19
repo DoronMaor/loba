@@ -47,12 +47,12 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
 }
 
 export function StationScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, opposite: direction, timetable: timetableLine } = useLocalSearchParams<{ id: string; opposite?: string; timetable?: string }>();
   const { top } = useSafeAreaInsets();
-  const [tab, setTab] = useState<'Arrivals' | 'Timetable'>('Arrivals');
-  const [line, setLine] = useState<string>();
+  const [tab, setTab] = useState<'Arrivals' | 'Timetable'>(timetableLine ? 'Timetable' : 'Arrivals');
+  const [line, setLine] = useState<string | undefined>(timetableLine);
   const [dayOffset, setDayOffset] = useState(0);
-  const [opposite, setOpposite] = useState(false);
+  const [opposite, setOpposite] = useState(direction === '1');
   const [saved, setSaved] = useState(false);
   const [showNumber, setShowNumber] = useState(false);
   const morph = useMorph();

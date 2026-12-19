@@ -5,7 +5,7 @@ import { dayLabel } from '@/api/trip-time';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
 import { colors, radii, spacing, typography } from '@/theme';
-import { RouteMapPreview } from './route-map-preview';
+import { JourneyMapPreview } from './route-map-preview';
 
 type Transit = Extract<RouteLeg, { line: string }>;
 
@@ -85,8 +85,8 @@ export function RouteItinerary({ origin, destination, route }: {
   const tight = access > route.nextBusMinutes;
   return (
     <>
-      <View pointerEvents="none" style={styles.map}>
-        <RouteMapPreview geometry={route.geometry} />
+      <View style={styles.map}>
+        <JourneyMapPreview route={route} origin={origin} destination={destination} />
       </View>
       <View style={styles.card}>
         <Text style={styles.meta}>{dayLabel(route.departure)} · Sample route</Text>
@@ -110,7 +110,7 @@ export function RouteItinerary({ origin, destination, route }: {
 }
 
 const styles = StyleSheet.create({
-  map: { height: 150, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.mapBg },
+  map: { height: 210, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.mapBg },
   card: { padding: spacing.md, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
   meta: typography.hint,
   destination: { ...typography.sectionTitle, marginTop: 4 },

@@ -47,6 +47,7 @@ const lines: Line[] = [
 ];
 
 interface Stop {
+  coordinates: [number, number];
   id: string;
   name: string;
   detail: string;
@@ -57,16 +58,16 @@ interface Stop {
 }
 
 const stops: Stop[] = [
-  { id: 'central', name: 'Central Station', detail: 'Origin terminal', minutes: 0, number: '31840', mode: 'bus', lineIds: ['51', '66', '82'] },
-  { id: 'rothschild', name: 'Pinsker / Rothschild', detail: '0.8 km · 3 min', minutes: 2, number: '31842', mode: 'bus', lineIds: ['51', '66', '82'] },
-  { id: 'jabotinsky', name: 'Jabotinsky / Rothschild', detail: '1.4 km · 6 min', minutes: 5, number: '31844', mode: 'bus', lineIds: ['51', '66', '164'] },
-  { id: 'beilinson', name: 'Beilinson Hospital', detail: '2.1 km · 9 min', minutes: 8, number: '31846', mode: 'bus', lineIds: ['51', '66'] },
-  { id: 'geha', name: 'Geha Junction', detail: '3.8 km · 12 min', minutes: 11, number: '31848', mode: 'bus', lineIds: ['51', '82', '25'] },
-  { id: 'azrieli', name: 'Azrieli Center', detail: '9.4 km · 30 min', minutes: 21, number: '31850', mode: 'bus', lineIds: ['51', '82', '164'] },
-  { id: 'savidor-rail', name: 'Tel Aviv Savidor Center', detail: 'Tel Aviv', minutes: 0, number: '3700', mode: 'train', lineIds: ['RE1'] },
-  { id: 'hashalom-rail', name: 'Tel Aviv HaShalom', detail: 'Tel Aviv', minutes: 5, number: '4600', mode: 'train', lineIds: ['RE1'] },
-  { id: 'geha-light-rail', name: 'Geha Light Rail', detail: 'Bnei Brak', minutes: 0, number: '9120', mode: 'lightRail', lineIds: ['R1'] },
-  { id: 'shaul-light-rail', name: 'Sha’ul HaMelekh', detail: 'Tel Aviv', minutes: 10, number: '9210', mode: 'lightRail', lineIds: ['R1'] },
+  { coordinates: [34.8878, 32.0924], id: 'central', name: 'Central Station', detail: 'Origin terminal', minutes: 0, number: '31840', mode: 'bus', lineIds: ['51', '66', '82'] },
+  { coordinates: [34.8811, 32.0894], id: 'rothschild', name: 'Pinsker / Rothschild', detail: '0.8 km · 3 min', minutes: 2, number: '31842', mode: 'bus', lineIds: ['51', '66', '82'] },
+  { coordinates: [34.8762, 32.0921], id: 'jabotinsky', name: 'Jabotinsky / Rothschild', detail: '1.4 km · 6 min', minutes: 5, number: '31844', mode: 'bus', lineIds: ['51', '66', '164'] },
+  { coordinates: [34.8675, 32.0905], id: 'beilinson', name: 'Beilinson Hospital', detail: '2.1 km · 9 min', minutes: 8, number: '31846', mode: 'bus', lineIds: ['51', '66'] },
+  { coordinates: [34.8491, 32.0914], id: 'geha', name: 'Geha Junction', detail: '3.8 km · 12 min', minutes: 11, number: '31848', mode: 'bus', lineIds: ['51', '82', '25'] },
+  { coordinates: [34.7922, 32.0744], id: 'azrieli', name: 'Azrieli Center', detail: '9.4 km · 30 min', minutes: 21, number: '31850', mode: 'bus', lineIds: ['51', '82', '164'] },
+  { coordinates: [34.798, 32.0836], id: 'savidor-rail', name: 'Tel Aviv Savidor Center', detail: 'Tel Aviv', minutes: 0, number: '3700', mode: 'train', lineIds: ['RE1'] },
+  { coordinates: [34.7932, 32.0736], id: 'hashalom-rail', name: 'Tel Aviv HaShalom', detail: 'Tel Aviv', minutes: 5, number: '4600', mode: 'train', lineIds: ['RE1'] },
+  { coordinates: [34.8487, 32.0911], id: 'geha-light-rail', name: 'Geha Light Rail', detail: 'Bnei Brak', minutes: 0, number: '9120', mode: 'lightRail', lineIds: ['R1'] },
+  { coordinates: [34.7895, 32.0791], id: 'shaul-light-rail', name: 'Sha’ul HaMelekh', detail: 'Tel Aviv', minutes: 10, number: '9210', mode: 'lightRail', lineIds: ['R1'] },
 ];
 
 const vehicles = [
@@ -133,7 +134,37 @@ export function getTransitServiceDay(now = new Date()) {
   return [read('year'), read('month'), read('day')].join('-');
 }
 
+// Rolling sample service. The fixture's predicted delay applies only to the
+// nearest forward run. Later runs and untracked directions are schedule-only.
+const serviceClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+function displayTime(minutes: number) {
+  const value = (minutes + 1440) % 1440;
+  return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+}
+
 export const transitApi = {
+  getLinePassages(lineId: string, stopId: string, reverse = false, now = new Date()): TransitDeparture[] {
+    const line = transitApi.getLine(lineId);
+    const stop = line?.stops.find((item) => item.id === stopId);
+    if (!line || !stop) return [];
+    const [hour, minute] = serviceClock.format(now).split(':').map(Number);
+    const current = hour * 60 + minute;
+    const offset = reverse ? line.stops[line.stops.length - 1].minutes - stop.minutes
+      : stop.minutes - line.stops[0].minutes;
+    const arrival = (reverse ? oppositeArrivals : arrivals).find((item) => item.line === lineId);
+    const interval = arrival ? arrival.next - arrival.minutes : 15;
+    const prediction = !reverse && arrival ? schedule.find((row) => row.line === lineId && row.status !== 'Scheduled') : undefined;
+    const delay = Number.parseInt(prediction?.status ?? '', 10) || 0;
+    const anchor = offset + (arrival?.minutes ?? 0) - delay;
+    const first = anchor + Math.ceil((current - delay - anchor) / interval) * interval;
+    return Array.from({ length: 4 }, (_, i) => {
+      const time = first + i * interval;
+      return { line: lineId, time: displayTime(time), expected: displayTime(time + (i === 0 ? delay : 0)),
+        status: i === 0 && prediction ? prediction.status : 'Scheduled' };
+    });
+  },
   getStationApproachingBuses(id: string, elapsedSeconds = 0): ApproachingBus[] {
     const mapStop = mockApi.getHomeMap().find((stop) => stop.id === id);
     const stop = stops.find((entry) => entry.id === id);
@@ -211,10 +242,6 @@ export const transitApi = {
     return line ? {
       ...lineResult(line),
       stops: lineStops,
-      mapPoints: lineStops.map((stop, index) => {
-        const progress = lineStops.length === 1 ? 0.5 : index / (lineStops.length - 1);
-        return { stopId: stop.id, x: 45 + progress * 310, y: 133 - progress * 99 + Math.sin(progress * 7) * 18 };
-      }),
       vehicles: line.mode ? [] : vehicles,
       schedule: line.mode ? schedule.slice(0, 3).map((entry) => ({ ...entry, line: id })) : schedule,
     } : undefined;

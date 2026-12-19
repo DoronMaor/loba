@@ -1,3 +1,4 @@
+import { Icon } from '@/components/icon';
 import { Component, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { Animated, Easing, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
@@ -58,11 +59,19 @@ const StopMarkers = memo(function StopMarkers({
             style={[
               { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
               selectedStopId === stop.id && { transform: [{ scale: 1.15 }] },
-              stop.guidance && { width: undefined, height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: stop.guidance.color, borderWidth: 2, borderColor: '#fff' },
+              stop.guidance && { width: 38, height: 38, borderRadius: 19, backgroundColor: stop.guidance.color,
+                borderWidth: 3, borderColor: '#fff', boxShadow: '0px 2px 6px #10201955' },
+              stop.guidance?.icon === 'dot' && { width: 12, height: 12, borderWidth: 2, borderColor: stop.guidance.color, backgroundColor: '#fff' },
+              stop.guidance && stop.id === 'vehicle' && { width: undefined, paddingHorizontal: 8, flexDirection: 'row', gap: 4, borderRadius: 12 },
               stop.busLine && { width: 36, height: 25, borderRadius: 8, backgroundColor: '#25583e', borderWidth: 2, borderColor: '#fff' },
             ]}
           >
-            {stop.guidance ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{stop.guidance.label}</Text> : stop.busLine ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
+            {stop.guidance ? (
+              <>
+                {stop.guidance.icon !== 'dot' && <Icon name={stop.guidance.icon} size={21} color="#fff" />}
+                {stop.id === 'vehicle' && <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{stop.guidance.label.split(' ').at(-1)}</Text>}
+              </>
+            ) : stop.busLine ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
           </View>
         </Marker>
       ))}
@@ -138,6 +147,7 @@ function NativeMap({
   userLocation,
   showHeading = false,
   onPress,
+  animateCamera,
   recenterKey,
 }: OpenFreeMapProps & { library: MapLibre }) {
   const { Map, Camera, GeoJSONSource, Layer, Marker } = library;
@@ -158,8 +168,10 @@ function NativeMap({
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    camera.current?.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
-  }, [center, zoom, recenterKey]);
+    const target = { center, zoom, bearing: 0, pitch: 0 };
+    if (animateCamera) camera.current?.easeTo({ ...target, duration: 320 });
+    else camera.current?.jumpTo(target);
+  }, [center, zoom, recenterKey, animateCamera]);
   useEffect(() => {
     const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading OpenFreeMap…'
       ? 'The map is taking longer than expected.'
@@ -167,7 +179,7 @@ function NativeMap({
     return () => clearTimeout(timeout);
   }, []);
   if (failed) return fallback ?? <OpenFreeMapStatus message="OpenFreeMap could not load." />;
-  const routeLayer = route?.layers.find((layer) => layer.id === 'route' && layer.type === 'line');
+  const routeLayers = route?.layers.filter((layer) => layer.type === 'line' && layer.source === 'itinerary');
   return (
     <>
       {status && fallback}
@@ -188,9 +200,9 @@ function NativeMap({
         }}
       >
         <Camera ref={camera} initialViewState={{ center, zoom }} />
-        {route && routeLayer?.type === 'line' && (
+        {route && routeLayers && (
           <GeoJSONSource id="itinerary" data={route.sources.itinerary.data as GeoJSON.FeatureCollection}>
-            <Layer {...routeLayer} />
+            {routeLayers.map((layer) => layer.type === 'line' && <Layer key={layer.id} {...layer} />)}
           </GeoJSONSource>
         )}
         <StopMarkers

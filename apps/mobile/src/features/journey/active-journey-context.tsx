@@ -5,7 +5,7 @@ import { getJourneyPreview, remainingRideMinutes, type JourneyFeedStatus } from 
 import type { RouteRequest } from '@/api/planning';
 
 export type JourneyStatus = 'idle' | 'loading' | 'active' | 'disrupted';
-export type JourneyMode = 'zen' | 'map' | 'updates';
+export type JourneyMode = 'zen' | 'updates';
 
 export interface StartJourneyParams {
   destinationId?: string;
@@ -42,7 +42,7 @@ interface ActiveJourneyContextValue {
   setMode: (mode: JourneyMode) => void;
   advanceStep: () => void;
   triggerDisruption: () => void;
-  acknowledgeDisruption: (nextMode: 'zen' | 'map') => void;
+  acknowledgeDisruption: () => void;
   setFeedStatus: (feedStatus: JourneyFeedStatus) => void;
   setAutoSimulate: (enabled: boolean) => void;
   endJourney: () => void;
@@ -69,6 +69,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   const [feedStatus, setFeedStatus] = useState<JourneyFeedStatus>('live');
   const [autoSimulate, setAutoSimulate] = useState(true);
   const completedRef = useRef(false);
+  const stepCursor = useRef(0);
 
   const recordCompletion = useCallback((activeJourney: JourneyPreview | undefined, activeLine: string | undefined) => {
     if (!activeJourney || completedRef.current) return;
@@ -96,6 +97,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
         return false;
       }
       completedRef.current = false;
+      stepCursor.current = 0;
       setJourney(result);
       setCurrentStepIndex(0);
       setRouteLine(undefined);
@@ -112,25 +114,20 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const advanceStep = useCallback(() => {
-    if (!journey || completedRef.current) return;
-    setCurrentStepIndex((prev) => Math.min(prev + 1, journey.steps.length - 1));
-  }, [journey]);
-
   const triggerDisruption = useCallback(() => {
     if (status !== 'active') return;
     setStatus('disrupted');
     setMode('updates');
   }, [status]);
 
-  const acknowledgeDisruption = useCallback((nextMode: 'zen' | 'map') => {
+  const acknowledgeDisruption = useCallback(() => {
     if (!journey) return;
     const info = journey.scenario.disruptions[disruptionIndex];
     if (info?.rerouteLine) setRouteLine(info.rerouteLine);
     setAcknowledgedUpdate(info?.title);
     setDisruptionIndex((prev) => (prev + 1) % journey.scenario.disruptions.length);
     setStatus('active');
-    setMode(nextMode);
+    setMode('zen');
   }, [journey, disruptionIndex]);
 
   const endJourney = useCallback(() => {
@@ -156,9 +153,18 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     endJourney();
   }, [journey, recordCompletion, routeLine, endJourney]);
 
-  useEffect(() => {
-    if (journey?.steps[currentStepIndex]?.kind === 'arrived') completeNow();
-  }, [journey, currentStepIndex, completeNow]);
+  const advanceStep = useCallback(() => {
+    if (!journey || completedRef.current) return;
+    // Resolve completion before publishing an intermediate map target.
+    // The cursor also handles multiple advances batched in one render.
+    const next = stepCursor.current + 1;
+    if (!journey.steps[next] || journey.steps[next].kind === 'arrived') {
+      completeNow();
+      return;
+    }
+    stepCursor.current = next;
+    setCurrentStepIndex(next);
+  }, [journey, completeNow]);
 
   useEffect(() => {
     if (!autoSimulate || status !== 'active' || !journey) return;

@@ -20,7 +20,9 @@ function between(a: Point, b: Point, fraction: number): Point {
 }
 
 function marker(id: string, coordinates: Point, label: string, name: string, color: string): MapStop {
-  return { id, name, coordinates, guidance: { label, color } };
+  const icon = id === 'start' ? 'walk' : label === 'Transfer' ? 'swap' : label === 'Pickup' ? 'car'
+    : label === 'Destination' ? 'check' : id === 'vehicle' ? (label.startsWith('Rail') ? 'rail' : 'bus') : 'pin';
+  return { id, name, coordinates, guidance: { label, color, icon } };
 }
 
 // Preview coordinates belong to the simulated trip, never to the device's GPS trace.
@@ -91,4 +93,48 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
   const kind = step.kind === 'rail' ? 'rail' : step.kind === 'bus' ? 'bus' : 'footpath';
   const route = dx + dy > 0 ? createRouteMapStyle([{ kind, coordinates }]) : undefined;
   return { markers, route, center, zoom, title, detail, line };
+}
+
+// Keep the overview and the highlighted segment in the same sample coordinate system.
+export function journeyMap(steps: JourneyStep[], current: number, origin: string, reroute: string | undefined,
+  feed: JourneyFeedStatus, width: number, height: number, preview?: number) {
+  const index = preview !== undefined && steps[preview] ? preview : current;
+  const focus = rideGuidance(steps, index, origin, reroute, index === current ? feed : 'scheduled', width, height);
+  const points = [coordsFor(origin), ...steps.map((step) => step.coordinates)];
+  const legs = steps.flatMap((step, i) => {
+    const start = points[i], end = points[i + 1];
+    if (start[0] === end[0] && start[1] === end[1]) return [];
+    const kind = step.kind === 'bus' || step.kind === 'rail' || step.kind === 'private' ? step.kind : 'footpath' as const;
+    const coordinates = kind === 'footpath' ? [start, [start[0], end[1]] as Point, end] : [start, end];
+    return [{ kind, coordinates, muted: true }];
+  });
+  const destination = steps[steps.length - 1];
+  const icon = destination.stopName === 'Home' ? 'home' : destination.stopName === 'Work' ? 'work' : 'flag';
+  const finish: MapStop = {
+    id: 'destination', coordinates: destination.coordinates, name: 'Destination · ' + destination.stopName,
+    guidance: { label: 'Destination', icon, color: colors.dark },
+  };
+  // Replace a coincident arrival pin instead of stacking two markers.
+  const markers = focus.markers.filter(({ coordinates }) =>
+    coordinates[0] !== finish.coordinates[0] || coordinates[1] !== finish.coordinates[1]);
+  markers.push(finish);
+  const selected = focus.route?.sources.itinerary.data.features[0];
+  const route = createRouteMapStyle(selected ? [...legs, {
+    kind: selected.properties.kind, coordinates: selected.geometry.coordinates,
+  }] : legs);
+  if (preview !== undefined) return { ...focus, markers, route };
+
+  points.push(...focus.markers.map((marker) => marker.coordinates));
+  return { ...focus, markers, route, ...fitRoute(points, width, height) };
+}
+
+export function fitRoute(points: Point[], width: number, height: number) {
+  const x = points.map(([lng]) => lng);
+  const y = points.map(([, lat]) => lat);
+  const min: Point = [Math.min(...x), Math.min(...y)];
+  const max: Point = [Math.max(...x), Math.max(...y)];
+  const center = between(min, max, 0.5);
+  const scale = Math.min(Math.max(80, width - 148) / Math.max(0.00001, max[0] - min[0]),
+    Math.max(90, height - 90) * Math.cos(center[1] * Math.PI / 180) / Math.max(0.00001, max[1] - min[1]));
+  return { center, zoom: Math.min(16, Math.log2(scale * 360 / 512)) };
 }

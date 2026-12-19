@@ -1,6 +1,7 @@
-import { memo } from 'react';
+import { iconPaths } from '@/components/icon';
+import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Text as SvgText, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { OpenFreeMap } from './open-free-map';
 
 const parks = [
@@ -58,30 +59,46 @@ const IllustratedMap = memo(function IllustratedMap() {
   );
 });
 
-import type { createRouteMapStyle } from '@/api/route-map';
+import { routeColors, type createRouteMapStyle } from '@/api/route-map';
 import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
 
-function MapFallback({ route, stops }: Pick<OpenFreeMapProps, 'route' | 'stops'>) {
-  const target = stops?.find((entry) => entry.id === 'target' && entry.guidance);
-  const source = stops?.find((entry) => entry.id !== 'target' && entry.guidance);
-  const walking = route?.sources.itinerary.data.features[0]?.properties.kind === 'footpath';
+function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom'>) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const scale = 512 * 2 ** (zoom ?? 0) / 360;
+  const [lng, lat] = center ?? [0, 0];
+  function project([x, y]: number[]) {
+    return [size.width / 2 + (x - lng) * scale,
+      size.height / 2 + (lat - y) * scale / Math.cos(lat * Math.PI / 180)];
+  }
+  const segments = route?.sources.itinerary.data.features.map(({ properties, geometry }) => ({
+    d: 'M' + geometry.coordinates.map((point) => project(point).join(' ')).join(' L'),
+    color: routeColors[properties.kind],
+    width: properties.muted ? 5 : 8,
+    opacity: properties.muted ? 0.78 : 1,
+  }));
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}
+      onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
       <IllustratedMap />
-      {target?.guidance && (
-        <Svg width="100%" height="100%" viewBox="0 0 440 660" preserveAspectRatio="xMidYMid meet">
-          {route && (
-            <Path d="M142 398 L190 350 L255 350 L298 262" stroke={target.guidance.color}
-              strokeWidth={5} strokeDasharray={walking ? [6, 8] : undefined} strokeLinecap="round" fill="none" />
-          )}
-          {[source, target].map((entry, index) => {
-            if (!entry?.guidance) return null;
-            const x = route ? (index ? 298 : 142) : 220;
-            const y = route ? (index ? 262 : 398) : 330;
+      {route && size.width > 0 && (
+        <Svg width="100%" height="100%">
+          {segments?.map(({ d, width }, i) => (
+            <Path key={i} d={d} stroke="#fff" strokeWidth={width + 5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          ))}
+          {segments?.map(({ d, color, width, opacity }, i) => (
+            <Path key={i} d={d} stroke={color} strokeWidth={width} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          ))}
+          {stops?.map((entry) => {
+            if (!entry.guidance) return null;
+            const [x, y] = project(entry.coordinates);
+            if (entry.guidance.icon === 'dot') return (
+              <Circle key={entry.id} cx={x} cy={y} r={5} fill="#fff" stroke={entry.guidance.color} strokeWidth={2} />
+            );
             return (
-              <G key={entry.id}>
-                <Rect x={x - 56} y={y - 17} width={112} height={34} rx={17} fill={entry.guidance.color} stroke="#fff" strokeWidth={2} />
-                <SvgText x={x} y={y + 5} fontSize={14} fontWeight="700" fill="#fff" textAnchor="middle">{entry.guidance.label}</SvgText>
+              <G key={entry.id} transform={`translate(${x} ${y})`} accessible accessibilityLabel={entry.name}>
+                <Circle r={18} fill={entry.guidance.color} stroke="#fff" strokeWidth={3} />
+                <Path transform="translate(-11 -11) scale(0.6875)" d={iconPaths[entry.guidance.icon]} fill="none"
+                  stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
               </G>
             );
           })}
@@ -103,6 +120,7 @@ export const HomeMap = memo(function HomeMap({
   userLocation,
   showHeading,
   onPress,
+  animateCamera,
   recenterKey,
 }: {
   attribution?: boolean;
@@ -116,6 +134,7 @@ export const HomeMap = memo(function HomeMap({
   userLocation?: [number, number];
   showHeading?: boolean;
   onPress?: () => void;
+  animateCamera?: boolean;
   recenterKey?: number;
 }) {
   return (
@@ -132,8 +151,9 @@ export const HomeMap = memo(function HomeMap({
         userLocation={userLocation}
         showHeading={showHeading}
         onPress={onPress}
+        animateCamera={animateCamera}
         recenterKey={recenterKey}
-        fallback={<MapFallback route={route} stops={stops} />}
+        fallback={<MapFallback route={route} stops={stops} center={center} zoom={zoom} />}
       />
     </View>
   );

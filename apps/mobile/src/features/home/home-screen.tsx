@@ -9,10 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Splash } from '@/animations/splash/splash';
+import { useReducedMotion } from '@/animations/motion-preferences';
 import { useMorph } from '@/animations/use-morph';
 import { mockApi } from '@/api';
 import { RideRing, rideAccent } from '@/features/journey/ride-ring';
-import { rideGuidance, rideIcon } from '@/features/journey/ride-guidance';
+import { JourneyPlan } from '@/features/journey/journey-plan';
+import { journeyMap, rideIcon } from '@/features/journey/ride-guidance';
 import { transitApi, type ApproachingBus } from '@/api/transit';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { Icon } from '@/components/icon';
@@ -48,10 +50,10 @@ const sampleMapPoint = projectMapPoint(openFreeMapCenter);
 export function HomeScreen() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [showSplash, setShowSplash] = useState(() => !didPlaySplash);
+  const activeJourney = useActiveJourney();
+  const [showSplash, setShowSplash] = useState(() => !didPlaySplash && !activeJourney.journey && !activeJourney.arrival);
   const [rideSheetOpen, setRideSheetOpen] = useState(false);
   const [confirmEndRide, setConfirmEndRide] = useState(false);
-  const activeJourney = useActiveJourney();
   const { journey, routeLine, status, feedStatus } = activeJourney;
   const activeStep = journey?.steps[activeJourney.currentStepIndex];
   const alert = status === 'disrupted' ? journey?.scenario.disruptions[activeJourney.disruptionIndex] : undefined;
@@ -75,11 +77,24 @@ export function HomeScreen() {
   const bottom = insets.bottom + 23;
   const screenWidth = Platform.OS === 'web' ? Math.min(width, 480) : width;
 
-  const guidance = useMemo(() => journey && activeStep ? rideGuidance(
+  const reducedMotion = useReducedMotion();
+  const [preview, setPreview] = useState<number>();
+  const [planKey, setPlanKey] = useState(0);
+  const browse = useCallback((index: number) => {
+    setConfirmEndRide(false);
+    setPreview(index);
+  }, []);
+  const [cardHeight, setCardHeight] = useState(83);
+  const mapTop = top + cardHeight;
+  const mapBottom = bottom + (bottomBarHeight || 132) + 48;
+  const browsing = preview !== undefined && preview !== activeJourney.currentStepIndex && !alert;
+  const guidance = useMemo(() => journey && activeStep ? journeyMap(
     journey.steps, activeJourney.currentStepIndex, journey.trip.origin, routeLine,
-    feedStatus, screenWidth, height - top - bottom - 310,
-  ) : undefined, [journey, activeStep, activeJourney.currentStepIndex, routeLine, feedStatus, screenWidth, height, top, bottom]);
-  const activeLine = guidance?.line;
+    feedStatus, screenWidth, height - mapTop - mapBottom, alert ? undefined : preview,
+  ) : undefined, [journey, activeStep, activeJourney.currentStepIndex, routeLine, feedStatus, screenWidth, height, mapTop, mapBottom, preview, alert]);
+
+
+  const rideMeta = `Sample route${feedStatus === 'scheduled' ? ' · Scheduled only' : feedStatus === 'stale' ? ' · Stale feed' : ''}`;
 
   function open(action: Action) {
     setConfirmEndRide(false);
@@ -90,22 +105,30 @@ export function HomeScreen() {
   const [recenterKey, setRecenterKey] = useState(0);
   const morph = useMorph();
   const hasActiveRide = journey !== undefined;
-  const showRideSheet = rideSheetOpen && !hasActiveRide;
+  const showRideSheet = rideSheetOpen && !hasActiveRide && !arrival;
 
   useEffect(() => {
-    if (hasActiveRide) closeRideSheet();
-    else setConfirmEndRide(false);
-  }, [hasActiveRide, closeRideSheet]);
+    if (hasActiveRide || arrival) {
+      closeRideSheet();
+      setSelectedStopId(undefined);
+      setSelectedBus(undefined);
+    }
+    if (!hasActiveRide) setConfirmEndRide(false);
+    if (!hasActiveRide || alert) setPreview(undefined);
+  }, [hasActiveRide, arrival, closeRideSheet, alert]);
 
   function resumeRide() {
     playHaptic('light');
     setConfirmEndRide(false);
+    setPreview(undefined);
+    setPlanKey((key) => key + 1);
     activeJourney.setMode(status === 'disrupted' ? 'updates' : 'zen');
     router.push('/journey');
   }
 
   function recenter() {
     setConfirmEndRide(false);
+    setPreview(browsing ? activeJourney.currentStepIndex : undefined);
     setRecenterKey((n) => n + 1);
   }
 
@@ -125,10 +148,11 @@ export function HomeScreen() {
       <StatusBar barStyle={showSplash ? 'light-content' : 'dark-content'} />
       <View style={styles.content} pointerEvents={showRideSheet ? 'none' : 'auto'} importantForAccessibility={showSplash || showRideSheet ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={showSplash || showRideSheet}>
         <View style={StyleSheet.absoluteFill}>
-          <View style={styles.map}>
+          <View style={[styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             <HomeMap
               center={guidance?.center ?? location}
               zoom={guidance?.zoom}
+              animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}
               attribution={false}
               stops={guidance?.markers ?? (sampleAreaVisible ? stops : undefined)}
@@ -147,42 +171,44 @@ export function HomeScreen() {
           <Text style={styles.credit} accessibilityRole="link" onPress={() => void Linking.openURL('https://openmaptiles.org/')}>© OpenMapTiles</Text>
         </View>
 
-        <View pointerEvents="box-none" style={[styles.topBar, { top, left: 15 + insets.left, right: 15 + insets.right }]}>
-          <View pointerEvents="none"><BrandBadge style={[styles.brand, showSplash && styles.hidden]} /></View>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => open('Profile')} style={styles.round}>
-            <Icon name="profile" size={29} />
-          </FeedbackPressable>
-        </View>
-
-        {hasActiveRide && !showSplash && (
-          <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.activeRideBannerWrap, { top: top + 82, left: 15 + insets.left, right: 15 + insets.right }]}>
-            <FeedbackPressable
-              accessibilityRole="button"
-              onPress={resumeRide}
-              style={styles.activeRideBanner}
-            >
-              {activeLine ? (
-                <View style={[styles.activeLine, activeStep?.kind === 'rail' && styles.activeRail]}>
-                  <Icon name={activeStep?.kind === 'rail' ? 'rail' : 'bus'} size={17} color={colors.white} />
-                  <Text style={styles.activeLineText}>{activeLine}</Text>
-                </View>
-              ) : <View style={styles.activeRideDot} />}
-              <View style={styles.activeRideCopy}>
-                <Text style={styles.activeRideTitle} accessibilityLiveRegion="polite">{alert?.action ?? guidance?.title}</Text>
-                <Text style={styles.activeRideSub}>{alert?.detail ?? guidance?.detail}</Text>
-                <Text style={styles.activeRideMeta}>
-                  {activeJourney.remainingMinutes} min left · Sample route{feedStatus === 'scheduled' ? ' · Scheduled only' : feedStatus === 'stale' ? ' · Stale feed' : ''}
-                </Text>
-              </View>
-              <Text style={styles.activeRideChevron}>›</Text>
+        {!hasActiveRide && (
+          <View pointerEvents="box-none" style={[styles.topBar, { top, left: 15 + insets.left, right: 15 + insets.right }]}>
+            <View pointerEvents="none"><BrandBadge style={[styles.brand, showSplash && styles.hidden]} /></View>
+            <FeedbackPressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => open('Profile')} style={styles.round}>
+              <Icon name="profile" size={29} />
             </FeedbackPressable>
+          </View>
+        )}
+
+        {journey && guidance && !showSplash && (
+          <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.activeRideBannerWrap, { top, maxHeight: height - top - mapBottom - 12, left: 15 + insets.left, right: 15 + insets.right }]}>
+            {alert ? (
+              <FeedbackPressable accessibilityRole="button" onPress={resumeRide} style={styles.activeRideBanner}>
+                <Icon name={alert.rerouteLine ? 'swap' : 'bus'} size={24} color={alert.color} />
+                <View style={styles.activeRideCopy}>
+                  <Text style={styles.activeRideTitle} accessibilityLiveRegion="polite">{alert.action}</Text>
+                  <Text style={styles.activeRideSub}>{alert.detail}</Text>
+                  <Text style={styles.activeRideMeta}>{activeJourney.remainingMinutes} min left</Text>
+                </View>
+                <Text style={styles.activeRideChevron}>›</Text>
+              </FeedbackPressable>
+            ) : (
+              <JourneyPlan key={planKey} recenterKey={recenterKey} steps={journey.steps} currentStepIndex={activeJourney.currentStepIndex}
+                busLine={routeLine} remainingMinutes={activeJourney.remainingMinutes} onHeight={setCardHeight} onBrowse={browse} />
+            )}
           </Animated.View>
         )}
 
+        {hasActiveRide && !showSplash && (
+          <View pointerEvents="none" style={[styles.feedBadge, { bottom: mapBottom - 28, start: 15 + insets.left }]}>
+            <View style={[styles.feedDot, feedStatus !== 'live' && styles.warningDot]} />
+            <Text accessibilityLiveRegion="polite" style={styles.feedText}>{rideMeta}</Text>
+          </View>
+        )}
         {!selectedStop && (
-          <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { right: 15 + insets.right, bottom: insets.bottom + (height < 600 ? 132 : 206) }]}>
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={hasActiveRide ? 'Center current step' : location ? 'Center on your location' : 'Center map'} onPress={recenter} style={styles.round}>
-              <Icon name="locate" size={28} />
+          <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { right: 15 + insets.right, bottom: hasActiveRide ? mapBottom - 38 : insets.bottom + (height < 600 ? 132 : 206) }]}>
+            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? 'Back to current step' : hasActiveRide ? 'Show whole route' : location ? 'Center on your location' : 'Center map'} onPress={recenter} style={[styles.round, browsing && styles.follow]}>
+              <Icon name="locate" size={28} color={browsing ? colors.white : colors.ink} />
             </FeedbackPressable>
           </Animated.View>
         )}
@@ -297,6 +323,11 @@ const styles = StyleSheet.create({
   brand: { boxShadow: '0px 6px 16px #151b1826' },
   hidden: { opacity: 0 },
   round: { width: 54, height: 54, borderRadius: 30, backgroundColor: '#fcfcfa', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 19px #2230202b' },
+  feedBadge: { position: 'absolute', maxWidth: '67%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.surface, borderRadius: 14, boxShadow: '0px 2px 8px #15221926' },
+  feedDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.green },
+  warningDot: { backgroundColor: colors.amber },
+  feedText: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: colors.ink },
+  follow: { backgroundColor: colors.green },
   recenter: { position: 'absolute' },
   previewPosition: { position: 'absolute', left: 0, right: 0 },
   bottomFade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
@@ -331,10 +362,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     boxShadow: '0px 6px 18px #151b1838',
   },
-  activeLine: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blue, borderRadius: radii.sm, padding: 8 },
-  activeRail: { backgroundColor: colors.rail },
-  activeLineText: { ...typography.body, color: colors.white },
-  activeRideDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#72df95' },
   activeRideCopy: { flex: 1, gap: 1 },
   activeRideMeta: { fontSize: 12, color: '#c1c9c4', marginTop: 3 },
   activeRideTitle: { color: '#ffffff', fontSize: 14, fontWeight: '700' },

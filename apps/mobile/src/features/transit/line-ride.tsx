@@ -1,34 +1,10 @@
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
 import type { getLineRide } from '@/api/planning';
 import { dayLabel, minute } from '@/api/trip-time';
 import { colors, radii, spacing, typography } from '@/theme';
 
 type Ride = NonNullable<ReturnType<typeof getLineRide>>;
 type Props = { ride: Ride; color: string };
-
-export function LineRideMap({ ride, color }: Props) {
-  const { stops, board, exit } = ride;
-  const points = stops.map((_, index) => {
-    const t = index / (stops.length - 1);
-    return { x: 28 + t * 344, y: 135 - t * 100 + 13 * Math.sin(t * 10) };
-  });
-  const path = points.map(({ x, y }) => x + ',' + y);
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 400 170">
-      <Polyline points={path.join(' ')} stroke={colors.white} strokeWidth={10} fill="none" />
-      <Polyline points={path.join(' ')} stroke="#929c98" strokeWidth={4} fill="none" />
-      <Polyline points={path.slice(board, exit + 1).join(' ')} stroke={color} strokeWidth={6} fill="none" />
-      {points.map(({ x, y }, index) => {
-        const endpoint = index === board || index === exit;
-        const active = index >= board && index <= exit;
-        return <Circle key={index} cx={x} cy={y} r={endpoint ? 8 : 4}
-          stroke={active ? color : '#929c98'} strokeWidth={endpoint ? 4 : 2}
-          fill={index === exit ? color : colors.white} />;
-      })}
-    </Svg>
-  );
-}
 
 export function LineRide({ ride, color }: Props) {
   const { leg, connection, stops, board, exit } = ride;

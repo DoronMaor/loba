@@ -8,7 +8,7 @@ export type MapStop = {
   name: string;
   coordinates: [number, number];
   busLine?: string;
-  guidance?: { label: string; color: string };
+  guidance?: { icon: 'walk' | 'swap' | 'car' | 'pin' | 'bus' | 'rail' | 'check' | 'home' | 'work' | 'flag' | 'dot'; label: string; color: string };
 };
 
 export type OpenFreeMapProps = {
@@ -24,6 +24,7 @@ export type OpenFreeMapProps = {
   userLocation?: [number, number];
   showHeading?: boolean;
   onPress?: () => void;
+  animateCamera?: boolean;
   recenterKey?: number;
 };
 

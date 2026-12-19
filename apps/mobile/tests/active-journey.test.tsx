@@ -51,7 +51,7 @@ test('ActiveJourneyProvider starts, simulates steps, reroutes, and completes a t
   expect(result.current.mode).toBe('updates');
 
   await act(() => {
-    result.current.acknowledgeDisruption('zen');
+    result.current.acknowledgeDisruption();
   });
   expect(result.current.status).toBe('active');
 
@@ -113,4 +113,27 @@ test('arrival clears automatically without requiring a dismissal', async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('completion goes directly from final guidance to Home without publishing an extra map target', async () => {
+  const observed: string[] = [];
+  const { result, unmount } = await renderHook(() => {
+    const ride = useActiveJourney();
+    observed.push(ride.journey?.steps[ride.currentStepIndex].kind ?? ride.status);
+    return ride;
+  }, { wrapper });
+  await act(async () => {
+    result.current.setAutoSimulate(false);
+    await result.current.startJourney({ destinationId: 'home', routeId: 'direct' });
+  });
+  const steps = result.current.journey!.steps;
+  await act(async () => {
+    for (let i = 0; i < steps.length - 2; i++) result.current.advanceStep();
+  });
+  expect(observed.at(-1)).toBe('walk');
+  await act(async () => { result.current.advanceStep(); });
+  expect(observed).not.toContain('arrived');
+  expect(result.current.arrival?.destination).toBe('Home');
+  expect(result.current.status).toBe('idle');
+  unmount();
 });

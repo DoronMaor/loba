@@ -9,7 +9,7 @@ The design chat records 18 screen families, including provisional approval for r
 | Private ride integration | Model a pickup or drop-off as a journey leg |
 | Route results | Compare realistic alternatives and show the trade-offs |
 | Route details | Show the legs, timing, and transfer guidance |
-| Active ride / Zen | Show the current action with minimal distraction. View journey opens a map fitted to the whole route with a complete itinerary and swipeable step details. Browsing leaves ride progress intact. Minimize returns to the active map on Home. |
+| Active ride / Zen | Show the current action with minimal distraction. Minimize to map opens the whole journey on Home. Active ride returns to Zen or an unresolved update. |
 | Active ride / live map | On Home, show the active route, relevant vehicle markers, and a compact current action. Active ride returns to Zen and Search stays available. Tapping End ride turns the button red and asks “Are you sure?” A second tap ends the ride. Label sample vehicles and hide them when the feed falls back to scheduled data. |
 | Lines search | Find a service by line and distinguish directions |
 | Line details | Stops, Departures, and Vehicles synchronized with the expandable map |
@@ -57,7 +57,7 @@ Use the [route comparison](design/mockups/route_start.png) and [itinerary](desig
 
 ### Follow a selected route
 
-Use the [shared itinerary](../apps/mobile/src/features/planning/route-itinerary.tsx) for selection and direct navigation. Show the selected map above one summary with the destination, date, duration, arrival time, and data source. Keep Slide to start ride fixed below the itinerary. Drag the handle from left to right and release at or beyond 80% of the track to start. An early release or cancellation resets the handle. Follow the grab point directly, including when the rider catches the handle during its spring return. Use light resistance beyond the ends. Give a light haptic on touch, a single tick when the drag reaches 80%, and confirmation on a successful start. Support keyboard and screen-reader activation. With reduced motion, follow the finger within the track and reset immediately.
+Use the [shared itinerary](../apps/mobile/src/features/planning/route-itinerary.tsx) for selection and direct navigation. Use the same fitted route, map style and endpoint markers as the active Home map, without live vehicles. Tap the map to open a full-screen preview with the active journey banner, step swipes, arrows, expandable itinerary and whole-route control. Close or system Back returns to the selected route without starting a ride. Show the selected map above one summary with the destination, date, duration, arrival time, and data source. Keep Slide to start ride fixed below the itinerary. Drag the handle from left to right and release at or beyond 80% of the track to start. An early release or cancellation resets the handle. Follow the grab point directly, including when the rider catches the handle during its spring return. Use light resistance beyond the ends. Give a light haptic on touch, a single tick when the drag reaches 80%, and confirmation on a successful start. Support keyboard and screen-reader activation. With reduced motion, follow the finger within the track and reset immediately.
 
 1. Begin the timeline at the origin with the time the rider leaves. Keep pickup, walking, and drop-off steps in travel order.
 2. Pair each boarding and exit instruction with its stop and clock time. Between them, show the service badge, ride duration, and stop count. The entire service row opens line details.
@@ -65,6 +65,10 @@ Use the [shared itinerary](../apps/mobile/src/features/planning/route-itinerary.
 4. End at the destination. Identify the arrival day when the trip crosses midnight. Keep a connection warning above the timeline and the missed-bus estimate below it.
 
 Check the [itinerary tests](../apps/mobile/tests/route-itinerary.test.tsx) and [time boundaries](../apps/mobile/tests/trip-time.test.ts). On device, verify long Hebrew stop names with Latin line IDs, large text, chronological screen-reader order, and access to the final step above the fixed action.
+
+### Line and vehicle stops
+
+Use the journey map renderer and route fitting for the line, selected segment and vehicle timeline. In the Stops tab and vehicle timeline, tapping a stop highlights its marker and expands up to four upcoming times for that line and direction. Tap again to collapse. Keep times in chronological order. Pair green Live and gray Scheduled styling with text and identify sample predictions. Offer Station details and Timetable from the expanded row’s side menu. Preserve the chosen direction and stop. [Stop and map checks](../apps/mobile/tests/line-stops.test.tsx)
 
 ### Line details from an itinerary
 
@@ -75,12 +79,13 @@ The [planned sample patterns](../apps/mobile/src/api/planning.ts) and the standa
 ### Active ride
 
 - [Zen](design/mockups/ride_zen_mode.png) keeps the current action, relevant stop, and next instruction on a dark surface. The segmented ring follows step progress. Show a line badge only for a transit step. Label the sample ride and keep simulation controls collapsed initially.
-- [View journey](design/mockups/ride_route_mode.png) opens at the current step. Use the light itinerary surface and connect stop markers in blue for bus travel, red for rail, and neutral gray for walking. Browsing a different step does not change ride progress. Back to current step resumes following. Keep Return to Zen visible while scrolling.
-- On Home, use the same action icon, segmented progress ring and urgency color as Zen. Show the current action, remaining time, and applicable line. Focus the map on the walking or transfer path, the approaching service and boarding point, or the current transit segment and exit. Mark private pickup points separately. Label simulated routes, keep GPS separate from sample coordinates, and hide vehicle positions when stale or scheduled. Retain Search and two-step End ride confirmation. Resume an unresolved alert before returning to normal guidance.
+- Home is the only active journey map. Fit the whole route initially. Use a white outline beneath the colored route and a wider stroke for the selected segment. Show walking, transfer, pickup and destination icons in compact circles. Mark the final destination with a dark Home, Work or finish flag badge throughout the journey. Pair the vehicle icon with the line number and preserve descriptive marker names for screen readers. Replace the Home header during a ride with a compact dark card showing the instruction, time and segmented step progress. Swipe or use the arrows to focus a step without advancing the ride. The floating recenter control returns to the current step while browsing and otherwise restores the whole route. Keep sample and feed status visible above the bottom controls. Tap the banner to expand the [light itinerary](design/mockups/ride_route_mode.png) with blue bus, red rail and gray walking connectors. Open the list centered on the step shown in the banner, including previews, within the scroll limits. Selecting a row focuses that step and collapses the list.
+- Keep Active ride visible with Zen’s current action icon, segmented progress ring and urgency color even while previewing. Only show a vehicle on the live current step. Mark private pickup points separately. Label simulated routes, keep GPS separate from sample coordinates, and hide vehicle positions when stale or scheduled. Retain Search and two-step End ride confirmation. Resume an unresolved alert before returning to normal guidance.
 - [Service updates](design/mockups/disruptions_zen.png) identify the affected line, what changed, and the next action. Keep scheduled or stale status visible in the guidance and map views. Rerouting a bus must leave the rail line unchanged.
+- Minimize and automatic arrival use the same short fade to Home. Keep the outgoing Zen content visible through the transition and prepare the Home map behind it. Skip the fade with reduced motion. Avoid a separate arrival map target or a flash of the planning sheet.
 - On arrival, show a completed green ring, checkmark, and Arrived label in the Home circle for 3.5 seconds. Keep the map interactive. Tapping the circle opens New ride immediately. Otherwise the plus returns automatically.
 
-Check [ride state and timing](../apps/mobile/tests/active-journey.test.tsx) and [step browsing](../apps/mobile/tests/journey-plan.test.tsx). On device, review map fit, swiping, large type, RTL order, and returning from a minimized ride during a disruption.
+Check [returning from Zen](../apps/mobile/tests/zen-return.test.tsx), [ride state and timing](../apps/mobile/tests/active-journey.test.tsx) and [step browsing](../apps/mobile/tests/journey-plan.test.tsx). On device, review map fit, swiping, large type, RTL order, and returning from a minimized ride during a disruption.
 
 ## Design handoff
 

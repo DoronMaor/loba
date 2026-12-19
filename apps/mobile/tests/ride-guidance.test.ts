@@ -1,5 +1,5 @@
 import { getJourneyPreview, type JourneyFeedStatus } from '../src/api/journey';
-import { rideGuidance, rideIcon } from '../src/features/journey/ride-guidance';
+import { journeyMap, rideGuidance, rideIcon } from '../src/features/journey/ride-guidance';
 
 async function sample(pickupMinutes = 0) {
   const trip = await getJourneyPreview('home', 'recommended', {
@@ -53,3 +53,33 @@ test('private steps and degraded feeds never show an unrelated vehicle', async (
     expect(guidance('ride-rail', feed).markers.map((m) => m.id)).toEqual(['target']);
   }
 });
+
+test('Home retains the whole route while focusing a preview without a live vehicle', async () => {
+  const { steps, trip } = (await getJourneyPreview('home', 'recommended'))!;
+  const bus = steps.findIndex((step) => step.kind === 'bus' && step.action === 'Enjoy the ride');
+  expect(bus).toBeGreaterThan(0);
+  const map = (current: number, preview?: number) =>
+    journeyMap(steps, current, trip.origin, undefined, 'live', 390, 380, preview);
+  const preview = map(0, bus);
+  const segments = preview.route.sources.itinerary.data.features;
+  expect(segments.some(({ properties }) => properties.muted && properties.kind === 'rail')).toBe(true);
+  expect(segments.at(-1)?.properties).toMatchObject({ muted: false, kind: 'bus' });
+  expect(preview.zoom).toBeGreaterThanOrEqual(map(0).zoom);
+  expect(preview.markers.some(({ id }) => id === 'vehicle')).toBe(false);
+  expect(map(bus).markers.some(({ id }) => id === 'vehicle')).toBe(true);
+});
+
+test.each([['home', 'home'], ['work', 'work'], ['azrieli', 'flag']])(
+  'preview and active map mark %s at the same destination', async (id, icon) => {
+    const { steps, trip } = (await getJourneyPreview(id, 'recommended'))!;
+    const preview = journeyMap(steps, 0, trip.origin, undefined, 'scheduled', 350, 210);
+    const active = journeyMap(steps, 0, trip.origin, undefined, 'live', 390, 460);
+    expect(preview.route.sources.itinerary.data).toEqual(active.route.sources.itinerary.data);
+    const end = preview.markers.find((entry) => entry.id === 'destination');
+    expect(end).toMatchObject({ coordinates: steps.at(-1)!.coordinates, guidance: { icon } });
+    expect(active.markers).toContainEqual(end);
+    expect(preview.markers.some((entry) => entry.id === 'vehicle')).toBe(false);
+    const arrival = journeyMap(steps, 0, trip.origin, undefined, 'live', 390, 460, steps.length - 1);
+    expect(arrival.markers).toEqual([end]);
+  },
+);

@@ -1,18 +1,16 @@
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RideRing, rideAccent } from './ride-ring';
 import { useMorph } from '@/animations/use-morph';
-import { createRouteMapStyle } from '@/api/route-map';
 import { colors, buttons, typography, spacing, radii } from '@/theme';
 import { rideStepTitle } from '@/api/journey';
 import { Wordmark } from '@/components/brand/wordmark';
 import { Icon } from '@/components/icon';
 import { rideIcon } from './ride-guidance';
-import { JourneyPlan } from './journey-plan';
 import { useActiveJourney } from './active-journey-context';
 
 const green = colors.greenBright;
@@ -74,7 +72,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
   const ringSize = Math.min(188, width - 72, Math.max(112, height * 0.22));
   const {
     status, mode, journey, currentStepIndex, remainingMinutes, routeLine, disruptionIndex,
-    acknowledgedUpdate, feedStatus, autoSimulate, setMode, advanceStep, triggerDisruption,
+    acknowledgedUpdate, feedStatus, autoSimulate, advanceStep, triggerDisruption,
     acknowledgeDisruption, setFeedStatus, setAutoSimulate,
   } = ride;
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -83,11 +81,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (mode === 'updates') {
-        acknowledgeDisruption('zen');
-        return true;
-      }
-      if (mode !== 'zen') {
-        setMode('zen');
+        acknowledgeDisruption();
         return true;
       }
       if (status === 'active' || status === 'disrupted') {
@@ -97,12 +91,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
       return false;
     });
     return () => sub.remove();
-  }, [mode, setMode, status, acknowledgeDisruption, goHome]));
-
-  const routeStyle = useMemo(
-    () => (journey ? createRouteMapStyle(journey.route.geometry) : undefined),
-    [journey],
-  );
+  }, [mode, status, acknowledgeDisruption, goHome]));
 
   if (!journey) {
     return (
@@ -123,7 +112,6 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
   const accent = rideAccent(activeStep);
   const next = steps[currentStepIndex + 1];
   const info = scenario.disruptions[disruptionIndex];
-  const isMap = mode === 'map';
 
   const statusText = feedStatus === 'scheduled'
     ? 'Scheduled fallback · Feed offline'
@@ -132,17 +120,14 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
       : acknowledgedUpdate ?? 'Everything on track';
 
   return (
-    <SafeAreaView style={[styles.screen, isMap && styles.mapScreen]}>
-      <StatusBar barStyle={isMap ? 'dark-content' : 'light-content'} />
+    <SafeAreaView style={styles.screen}>
+      <StatusBar barStyle="light-content" />
       <ScrollView key={mode} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          {isMap ? <View style={styles.copy}>
-            <Text style={typography.eyebrow}>ACTIVE RIDE</Text>
-            <Text accessibilityRole="header" style={typography.sectionTitle}>{trip.destination.name}</Text>
-          </View> : <Wordmark size={24} />}
+          <Wordmark size={24} />
           <View style={styles.arrival}>
-            <Text style={[styles.time, isMap && styles.mapTime]}>Arrive {scenario.arrival}</Text>
-            <Text style={isMap ? typography.description : styles.meta}>{remainingMinutes} min remaining</Text>
+            <Text style={styles.time}>Arrive {scenario.arrival}</Text>
+            <Text style={styles.meta}>{remainingMinutes} min remaining</Text>
           </View>
         </View>
         {mode === 'zen' && (
@@ -173,7 +158,6 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
                 <Text style={styles.meta}>{next.detail}</Text>
               </View>
             )}
-            <Button label="View journey" onPress={() => setMode('map')} />
             <Button label="Minimize to map" onPress={goHome} secondary />
             <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }}
               onPress={() => setToolsOpen(!toolsOpen)} style={styles.tools}>
@@ -199,12 +183,6 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
             )}
           </Animated.View>
         )}
-        {isMap && (
-          <Animated.View key="map" entering={morph.entering} style={styles.modeSection}>
-            <Text style={[typography.description, feedStatus !== 'live' && styles.mapWarning]}>Sample ride · {statusText}</Text>
-            <JourneyPlan steps={steps} currentStepIndex={currentStepIndex} route={routeStyle} busLine={routeLine} />
-          </Animated.View>
-        )}
         {mode === 'updates' && (
           <Animated.View key="updates" entering={morph.entering} style={styles.modeSection}>
             <View style={styles.center}>
@@ -219,18 +197,11 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
               <Text style={[styles.eyebrow, { color: info.color }]}>NEXT ACTION</Text>
               <Text style={styles.cardTitle}>{info.action}</Text>
             </View>
-            <Button label="Return to Zen" onPress={() => acknowledgeDisruption('zen')} />
-            <Button label="Show updated journey" secondary onPress={() => acknowledgeDisruption('map')} />
+            <Button label="Return to Zen" onPress={() => acknowledgeDisruption()} />
+            <Button label="Show updated journey" secondary onPress={() => { acknowledgeDisruption(); goHome(); }} />
           </Animated.View>
         )}
       </ScrollView>
-      {isMap && (
-        <View style={styles.footer}>
-          <FeedbackPressable accessibilityRole="button" style={buttons.primary} onPress={() => setMode('zen')}>
-            <Text style={typography.buttonLabel}>Return to Zen</Text>
-          </FeedbackPressable>
-        </View>
-      )}
     </SafeAreaView>
   );
 }, (previous, next) => {
@@ -243,16 +214,12 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.dark },
-  mapScreen: { backgroundColor: colors.bg },
   content: { flexGrow: 1, width: '100%', maxWidth: 490, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
   modeSection: { flexGrow: 1, gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  copy: { flex: 1, gap: 3 },
   arrival: { alignItems: 'flex-end', flexShrink: 1 },
   time: { ...typography.cardTitle, fontVariant: ['tabular-nums'], color: colors.white },
   meta: { ...typography.description, color: '#c1c9c4' },
-  mapTime: { color: colors.ink },
-  mapWarning: { color: colors.amber },
   status: { ...typography.description, fontWeight: '600', color: green, textAlign: 'center' },
   warning: { color: '#f1c477' },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
@@ -273,5 +240,4 @@ const styles = StyleSheet.create({
   secondaryLabel: { color: '#c1c9c4' },
   eyebrow: { ...typography.eyebrow, color: '#c1c9c4' },
   summary: { backgroundColor: colors.darkElevated, borderRadius: radii.lg, padding: spacing.md, gap: spacing.xs },
-  footer: { width: '100%', maxWidth: 490, alignSelf: 'center', padding: spacing.md, borderTopColor: colors.border, borderTopWidth: 1 },
 });

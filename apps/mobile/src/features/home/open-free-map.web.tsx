@@ -1,3 +1,4 @@
+import { iconPaths } from '@/components/icon';
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
@@ -15,6 +16,7 @@ export function OpenFreeMap({
   onSelectStop,
   userLocation,
   onPress,
+  animateCamera,
   recenterKey,
 }: OpenFreeMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -30,8 +32,10 @@ export function OpenFreeMap({
   const [status, setStatus] = useState('Loading map…');
   useEffect(() => {
     camera.current = { center, zoom };
-    mapRef.current?.jumpTo({ ...camera.current, bearing: 0, pitch: 0 });
-  }, [center, zoom, recenterKey]);
+    const target = { ...camera.current, bearing: 0, pitch: 0 };
+    if (animateCamera) mapRef.current?.easeTo({ ...target, duration: 320 });
+    else mapRef.current?.jumpTo(target);
+  }, [center, zoom, recenterKey, animateCamera]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -60,7 +64,30 @@ export function OpenFreeMap({
         boxShadow: '0 2px 6px rgba(0,0,0,0.28)',
         padding: stop.guidance ? '0 10px' : '0', whiteSpace: 'nowrap',
       });
-      el.textContent = stop.guidance?.label ?? stop.busLine ?? 'B';
+      if (stop.guidance) {
+        const vehicle = stop.id === 'vehicle';
+        el.title = stop.name;
+        Object.assign(el.style, {
+          boxSizing: 'border-box', width: vehicle ? 'auto' : '38px', height: '38px',
+          borderWidth: '3px', borderRadius: vehicle ? '12px' : '50%', padding: vehicle ? '0 8px' : '0', gap: '4px',
+        });
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 32 32');
+        svg.setAttribute('width', '21');
+        svg.setAttribute('height', '21');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', iconPaths[stop.guidance.icon]);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'white');
+        path.setAttribute('stroke-width', '2.1');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        svg.append(path);
+        if (stop.guidance.icon === 'dot') {
+          Object.assign(el.style, { width: '12px', height: '12px', backgroundColor: '#fff', border: '2px solid ' + stop.guidance.color });
+        } else el.append(svg);
+        if (vehicle) el.append(stop.guidance.label.split(' ').at(-1) ?? '');
+      } else el.textContent = stop.busLine ?? 'B';
       if (!passive) el.onclick = (e) => {
         e.stopPropagation();
         onSelectStopRef.current?.(stop.id);
@@ -116,6 +143,7 @@ export function OpenFreeMap({
     if (!route) {
       if (source) {
         if (map.getLayer('route')) map.removeLayer('route');
+        if (map.getLayer('route-outline')) map.removeLayer('route-outline');
         map.removeSource('itinerary');
       }
       return;
@@ -125,8 +153,9 @@ export function OpenFreeMap({
       return;
     }
     map.addSource('itinerary', route.sources.itinerary);
-    const layer = route.layers.find((entry) => entry.id === 'route');
-    if (layer) map.addLayer(layer);
+    for (const layer of route.layers) {
+      if (layer.type === 'line' && layer.source === 'itinerary') map.addLayer(layer);
+    }
   }, [route, status]);
 
   useEffect(() => {
