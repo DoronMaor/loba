@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { getJourneyPreview } from '../src/api/journey';
+import { getJourneyPreview, remainingRideMinutes, rideStepTitle } from '../src/api/journey';
 import { mockApi } from '../src/api';
 import { ActiveJourneyProvider, useActiveJourney } from '../src/features/journey/active-journey-context';
 
@@ -71,4 +71,46 @@ test('ActiveJourneyProvider starts, simulates steps, reroutes, and completes a t
   expect(result.current.arrival).toBeUndefined();
   expect(result.current.status).toBe('idle');
   unmount();
+});
+
+test.each(['recommended', 'fastest', 'direct'])('%s countdown follows the planned duration and never rises', async (id) => {
+  for (const pickupMinutes of [0, 15]) {
+    const ride = await getJourneyPreview('home', id, { pickupMinutes, dropoff: !!pickupMinutes });
+    if (!ride) throw new Error('Missing route');
+    const times = ride.steps.map((_, index) => remainingRideMinutes(ride.route, ride.steps, index));
+    expect(times[0]).toBe(ride.route.minutes);
+    expect(times.at(-1)).toBe(0);
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(ride.scenario.journeyTime).toBe(ride.route.minutes - 3);
+  }
+});
+
+test('a changed bus does not rename a connecting rail service', async () => {
+  const ride = await getJourneyPreview('home', 'recommended');
+  const bus = ride!.steps.find((step) => step.kind === 'bus')!;
+  const rail = ride!.steps.find((step) => step.kind === 'rail')!;
+  expect(rideStepTitle(bus, '66')).toContain('Board 66');
+  expect(rideStepTitle(rail, '66')).toContain('Board R1');
+});
+
+test('arrival clears automatically without requiring a dismissal', async () => {
+  jest.useFakeTimers();
+  try {
+    const { result, unmount } = await renderHook(() => useActiveJourney(), { wrapper });
+    await act(async () => {
+      result.current.setAutoSimulate(false);
+      await result.current.startJourney({ destinationId: 'home', routeId: 'direct' });
+    });
+    const steps = result.current.journey!.steps;
+    await act(async () => {
+      for (const _step of steps) result.current.advanceStep();
+    });
+    expect(result.current.arrival?.destination).toBe('Home');
+    await act(async () => { jest.advanceTimersByTime(3500); });
+    expect(result.current.arrival).toBeUndefined();
+    expect(result.current.status).toBe('idle');
+    unmount();
+  } finally {
+    jest.useRealTimers();
+  }
 });

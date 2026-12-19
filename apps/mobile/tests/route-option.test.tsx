@@ -34,3 +34,14 @@ test('reversing to current location and delaying departure keeps route times con
   expect(routes[0].arrivalAt).toBe('10:45');
   expect(routes[0].legs.find((leg) => leg.kind === 'bus')).toMatchObject({ boardAt: '10:17' });
 });
+
+test('time comparisons use the recommended route only when available', async () => {
+  const { routes } = await listPreviewRoutes('home', { pickupMinutes: 0, dropoff: false });
+  const [recommended, fastest, direct] = routes;
+  const { rerender } = await render(<RouteOption route={fastest} baseline={recommended.minutes} />);
+  expect(screen.getByText('5 min faster')).toBeVisible();
+  await rerender(<RouteOption route={direct} baseline={recommended.minutes} />);
+  expect(screen.getByText('8 min longer')).toBeVisible();
+  await rerender(<RouteOption route={fastest} />);
+  expect(screen.queryByText('5 min faster')).toBeNull();
+});

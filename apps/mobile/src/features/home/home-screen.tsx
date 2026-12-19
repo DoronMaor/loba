@@ -1,3 +1,4 @@
+import { colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection, playHaptic } from '@/components/selection-feedback';
 import { router } from 'expo-router';
@@ -10,7 +11,8 @@ import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { Splash } from '@/animations/splash/splash';
 import { useMorph } from '@/animations/use-morph';
 import { mockApi } from '@/api';
-import { createRouteMapStyle, getSampleRouteBuses, routeMapCenter, routeMapZoom } from '@/api/route-map';
+import { RideRing, rideAccent } from '@/features/journey/ride-ring';
+import { rideGuidance, rideIcon } from '@/features/journey/ride-guidance';
 import { transitApi, type ApproachingBus } from '@/api/transit';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { Icon } from '@/components/icon';
@@ -20,7 +22,6 @@ import { openFreeMapCenter, openFreeMapZoom } from './open-free-map-config';
 import { StopPreview } from './stop-preview';
 import { useDeviceLocation } from './use-device-location';
 import { useActiveJourney } from '@/features/journey/active-journey-context';
-import { ArrivalScreen } from '@/features/journey/arrival-screen';
 
 
 const actions = {
@@ -52,13 +53,10 @@ export function HomeScreen() {
   const [confirmEndRide, setConfirmEndRide] = useState(false);
   const activeJourney = useActiveJourney();
   const { journey, routeLine, status, feedStatus } = activeJourney;
-  const activeRoute = journey?.route;
   const activeStep = journey?.steps[activeJourney.currentStepIndex];
-  const routeStyle = useMemo(() => activeRoute ? createRouteMapStyle(activeRoute.geometry) : undefined, [activeRoute]);
-  const rideBuses = useMemo(() => activeRoute && routeStyle && feedStatus !== 'scheduled'
-    ? getSampleRouteBuses(activeRoute, routeStyle, routeLine)
-    : [], [activeRoute, routeStyle, routeLine, feedStatus]);
-  const location = useDeviceLocation(!activeJourney.arrival);
+  const alert = status === 'disrupted' ? journey?.scenario.disruptions[activeJourney.disruptionIndex] : undefined;
+  const location = useDeviceLocation(true);
+  const { arrival, dismissArrival } = activeJourney;
   const mapPoint = location ? projectMapPoint(location) : sampleMapPoint;
   const sampleOffsetX = sampleMapPoint.x - mapPoint.x;
   const sampleOffsetY = sampleMapPoint.y - mapPoint.y;
@@ -76,6 +74,12 @@ export function HomeScreen() {
   const top = insets.top + 18;
   const bottom = insets.bottom + 23;
   const screenWidth = Platform.OS === 'web' ? Math.min(width, 480) : width;
+
+  const guidance = useMemo(() => journey && activeStep ? rideGuidance(
+    journey.steps, activeJourney.currentStepIndex, journey.trip.origin, routeLine,
+    feedStatus, screenWidth, height - top - bottom - 310,
+  ) : undefined, [journey, activeStep, activeJourney.currentStepIndex, routeLine, feedStatus, screenWidth, height, top, bottom]);
+  const activeLine = guidance?.line;
 
   function open(action: Action) {
     setConfirmEndRide(false);
@@ -96,7 +100,7 @@ export function HomeScreen() {
   function resumeRide() {
     playHaptic('light');
     setConfirmEndRide(false);
-    activeJourney.setMode('zen');
+    activeJourney.setMode(status === 'disrupted' ? 'updates' : 'zen');
     router.push('/journey');
   }
 
@@ -116,10 +120,6 @@ export function HomeScreen() {
     setSelectedStopId(undefined);
   }, []);
 
-  if (!showSplash && activeJourney.arrival) {
-    return <ArrivalScreen arrival={activeJourney.arrival} onDone={activeJourney.dismissArrival} />;
-  }
-
   return (
     <View style={[styles.screen, { width: screenWidth }]}>
       <StatusBar barStyle={showSplash ? 'light-content' : 'dark-content'} />
@@ -127,11 +127,11 @@ export function HomeScreen() {
         <View style={StyleSheet.absoluteFill}>
           <View style={styles.map}>
             <HomeMap
-              center={hasActiveRide ? routeMapCenter : location}
-              zoom={hasActiveRide ? routeMapZoom : undefined}
-              route={routeStyle}
+              center={guidance?.center ?? location}
+              zoom={guidance?.zoom}
+              route={guidance?.route}
               attribution={false}
-              stops={hasActiveRide ? rideBuses : sampleAreaVisible ? stops : undefined}
+              stops={guidance?.markers ?? (sampleAreaVisible ? stops : undefined)}
               selectedStopId={selectedStopId}
               onSelectStop={hasActiveRide ? undefined : handleSelectStop}
               userLocation={location}
@@ -161,16 +161,17 @@ export function HomeScreen() {
               onPress={resumeRide}
               style={styles.activeRideBanner}
             >
-              <View style={styles.activeRideDot} />
+              {activeLine ? (
+                <View style={[styles.activeLine, activeStep?.kind === 'rail' && styles.activeRail]}>
+                  <Icon name={activeStep?.kind === 'rail' ? 'rail' : 'bus'} size={17} color={colors.white} />
+                  <Text style={styles.activeLineText}>{activeLine}</Text>
+                </View>
+              ) : <View style={styles.activeRideDot} />}
               <View style={styles.activeRideCopy}>
-                <Text style={styles.activeRideTitle} numberOfLines={1}>
-                  {status === 'disrupted'
-                    ? journey?.scenario.disruptions[activeJourney.disruptionIndex]?.action ?? activeStep?.action
-                    : activeStep?.action ?? 'On the way'}
-                </Text>
-                <Text style={styles.activeRideSub} numberOfLines={1}>
-                  {`${activeStep?.stopName ?? journey?.trip.destination.name} · ${activeJourney.remainingMinutes} min`}
-                  {rideBuses.length > 0 ? ' · Sample buses' : ''}
+                <Text style={styles.activeRideTitle} accessibilityLiveRegion="polite">{alert?.action ?? guidance?.title}</Text>
+                <Text style={styles.activeRideSub}>{alert?.detail ?? guidance?.detail}</Text>
+                <Text style={styles.activeRideMeta}>
+                  {activeJourney.remainingMinutes} min left · Sample route{feedStatus === 'scheduled' ? ' · Scheduled only' : feedStatus === 'stale' ? ' · Stale feed' : ''}
                 </Text>
               </View>
               <Text style={styles.activeRideChevron}>›</Text>
@@ -180,7 +181,7 @@ export function HomeScreen() {
 
         {!selectedStop && (
           <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { right: 15 + insets.right, bottom: insets.bottom + (height < 600 ? 132 : 206) }]}>
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={hasActiveRide ? 'Center active route' : location ? 'Center on your location' : 'Center map'} onPress={recenter} style={styles.round}>
+            <FeedbackPressable accessibilityRole="button" accessibilityLabel={hasActiveRide ? 'Center current step' : location ? 'Center on your location' : 'Center map'} onPress={recenter} style={styles.round}>
               <Icon name="locate" size={28} />
             </FeedbackPressable>
           </Animated.View>
@@ -240,7 +241,11 @@ export function HomeScreen() {
                 {hasActiveRide ? confirmEndRide ? 'Are you sure?' : 'End ride' : 'My rides'}
               </Text>
             </FeedbackPressable>
-            <FeedbackPressable testID={hasActiveRide ? 'home-active-ride' : 'home-new-ride'} accessibilityRole="button" onPress={hasActiveRide ? resumeRide : () => {
+            <FeedbackPressable testID={hasActiveRide ? 'home-active-ride' : 'home-new-ride'} accessibilityRole="button"
+              accessibilityLabel={arrival ? `Arrived at ${arrival.destination}. New ride` : undefined}
+              accessibilityLiveRegion="polite"
+              onPress={hasActiveRide ? resumeRide : () => {
+              if (arrival) dismissArrival();
               playHaptic('light');
               setSelectedStopId(undefined);
               setRideSheetOpen(true);
@@ -248,12 +253,26 @@ export function HomeScreen() {
               {({ pressed }) => (
                 <>
                   <View style={[styles.primary, pressed && styles.primaryPressed, hasActiveRide && (pressed ? styles.activeRidePressed : styles.activeRideCircle)]}>
-                    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={104} height={104} viewBox="0 0 104 104">
-                      <Circle cx={52} cy={52} r={43} fill="none" stroke={pressed ? '#a4ffb2' : '#62d574'} strokeWidth={3.6} strokeDasharray="10 9.3" strokeLinecap="round" />
-                    </Svg>
-                    <Icon name={hasActiveRide ? 'bus' : 'plus'} size={36} color="#fff" />
+                    {arrival ? (
+                      <RideRing size={104} progress={1} color={colors.greenBright}>
+                        <Icon name="check" size={44} color={colors.greenBright} />
+                      </RideRing>
+                    ) : activeStep && journey ? (
+                      <RideRing size={104} progress={activeJourney.currentStepIndex / Math.max(1, journey.steps.length - 1)}
+                        color={alert?.color ?? rideAccent(activeStep)}>
+                        <Icon name={alert ? (alert.rerouteLine ? 'swap' : 'bus') : rideIcon(activeStep)}
+                          size={36} color={alert?.color ?? colors.white} />
+                      </RideRing>
+                    ) : (
+                      <>
+                        <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={104} height={104} viewBox="0 0 104 104">
+                          <Circle cx={52} cy={52} r={43} fill="none" stroke={pressed ? '#a4ffb2' : '#62d574'} strokeWidth={3.6} strokeDasharray="10 9.3" strokeLinecap="round" />
+                        </Svg>
+                        <Icon name="plus" size={36} color={colors.white} />
+                      </>
+                    )}
                   </View>
-                  <Text style={styles.actionLabel}>{hasActiveRide ? 'Active ride' : 'New ride'}</Text>
+                  <Text style={styles.actionLabel}>{arrival ? 'Arrived' : hasActiveRide ? 'Active ride' : 'New ride'}</Text>
                 </>
               )}
             </FeedbackPressable>
@@ -286,7 +305,7 @@ const styles = StyleSheet.create({
   secondary: { width: 70, height: 70, borderRadius: 35 },
   primary: { width: 104, height: 104, borderRadius: 52, backgroundColor: '#151716', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 10px 22px #41a65c66' },
   primaryPressed: { backgroundColor: '#223429', boxShadow: '0px 8px 26px #4fcb7480' },
-  activeRideCircle: { backgroundColor: '#214632' },
+  activeRideCircle: { backgroundColor: colors.dark },
   activeRidePressed: { backgroundColor: '#326247' },
   endRideCircle: { backgroundColor: '#fff5f2' },
   rideSideAction: { width: '30%', maxWidth: 100 },
@@ -312,8 +331,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     boxShadow: '0px 6px 18px #151b1838',
   },
+  activeLine: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blue, borderRadius: radii.sm, padding: 8 },
+  activeRail: { backgroundColor: colors.rail },
+  activeLineText: { ...typography.body, color: colors.white },
   activeRideDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#72df95' },
   activeRideCopy: { flex: 1, gap: 1 },
+  activeRideMeta: { fontSize: 12, color: '#c1c9c4', marginTop: 3 },
   activeRideTitle: { color: '#ffffff', fontSize: 14, fontWeight: '700' },
   activeRideSub: { color: '#72df95', fontSize: 12, fontWeight: '600' },
   activeRideChevron: { color: '#72df95', fontSize: 22, fontWeight: '600' },

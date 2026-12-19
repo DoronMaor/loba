@@ -1,3 +1,4 @@
+import { buttons, colors, radii, spacing, typography } from '@/theme';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { clock, dayLabel, type TripTime } from '@/api/trip-time';
@@ -27,19 +28,20 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, changeT
           </FeedbackPressable>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={'To: ' + destination}
             style={styles.field} onPress={() => edit('destination')}>
-            <Icon name="pin" size={21} color="#237747" />
+            <Icon name="pin" size={21} color={colors.green} />
             <Text style={styles.place} numberOfLines={2}>{destination}</Text>
           </FeedbackPressable>
-          <View pointerEvents="none" style={styles.connector} />
+          <View pointerEvents="none" style={styles.divider} />
           <FeedbackPressable accessibilityRole="button" accessibilityLabel="Swap starting point and destination"
             onPress={swap} style={styles.swap}>
-            <Icon name="swap" size={22} color="#fff" />
+            <Icon name="swap" size={22} color={colors.ink} />
           </FeedbackPressable>
         </View>
       </View>
       <View style={styles.controls}>
         <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded }}
           onPress={() => setExpanded(true)} style={styles.time}>
+          <Icon name="calendar" size={17} color={colors.inkMuted} />
           <Text style={styles.timeText}>{schedule
             ? `${schedule.mode === 'depart' ? 'Depart at' : 'Arrive by'} ${clock(schedule.at)} · ${dayLabel(schedule.at)}`
             : 'Leave now'}</Text>
@@ -54,18 +56,18 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, changeT
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 2 },
-  controls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 },
-  sample: { fontSize: 12, color: '#c5cacf' },
-  row: { flexDirection: 'row', paddingStart: 52 },
-  back: { top: 9, left: undefined, start: 12 },
-  fields: { flex: 1, gap: 4, justifyContent: 'center' },
-  field: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f7f8fa', minHeight: 44, borderRadius: 11, paddingVertical: 6, paddingStart: 12, paddingEnd: 56, gap: 10 },
-  dot: { width: 15, height: 15, borderRadius: 8, marginHorizontal: 3, borderWidth: 4, borderColor: '#60666d' },
-  connector: { position: 'absolute', start: 21.5, height: 26, width: 2, backgroundColor: '#c5cacf' },
-  place: { flex: 1, fontSize: 15, fontWeight: '500', color: '#191c20' },
-  swap: { position: 'absolute', end: 8, width: 44, height: 44, borderRadius: 14, backgroundColor: '#303338', alignItems: 'center', justifyContent: 'center' },
-  time: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44, flexShrink: 1 },
-  timeText: { flexShrink: 1, color: '#fff', fontSize: 15, fontWeight: '600' },
-  arrow: { fontSize: 17, color: '#fff' },
+  header: { gap: spacing.xs },
+  controls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
+  sample: typography.hint,
+  row: { flexDirection: 'row', paddingStart: 50 },
+  back: { top: 2, left: undefined, start: 0 },
+  fields: { flex: 1, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: spacing.xs, paddingStart: spacing.md, paddingEnd: 58, gap: spacing.sm },
+  dot: { width: 13, height: 13, borderRadius: radii.pill, marginHorizontal: 4, borderWidth: 3, borderColor: colors.inkMuted },
+  divider: { position: 'absolute', start: 45, end: 58, height: 1, backgroundColor: colors.border },
+  place: { ...typography.body, flex: 1 },
+  swap: { ...buttons.secondary, position: 'absolute', end: spacing.xs, width: 44, borderRadius: radii.pill },
+  time: { ...buttons.secondary, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radii.pill, flexShrink: 1 },
+  timeText: { ...typography.body, fontSize: 14, flexShrink: 1 },
+  arrow: { fontSize: 16, color: colors.inkMuted },
 });

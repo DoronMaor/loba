@@ -1,3 +1,4 @@
+import { colors, radii, typography } from '@/theme';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,20 +76,20 @@ export function TripTimePicker({ schedule, onChange, close }: {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: '#10151a70', justifyContent: 'flex-end', alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 490, maxHeight: '100%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  panel: { width: '100%', maxWidth: 490, maxHeight: '100%', backgroundColor: colors.surface, borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl },
   body: { padding: 18, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  heading: { color: '#171b1a', fontWeight: '800', fontSize: 22 },
-  label: { fontWeight: '600', color: '#20382c', fontSize: 15 },
+  heading: typography.title,
+  label: typography.body,
   link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  choice: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: 13, backgroundColor: '#eef1ef' },
+  choice: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  day: { flexBasis: '22%', flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 10, backgroundColor: '#f3f5f4' },
-  date: { fontSize: 13, fontWeight: '600', color: '#28372e' },
-  active: { backgroundColor: '#23352b' },
-  light: { color: '#fff' },
-  hint: { textAlign: 'center', color: '#59655c' },
+  day: { flexBasis: '22%', flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: radii.sm, backgroundColor: colors.bgNeutral },
+  date: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  active: { backgroundColor: colors.darkElevated },
+  light: { color: colors.white },
+  hint: { textAlign: 'center', color: colors.inkMuted },
   clock: { flexDirection: 'row', direction: 'ltr', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  input: { width: 84, minHeight: 58, textAlign: 'center', fontSize: 30, fontWeight: '700', borderRadius: 12, color: '#19241e', backgroundColor: '#f0f3f1' },
+  input: { width: 84, minHeight: 58, textAlign: 'center', fontSize: 30, fontWeight: '700', borderRadius: radii.md, color: colors.ink, backgroundColor: colors.surfaceMuted },
   error: { color: '#9d2739', textAlign: 'center' },
 });

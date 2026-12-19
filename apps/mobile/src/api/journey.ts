@@ -34,6 +34,11 @@ export interface JourneyDisruption {
 }
 
 const rehovotStopCoords: Record<string, [number, number]> = {
+  'Home': [34.8135, 31.8918],
+  'Work': [34.8108, 31.914],
+  'Lev HaMoshava': [34.8142, 31.895],
+  'Herzl St.': [34.8113, 31.8935],
+  'Mada St. 10': [34.8081, 31.9114],
   'Current location': [34.8113, 31.8928],
   'Herzl / Menucha VeNachala': [34.8113, 31.8948],
   'Weizmann Institute': [34.8105, 31.9075],
@@ -43,7 +48,7 @@ const rehovotStopCoords: Record<string, [number, number]> = {
   'Bilu Junction': [34.8185, 31.8695],
 };
 
-function coordsFor(name: string): [number, number] {
+export function coordsFor(name: string): [number, number] {
   return rehovotStopCoords[name] ?? [34.8113, 31.8928];
 }
 
@@ -57,7 +62,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: Trip): JourneyStep[
   const steps: JourneyStep[] = [];
   route.legs.forEach((leg, index) => {
     if (leg.kind === 'private') {
-      const minutes = Number(leg.label.match(/(\d+)\s*min/)?.[1] ?? 5);
+      const minutes = leg.duration;
       steps.push({
         id: `private-${index}`,
         action: 'Wait here',
@@ -71,7 +76,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: Trip): JourneyStep[
       return;
     }
     if (leg.kind === 'walk') {
-      const minutes = Number(leg.label.match(/(\d+)\s*min/)?.[1] ?? route.walkMinutes);
+      const minutes = leg.duration;
       const isFinal = index === route.legs.length - 1;
       steps.push({
         id: `walk-${index}`,
@@ -86,7 +91,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: Trip): JourneyStep[
       return;
     }
     if (leg.kind === 'transfer') {
-      const minutes = Number(leg.label.match(/(\d+)\s*min/)?.[1] ?? 3);
+      const minutes = leg.duration;
       steps.push({
         id: `transfer-${index}`,
         action: 'Walk faster',
@@ -108,7 +113,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: Trip): JourneyStep[
       stopName: leg.from,
       line: leg.line,
       kind: leg.kind,
-      minutes: 2,
+      minutes: leg.kind === 'bus' ? Math.max(0, route.nextBusMinutes - route.pickupMinutes - route.walkMinutes) : 0,
       coordinates: coordsFor(leg.from),
     });
     steps.push({
@@ -130,7 +135,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: Trip): JourneyStep[
       stopName: leg.to,
       line: leg.line,
       kind: leg.kind,
-      minutes: 1,
+      minutes: 0,
       coordinates: coordsFor(leg.to),
     });
   });
@@ -145,6 +150,20 @@ export function buildJourneySteps(route: PreviewRoute, trip: Trip): JourneyStep[
     coordinates: coordsFor(trip.destination.name),
   });
   return steps;
+}
+
+// Boarding and exit prompts are milestones within the scheduled journey.
+export function remainingRideMinutes(route: PreviewRoute, steps: JourneyStep[], index: number) {
+  const remaining = steps.slice(index).reduce((total, step) => total + step.minutes, 0);
+  // A tight departure can overlap the initial walk in the sample schedule.
+  const limit = route.minutes - (index > 0 ? route.pickupMinutes : 0);
+  return Math.min(limit, remaining);
+}
+
+export function rideStepTitle(step: JourneyStep, busLine?: string) {
+  return step.kind === 'bus' && step.line && busLine
+    ? step.title.replace(step.line, busLine)
+    : step.title;
 }
 
 export async function getJourneyPreview(destinationId = 'azrieli', routeId = 'recommended', request: RouteRequest = { pickupMinutes: 0, dropoff: false }) {
@@ -168,7 +187,7 @@ export async function getJourneyPreview(destinationId = 'azrieli', routeId = 're
       minutesRemaining: route.minutes,
       nextStop: legs[0]?.to ?? preview.trip.destination.name,
       stops,
-      journeyTime: route.minutes,
+      journeyTime: route.minutes - savedMinutes,
       arrivalSummary: savedMinutes + ' minutes earlier than planned',
       disruptions,
     },

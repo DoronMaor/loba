@@ -2,6 +2,7 @@ import Svg, { Path } from 'react-native-svg';
 
 const paths = {
   swap: 'M9 26V5L3 11M9 5l6 6M23 6v21l6-6m-6 6-6-6',
+  car: 'M4 15l4-9h16l4 9v10H4ZM4 15h24M8 20h2m12 0h2M7 25v3m18-3v3',
   walk: 'M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM7 17l2-5 7-3 4 6 6 2M16 9l-3 10 7 4 2 6M13 19l-2 5-5 5',
   rail: 'M7 21V8q0-5 9-5t9 5v13q0 3-3 3H10q-3 0-3-3ZM7 15h18M16 6v9M11 20h1m8 0h1M12 24l-5 5m13-5 5 5',
   check: 'M5 16l7 7L27 8',

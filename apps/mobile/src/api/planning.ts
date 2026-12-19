@@ -3,7 +3,7 @@ import { mockApi } from './index';
 
 export type RouteLeg =
   | { kind: 'walk' | 'transfer' | 'private'; label: string; duration: number }
-  | { kind: 'bus' | 'rail'; line: string; from: string; to: string; boardAt: string; alightAt: string; minutes: number; stops: number };
+  | { kind: 'bus' | 'rail'; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops: number };
 
 export interface PreviewRoute {
   id: 'recommended' | 'fastest' | 'direct';
@@ -37,13 +37,11 @@ const candidates = [
   { id: 'direct', name: 'Direct', duration: 42, line: '51', departure: 9, missed: 8, rail: undefined, busMinutes: 30, railMinutes: 0 },
 ] as const;
 
-export async function listPreviewRoutes(destinationId: string, request: RouteRequest) {
-  const trip = await mockApi.planTrip(destinationId);
+function buildRoutes(request: RouteRequest): PreviewRoute[] {
   const target = request.schedule?.at ?? currentMinute();
   const pickupMinutes = Math.max(0, request.pickupMinutes);
   const dropoffMinutes = request.dropoff ? 10 : 0;
-  const origin = request.origin?.trim() || trip.origin;
-  const routes: PreviewRoute[] = candidates.map((candidate) => {
+  return candidates.map((candidate) => {
     const minutes = candidate.duration + pickupMinutes + dropoffMinutes;
     const departure = request.schedule?.mode === 'arrive' ? target - minutes * minute : target;
     const time = (offset: number) => clock(departure + offset * minute);
@@ -55,13 +53,13 @@ export async function listPreviewRoutes(destinationId: string, request: RouteReq
     legs.push({ kind: 'walk', duration: 4, label: 'Walk · 4 min · 280 m' }, {
       kind: 'bus', line: candidate.line, minutes: candidate.busMinutes, stops: candidate.rail ? 6 : 12,
       from: 'Herzl / Menucha VeNachala', to: candidate.rail ? 'Weizmann Institute' : 'Rehovot Mall',
-      boardAt: time(board), alightAt: time(alight),
+      boardTime: departure + board * minute, boardAt: time(board), alightAt: time(alight),
     });
     if (candidate.rail) {
       legs.push({ kind: 'transfer', duration: transfer, label: `${transfer} min transfer · Walk to platform` }, {
         kind: 'rail', line: candidate.rail, minutes: candidate.railMinutes, stops: 3,
         from: 'Rehovot Train Station', to: 'Science Park',
-        boardAt: time(alight + transfer), alightAt: time(alight + transfer + candidate.railMinutes),
+        boardTime: departure + (alight + transfer) * minute, boardAt: time(alight + transfer), alightAt: time(alight + transfer + candidate.railMinutes),
       });
     }
     if (request.dropoff) legs.push({ kind: 'private', duration: dropoffMinutes, label: `Private ride from transit · ${dropoffMinutes} min` });
@@ -76,7 +74,48 @@ export async function listPreviewRoutes(destinationId: string, request: RouteReq
         : [{ kind: 'bus', path: 'M292 69 251 110 197 111 143 172 53 216' }],
     };
   });
+}
 
+// Ordered sample patterns for the planner. The search fixtures cover a different service area.
+const busStops = [
+  'Kiryat Moshe', 'Central Market', 'Herzl / Menucha VeNachala',
+  'Herzl / Binyamin', 'Municipal Library', 'City Hall', 'Herzl / Weizmann', 'Faculty of Agriculture',
+  'Weizmann Institute', 'Rehovot Train Station', 'Science Park', 'Mada Street', 'Industrial Park',
+  'Bilu Street', 'Rehovot Mall', 'South Terminal',
+];
+const plannedStops: Record<string, string[]> = {
+  '51': busStops,
+  '66': [...busStops.slice(0, 9), 'North Gate', 'Science Park'],
+  R1: ['Rehovot Center', 'Rehovot Train Station', 'North Campus', 'Mada Street', 'Science Park', 'East Terminal'],
+};
+
+export type LineParams = { id: string; routeId?: string; departure?: string; pickup?: string };
+
+export function getLineRide({ id, routeId, departure, pickup }: LineParams) {
+  if (!routeId || !departure) return;
+  const at = Number(departure);
+  const pickupMinutes = Number(pickup ?? 0);
+  if (!Number.isSafeInteger(at) || at <= 0 || at > 8e15 || !Number.isInteger(pickupMinutes) || pickupMinutes < 0 || pickupMinutes > 35) return;
+  const route = buildRoutes({ schedule: { mode: 'depart', at }, pickupMinutes, dropoff: false })
+    .find((candidate) => candidate.id === routeId);
+  if (!route) return;
+  const leg = route.legs.find((item) => 'line' in item && item.line === id);
+  if (!leg || !('line' in leg)) return;
+  const rail = route.legs.find((item) => item.kind === 'rail');
+  const transfer = route.legs.find((item) => item.kind === 'transfer');
+  const connection = leg.kind === 'bus' && rail && 'line' in rail && transfer && 'duration' in transfer
+    ? { line: rail.line, from: rail.from, minutes: transfer.duration, at: rail.boardAt } : undefined;
+  const stops = plannedStops[leg.line];
+  const board = stops?.indexOf(leg.from) ?? -1;
+  const exit = stops?.indexOf(leg.to) ?? -1;
+  if (board < 0 || exit - board !== leg.stops) return;
+  return { leg, stops, board, exit, connection };
+}
+
+export async function listPreviewRoutes(destinationId: string, request: RouteRequest) {
+  const trip = await mockApi.planTrip(destinationId);
+  const origin = request.origin?.trim() || trip.origin;
+  const routes = buildRoutes(request);
   return {
     trip: { ...trip, origin },
     headlineGeometry: [{ kind: 'bus' as const, path: 'M37 207 113 148 227 190 306 82' }],

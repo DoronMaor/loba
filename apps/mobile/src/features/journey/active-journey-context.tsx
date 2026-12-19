@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mockApi } from '@/api';
 import { playHaptic } from '@/components/selection-feedback';
-import { getJourneyPreview, type JourneyFeedStatus } from '@/api/journey';
+import { getJourneyPreview, remainingRideMinutes, type JourneyFeedStatus } from '@/api/journey';
 import type { RouteRequest } from '@/api/planning';
 
 export type JourneyStatus = 'idle' | 'loading' | 'active' | 'disrupted';
@@ -57,6 +57,11 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   const [journey, setJourney] = useState<JourneyPreview>();
   const [arrival, setArrival] = useState<ArrivalSummary>();
   const dismissArrival = useCallback(() => setArrival(undefined), []);
+  useEffect(() => {
+    if (!arrival) return;
+    const timer = setTimeout(dismissArrival, 3500);
+    return () => clearTimeout(timer);
+  }, [arrival, dismissArrival]);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [routeLine, setRouteLine] = useState<string>();
   const [disruptionIndex, setDisruptionIndex] = useState(0);
@@ -165,9 +170,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
 
   const remainingMinutes = useMemo(() => {
     if (!journey) return 0;
-    return journey.steps
-      .slice(currentStepIndex)
-      .reduce((sum, step) => sum + step.minutes, 0);
+    return remainingRideMinutes(journey.route, journey.steps, currentStepIndex);
   }, [journey, currentStepIndex]);
 
   const value = useMemo<ActiveJourneyContextValue>(() => ({

@@ -3,11 +3,26 @@ import { isRunningInExpoGo } from 'expo';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ApiQueryProvider } from '@/api/query-provider';
-import { MotionPreferences } from '@/animations/motion-preferences';
+import { MotionPreferences, useReducedMotion } from '@/animations/motion-preferences';
 import { ActiveJourneyProvider } from '@/features/journey/active-journey-context';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 0, fade: false });
+
+function Navigation() {
+  const reduced = useReducedMotion();
+  return (
+    <Stack screenOptions={{ headerShown: false, freezeOnBlur: true }}>
+      {/* Home must clear the planning sheet and update its map before Zen fades out. */}
+      <Stack.Screen name="index" options={{ freezeOnBlur: false }} />
+      <Stack.Screen name="journey" options={{
+        animation: reduced === false ? 'fade' : 'none',
+        animationDuration: 240,
+        contentStyle: { backgroundColor: '#151716' },
+      }} />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   const pathname = usePathname();
@@ -17,7 +32,7 @@ export default function RootLayout() {
     }}>
       <ApiQueryProvider>
         <ActiveJourneyProvider>
-          <MotionPreferences><Stack screenOptions={{ headerShown: false, freezeOnBlur: true }} /></MotionPreferences>
+          <MotionPreferences><Navigation /></MotionPreferences>
         </ActiveJourneyProvider>
       </ApiQueryProvider>
     </GestureHandlerRootView>

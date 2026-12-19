@@ -48,20 +48,21 @@ const StopMarkers = memo(function StopMarkers({
         <Marker
           key={stop.id}
           lngLat={stop.coordinates}
-          onPress={stop.busLine ? undefined : () => onSelect(stop.id)}
+          onPress={stop.busLine || stop.guidance ? undefined : () => onSelect(stop.id)}
         >
           <View
             accessible
-            accessibilityRole={stop.busLine ? undefined : 'button'}
-            accessibilityLabel={stop.busLine ? stop.name : `Sample stop near ${stop.name}`}
-            accessibilityState={stop.busLine ? undefined : { selected: selectedStopId === stop.id }}
+            accessibilityRole={stop.busLine || stop.guidance ? 'image' : 'button'}
+            accessibilityLabel={stop.busLine || stop.guidance ? stop.name : `Sample stop near ${stop.name}`}
+            accessibilityState={stop.busLine || stop.guidance ? undefined : { selected: selectedStopId === stop.id }}
             style={[
               { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
               selectedStopId === stop.id && { transform: [{ scale: 1.15 }] },
+              stop.guidance && { width: undefined, height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: stop.guidance.color, borderWidth: 2, borderColor: '#fff' },
               stop.busLine && { width: 36, height: 25, borderRadius: 8, backgroundColor: '#25583e', borderWidth: 2, borderColor: '#fff' },
             ]}
           >
-            {stop.busLine ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
+            {stop.guidance ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{stop.guidance.label}</Text> : stop.busLine ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
           </View>
         </Marker>
       ))}

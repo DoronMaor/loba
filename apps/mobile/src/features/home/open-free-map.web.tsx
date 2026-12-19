@@ -39,28 +39,29 @@ export function OpenFreeMap({
     if (!map || !Marker || status) return;
     const markers = stopMarkersRef.current;
     for (const stop of stops ?? []) {
-      const el = document.createElement(stop.busLine ? 'div' : 'button');
+      const passive = stop.guidance || stop.busLine;
+      const el = document.createElement(passive ? 'div' : 'button');
       if (el instanceof HTMLButtonElement) el.type = 'button';
-      el.setAttribute('aria-label', stop.busLine ? stop.name : `Sample stop near ${stop.name}`);
-      if (stop.busLine) el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', passive ? stop.name : `Sample stop near ${stop.name}`);
+      if (passive) el.setAttribute('role', 'img');
       Object.assign(el.style, {
-        width: stop.busLine ? '36px' : '28px',
+        width: stop.guidance ? 'auto' : stop.busLine ? '36px' : '28px',
         height: '28px',
         borderRadius: '14px',
         border: '2px solid #ffffff',
-        backgroundColor: stop.busLine ? '#25583e' : '#3566ae',
+        backgroundColor: stop.guidance?.color ?? (stop.busLine ? '#25583e' : '#3566ae'),
         color: '#ffffff',
         fontSize: '12px',
         fontWeight: '700',
-        cursor: stop.busLine ? 'default' : 'pointer',
+        cursor: passive ? 'default' : 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         boxShadow: '0 2px 6px rgba(0,0,0,0.28)',
-        padding: '0',
+        padding: stop.guidance ? '0 10px' : '0', whiteSpace: 'nowrap',
       });
-      el.textContent = stop.busLine ?? 'B';
-      if (!stop.busLine) el.onclick = (e) => {
+      el.textContent = stop.guidance?.label ?? stop.busLine ?? 'B';
+      if (!passive) el.onclick = (e) => {
         e.stopPropagation();
         onSelectStopRef.current?.(stop.id);
       };

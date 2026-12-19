@@ -8,6 +8,7 @@ export type MapStop = {
   name: string;
   coordinates: [number, number];
   busLine?: string;
+  guidance?: { label: string; color: string };
 };
 
 export type OpenFreeMapProps = {

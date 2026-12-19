@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Text as SvgText, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { OpenFreeMap } from './open-free-map';
 
 const parks = [
@@ -59,7 +59,37 @@ const IllustratedMap = memo(function IllustratedMap() {
 });
 
 import type { createRouteMapStyle } from '@/api/route-map';
-import type { MapStop } from './open-free-map-config';
+import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
+
+function MapFallback({ route, stops }: Pick<OpenFreeMapProps, 'route' | 'stops'>) {
+  const target = stops?.find((entry) => entry.id === 'target' && entry.guidance);
+  const source = stops?.find((entry) => entry.id !== 'target' && entry.guidance);
+  const walking = route?.sources.itinerary.data.features[0]?.properties.kind === 'footpath';
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <IllustratedMap />
+      {target?.guidance && (
+        <Svg width="100%" height="100%" viewBox="0 0 440 660" preserveAspectRatio="xMidYMid meet">
+          {route && (
+            <Path d="M142 398 L190 350 L255 350 L298 262" stroke={target.guidance.color}
+              strokeWidth={5} strokeDasharray={walking ? [6, 8] : undefined} strokeLinecap="round" fill="none" />
+          )}
+          {[source, target].map((entry, index) => {
+            if (!entry?.guidance) return null;
+            const x = route ? (index ? 298 : 142) : 220;
+            const y = route ? (index ? 262 : 398) : 330;
+            return (
+              <G key={entry.id}>
+                <Rect x={x - 56} y={y - 17} width={112} height={34} rx={17} fill={entry.guidance.color} stroke="#fff" strokeWidth={2} />
+                <SvgText x={x} y={y + 5} fontSize={14} fontWeight="700" fill="#fff" textAnchor="middle">{entry.guidance.label}</SvgText>
+              </G>
+            );
+          })}
+        </Svg>
+      )}
+    </View>
+  );
+}
 
 export const HomeMap = memo(function HomeMap({
   attribution = true,
@@ -103,7 +133,7 @@ export const HomeMap = memo(function HomeMap({
         showHeading={showHeading}
         onPress={onPress}
         recenterKey={recenterKey}
-        fallback={<IllustratedMap />}
+        fallback={<MapFallback route={route} stops={stops} />}
       />
     </View>
   );

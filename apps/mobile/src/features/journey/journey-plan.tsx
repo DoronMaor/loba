@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { I18nManager, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import type { JourneyStep } from '@/api/journey';
+import { colors, buttons, radii, spacing, typography } from '@/theme';
+import { rideStepTitle, type JourneyStep } from '@/api/journey';
 import type { createRouteMapStyle } from '@/api/route-map';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection } from '@/components/selection-feedback';
@@ -14,11 +15,12 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
   busLine?: string;
 }) {
   const [pageWidth, setPageWidth] = useState(0);
-  const [index, setIndex] = useState(0);
-  const visibleIndex = useRef(0);
+  const [index, setIndex] = useState(currentStepIndex);
+  const visibleIndex = useRef(currentStepIndex);
+  const previousStep = useRef(currentStepIndex);
   const [recenterKey, setRecenterKey] = useState(0);
   const { height } = useWindowDimensions();
-  const mapHeight = Math.min(460, Math.max(290, height * 0.53));
+  const mapHeight = Math.min(290, Math.max(164, height * 0.31));
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const reduceMotion = useReducedMotion();
   const step = steps[index];
@@ -56,6 +58,14 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
     updateIndex(next);
   }, [pageWidth, reduceMotion, steps.length, updateIndex]);
 
+  useEffect(() => {
+    const following = visibleIndex.current === previousStep.current;
+    previousStep.current = currentStepIndex;
+    if (!following) return;
+    updateIndex(currentStepIndex);
+    pager.current?.scrollTo({ x: currentStepIndex * pageWidth, animated: false });
+  }, [currentStepIndex, pageWidth, updateIndex]);
+
   const selectMapStop = useCallback((id: string) => {
     const next = steps.findIndex((entry) => entry.id === id);
     if (next >= 0 && pageWidth) showPage(next);
@@ -64,18 +74,16 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
   if (!step) return null;
   return (
     <View style={styles.plan}>
-      <Text accessibilityRole="header" style={styles.heading}>Journey plan</Text>
       <View style={[styles.map, { height: mapHeight }]}>
         <HomeMap center={viewport?.center} zoom={viewport?.zoom} route={route} stops={mapStops} selectedStopId={step.id} recenterKey={recenterKey} onSelectStop={selectMapStop} />
         <FeedbackPressable accessibilityRole="button" style={styles.resetMap} onPress={() => setRecenterKey((key) => key + 1)}>
           <Text style={styles.controlText}>Whole route</Text>
         </FeedbackPressable>
       </View>
-      <View style={styles.panel} onLayout={({ nativeEvent }) => {
+      <View testID="journey-step-panel" style={styles.panel} onLayout={({ nativeEvent }) => {
         const width = nativeEvent.layout.width;
         if (width !== pageWidth) {
           setPageWidth(width);
-          updateIndex(0);
         }
       }}>
         {pageWidth > 0 && (
@@ -83,6 +91,7 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
             key={pageWidth}
             ref={pager}
             horizontal
+            onContentSizeChange={() => pager.current?.scrollTo({ x: visibleIndex.current * pageWidth, animated: false })}
             pagingEnabled
             style={styles.pager}
             showsHorizontalScrollIndicator={false}
@@ -95,12 +104,10 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
             {steps.map((entry, entryIndex) => (
               <View key={entry.id} style={[styles.step, { width: pageWidth }]} accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
                 <Text style={styles.status}>{entryIndex === currentStepIndex ? 'Current step' : entryIndex < currentStepIndex ? 'Completed' : 'Upcoming'}</Text>
-                <Text accessibilityRole="header" style={styles.stepTitle}>{entry.title}</Text>
-                <Text style={styles.stepDetail}>
-                  {entry.stopName}{entry.line ? ` · Line ${entry.kind === 'bus' ? busLine ?? entry.line : entry.line}` : ''}
-                </Text>
+                <Text accessibilityRole="header" style={styles.stepTitle}>{rideStepTitle(entry, busLine)}</Text>
                 <Text style={styles.stepDetail}>{entry.detail}</Text>
-                {entry.minutes > 0 && <Text style={styles.status}>{entry.minutes} min</Text>}
+                {(entry.kind === 'walk' || entry.kind === 'transfer') && !entry.title.includes(entry.stopName) &&
+                  <Text style={styles.stepDetail}>{entry.stopName}</Text>}
               </View>
             ))}
           </ScrollView>
@@ -115,6 +122,11 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
           <Text style={[styles.controlText, index === steps.length - 1 && styles.disabled]}>Next</Text>
         </FeedbackPressable>
       </View>
+      {index !== currentStepIndex && (
+        <FeedbackPressable accessibilityRole="button" style={buttons.secondary} onPress={() => showPage(currentStepIndex)}>
+          <Text style={styles.controlText}>Back to current step</Text>
+        </FeedbackPressable>
+      )}
       <View style={styles.itinerary}>
         <Text accessibilityRole="header" style={styles.itineraryHeading}>All steps</Text>
         {steps.map((entry, entryIndex) => (
@@ -125,9 +137,13 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
             onPress={() => { if (pageWidth) showPage(entryIndex); }}
             style={[styles.itineraryRow, entryIndex === index && styles.itinerarySelected]}
           >
-            <Text style={styles.stepNumber}>{entryIndex + 1}</Text>
+            <View style={styles.track}>
+              {entryIndex > 0 && <View style={[styles.before, connector(steps[entryIndex - 1], entry)]} />}
+              {entryIndex < steps.length - 1 && <View style={[styles.after, connector(entry, steps[entryIndex + 1])]} />}
+              <View style={[styles.dot, { borderColor: tone(entry) }, entryIndex <= currentStepIndex && { backgroundColor: tone(entry) }]} />
+            </View>
             <View style={styles.itineraryCopy}>
-              <Text style={styles.itineraryTitle}>{entry.title}</Text>
+              <Text style={[styles.itineraryTitle, entryIndex < currentStepIndex && styles.completed]}>{rideStepTitle(entry, busLine)}</Text>
               <Text style={styles.description}>{entry.detail}</Text>
             </View>
             {entryIndex === currentStepIndex && <Text style={styles.controlText}>Now</Text>}
@@ -138,27 +154,38 @@ export function JourneyPlan({ steps, currentStepIndex, route, busLine }: {
   );
 }
 
+function tone(step: JourneyStep) {
+  return step.kind === 'rail' ? colors.rail : step.kind === 'bus' ? colors.blue : colors.inkMuted;
+}
+
+function connector(from: JourneyStep, to: JourneyStep) {
+  return { backgroundColor: from.line && from.line === to.line ? tone(from) : colors.borderSoft };
+}
+
 const styles = StyleSheet.create({
-  plan: { gap: 12 },
-  heading: { color: '#18221a', fontSize: 28, fontWeight: '800' },
-  map: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#f2f3f5' },
-  resetMap: { position: 'absolute', top: 10, end: 10, minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, backgroundColor: '#fff' },
-  panel: { backgroundColor: '#19241e', borderRadius: 18, overflow: 'hidden' },
+  plan: { gap: spacing.sm },
+  map: { borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.mapBg },
+  resetMap: { ...buttons.secondary, position: 'absolute', top: spacing.sm, end: spacing.sm, backgroundColor: colors.surface },
+  panel: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.lg, overflow: 'hidden' },
   pager: { direction: 'ltr' },
-  step: { direction: I18nManager.isRTL ? 'rtl' : 'ltr', padding: 16, gap: 6 },
-  stepTitle: { color: '#fff', fontSize: 21, fontWeight: '800' },
-  status: { color: '#72df95', fontWeight: '700', fontSize: 13 },
-  stepDetail: { color: '#d3dfd6', fontSize: 14 },
-  description: { color: '#536357', fontSize: 14, fontWeight: '600' },
-  navigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  control: { minHeight: 44, minWidth: 68, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center' },
-  controlText: { color: '#214632', fontSize: 14, fontWeight: '800' },
-  disabled: { color: '#7b867c' },
-  itinerary: { gap: 4 },
-  itineraryHeading: { color: '#18221a', fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  itineraryRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
-  itinerarySelected: { backgroundColor: '#dce9dc' },
-  stepNumber: { color: '#214632', width: 24, textAlign: 'center', fontWeight: '800' },
-  itineraryCopy: { flex: 1, gap: 2 },
-  itineraryTitle: { color: '#18221a', fontSize: 15, fontWeight: '700' },
+  step: { direction: I18nManager.isRTL ? 'rtl' : 'ltr', padding: spacing.md, gap: spacing.xs },
+  stepTitle: typography.sectionTitle,
+  status: { ...typography.body, fontSize: 13, color: colors.green },
+  stepDetail: typography.description,
+  description: { ...typography.description, fontSize: 13 },
+  navigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, flexWrap: 'wrap' },
+  control: { ...buttons.secondary, paddingHorizontal: spacing.sm },
+  controlText: { ...typography.body, color: colors.green, fontSize: 14 },
+  disabled: { color: colors.inkMuted },
+  itinerary: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.lg, padding: spacing.sm },
+  itineraryHeading: { ...typography.cardTitle, margin: spacing.xs },
+  itineraryRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radii.sm, paddingHorizontal: spacing.sm },
+  itinerarySelected: { backgroundColor: colors.surfaceMuted },
+  track: { width: 12, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  before: { position: 'absolute', top: 0, bottom: '50%', width: 2 },
+  after: { position: 'absolute', bottom: 0, top: '50%', width: 2 },
+  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, backgroundColor: colors.surface },
+  itineraryCopy: { flex: 1, gap: 3, paddingVertical: 8 },
+  itineraryTitle: typography.body,
+  completed: { color: colors.inkMuted },
 });

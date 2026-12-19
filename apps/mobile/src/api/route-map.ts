@@ -29,7 +29,7 @@ export function getSampleRouteBuses(route: PreviewRoute, mapStyle: ReturnType<ty
   });
 }
 
-export function createRouteMapStyle(geometry: PreviewRoute['geometry']) {
+export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] | { kind: 'footpath' | 'bus' | 'rail' | 'private'; coordinates: [number, number][] })[]) {
   function toCoordinates(path: string): [number, number][] {
     const points = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
     return Array.from({ length: Math.floor(points.length / 2) }, (_, index) => [
@@ -48,7 +48,7 @@ export function createRouteMapStyle(geometry: PreviewRoute['geometry']) {
       } },
       itinerary: { type: 'geojson', data: {
         type: 'FeatureCollection',
-        features: geometry.map(({ path, kind }) => ({ type: 'Feature', properties: { kind }, geometry: { type: 'LineString', coordinates: toCoordinates(path) } })),
+        features: geometry.map((leg) => ({ type: 'Feature', properties: { kind: leg.kind }, geometry: { type: 'LineString', coordinates: 'coordinates' in leg ? leg.coordinates : toCoordinates(leg.path) } })),
       } },
     },
     layers: [
@@ -57,7 +57,7 @@ export function createRouteMapStyle(geometry: PreviewRoute['geometry']) {
       {
         id: 'route', type: 'line', source: 'itinerary',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-width': 4, 'line-color': ['match', ['get', 'kind'], 'rail', '#ad2847', 'walk', '#686f68', '#3566ae'] },
+        paint: { 'line-width': 4, 'line-color': ['match', ['get', 'kind'], 'rail', '#ad2847', 'footpath', '#118342', 'private', '#383e42', 'walk', '#686f68', '#3566ae'] },
       },
     ],
   } satisfies StyleSpecification;

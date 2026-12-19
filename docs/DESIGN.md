@@ -18,7 +18,7 @@ The design chat records 18 screen families, including provisional approval for r
 | Profile | Keep preferences focused on meaningful controls |
 | Splash | Morphing loba mark |
 | Disruption and rerouting | Explain what changed and surface the next action |
-| Ride completion | Save the completed ride and clear active guidance on arrival. Show an arrival recap and let the rider dismiss it with Done. |
+| Ride completion | Save the completed ride and clear active guidance on arrival. Return to Home and briefly show a checkmark in the main circle. |
 | Journey radar / vehicle details | Expandable map, live position in stop timeline, catchability, and boarding navigation |
 | Destination search | Discovery, spatial search, expanded results, and manual map selection |
 | Onboarding | Animated Zen introduction and progressive orbital button that transitions into Home |
@@ -43,6 +43,44 @@ Each implementation needs loading, empty, offline, stale-data, and permission-de
 | Disruption | Affected leg, new guidance, and resulting change in arrival or transfer | Show the remaining itinerary and the next feasible action when an alternative is unavailable. |
 
 In every state, use the same terminology for scheduled and estimated times. Give each live marker a distinct accessible label. Keep the rider’s selected direction when switching line tabs. In RTL, mirror logical navigation and layouts while preserving the real orientation of maps and the chronological sequence within a journey.
+
+## Route selection and itinerary
+
+Use the [route comparison](design/mockups/route_start.png) and [itinerary](design/mockups/route_details.png) references for hierarchy. Both screens use the [mobile theme](../apps/mobile/src/theme/index.ts), light page background, white cards, subtle borders, and shared circular back button. Blue identifies a bus and red identifies rail. Pair each color with the service icon and line number. Reserve green for recommendations and transfer guidance.
+
+### Compare routes
+
+- Keep the starting point and destination editable. Swapping them retains the time preference. Label sample data near the time control.
+- Offer Leave now, Depart at, and Arrive by. Accept local times to the minute through the same local minute seven days ahead. Cancel keeps the previous selection. When no route can meet the deadline, keep the locations visible and let the rider choose a later arrival.
+- Keep duration, departure and arrival, legs, and transfers in the same order on every card. Compare duration with the recommended route only when it is available. Explain a tight connection using the time needed to reach the stop and the scheduled boarding time.
+- Tapping anywhere on a card opens that route. Back returns to the same comparison with the chosen locations and time.
+
+### Follow a selected route
+
+Use the [shared itinerary](../apps/mobile/src/features/planning/route-itinerary.tsx) for selection and direct navigation. Show the selected map above one summary with the destination, date, duration, arrival time, and data source. Keep Slide to start ride fixed below the itinerary. Drag the handle from left to right and release at or beyond 80% of the track to start. An early release or cancellation resets the handle. Follow the grab point directly, including when the rider catches the handle during its spring return. Use light resistance beyond the ends. Give a light haptic on touch, a single tick when the drag reaches 80%, and confirmation on a successful start. Support keyboard and screen-reader activation. With reduced motion, follow the finger within the track and reset immediately.
+
+1. Begin the timeline at the origin with the time the rider leaves. Keep pickup, walking, and drop-off steps in travel order.
+2. Pair each boarding and exit instruction with its stop and clock time. Between them, show the service badge, ride duration, and stop count. The entire service row opens line details.
+3. Place transfer time and walking guidance between the exit and the next boarding. Omit transfer guidance for direct services.
+4. End at the destination. Identify the arrival day when the trip crosses midnight. Keep a connection warning above the timeline and the missed-bus estimate below it.
+
+Check the [itinerary tests](../apps/mobile/tests/route-itinerary.test.tsx) and [time boundaries](../apps/mobile/tests/trip-time.test.ts). On device, verify long Hebrew stop names with Latin line IDs, large text, chronological screen-reader order, and access to the final step above the fixed action.
+
+### Line details from an itinerary
+
+Show the entire ordered line and keep the selected segment visible in context. Use the same boarding and exit indices for the map and stop timeline. Keep stops outside the ride readable in a quieter color. Label the two boundaries “Board here” and “Get off here” with the planned times. Place transfer instructions immediately after the exit. Announce whether each stop is before, on, or after the ride.
+
+The [planned sample patterns](../apps/mobile/src/api/planning.ts) and the standalone line browser use different service areas. Keep them separate even when line numbers match. Standalone browsing retains [Stops](design/mockups/line_details_stops.png), [Departures](design/mockups/line_details_departures.png), and [Vehicles](design/mockups/line_details_vehicles.png). Verify both exits on line 51 with the [line ride tests](../apps/mobile/tests/line-ride.test.tsx).
+
+### Active ride
+
+- [Zen](design/mockups/ride_zen_mode.png) keeps the current action, relevant stop, and next instruction on a dark surface. The segmented ring follows step progress. Show a line badge only for a transit step. Label the sample ride and keep simulation controls collapsed initially.
+- [View journey](design/mockups/ride_route_mode.png) opens at the current step. Use the light itinerary surface and connect stop markers in blue for bus travel, red for rail, and neutral gray for walking. Browsing a different step does not change ride progress. Back to current step resumes following. Keep Return to Zen visible while scrolling.
+- On Home, use the same action icon, segmented progress ring and urgency color as Zen. Show the current action, remaining time, and applicable line. Focus the map on the walking or transfer path, the approaching service and boarding point, or the current transit segment and exit. Mark private pickup points separately. Label simulated routes, keep GPS separate from sample coordinates, and hide vehicle positions when stale or scheduled. Retain Search and two-step End ride confirmation. Resume an unresolved alert before returning to normal guidance.
+- [Service updates](design/mockups/disruptions_zen.png) identify the affected line, what changed, and the next action. Keep scheduled or stale status visible in the guidance and map views. Rerouting a bus must leave the rail line unchanged.
+- On arrival, show a completed green ring, checkmark, and Arrived label in the Home circle for 3.5 seconds. Keep the map interactive. Tapping the circle opens New ride immediately. Otherwise the plus returns automatically.
+
+Check [ride state and timing](../apps/mobile/tests/active-journey.test.tsx) and [step browsing](../apps/mobile/tests/journey-plan.test.tsx). On device, review map fit, swiping, large type, RTL order, and returning from a minimized ride during a disruption.
 
 ## Design handoff
 
