@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useMemo, useState, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -47,7 +48,7 @@ export function JourneyScreen() {
       <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? 'Collapse map' : 'Expand map'}
         onPress={() => setExpanded(!expanded)} style={s.mapButton}><Text>{expanded ? '−' : '⛶'}</Text></FeedbackPressable>
     </View>
-    <View style={s.between}><Text style={s.heading}>Live journey</Text><Text style={s.green}>●  Sample trip</Text></View>
+    <Text style={s.heading}>Trip simulation</Text>
     <Text style={s.secondary}>Vehicle {vehicle.id} · {vehicle.speed} km/h · {vehicle.stop} of 28 stops</Text>
     <Progress stop={vehicle.stop} />
     <LineStops line={line} stops={line.stops.slice(Math.max(0, nextIndex - 1))}
@@ -56,44 +57,44 @@ export function JourneyScreen() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f8f8f8' },
+  screen: { flex: 1, backgroundColor: colors.bgNeutral },
   page: { paddingHorizontal: 14, width: '100%', maxWidth: 520, alignSelf: 'center', gap: 10 },
   section: { gap: 10 },
-  dark: { backgroundColor: '#202020' },
+  dark: { backgroundColor: colors.ink },
   hero: { paddingHorizontal: 14, paddingVertical: 12, gap: 10, borderRadius: 18 },
   hit: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
-  heading: { fontSize: 24, color: '#202020', fontWeight: '800' },
-  heroTitle: { fontSize: 19, fontWeight: '800', color: '#202020' },
-  title: { color: '#202020', fontSize: 15, fontWeight: '700' },
-  caption: { color: '#5e625f', fontSize: 10 },
-  secondary: { color: '#5e625f', fontSize: 12 },
-  muted: { fontSize: 11, color: '#d2d3d1' },
-  white: { color: '#fff', fontWeight: '700' },
-  green: { color: '#18734a', fontSize: 12, fontWeight: '600' },
-  liveGreen: { color: '#77dab0', fontSize: 12, fontWeight: '600' },
-  blue: { color: '#245ba7', fontWeight: '600' },
-  amber: { color: '#925800', fontSize: 12 },
+  heading: { fontSize: 24, color: colors.ink, fontWeight: '800' },
+  heroTitle: { fontSize: 19, fontWeight: '800', color: colors.ink },
+  title: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  caption: { color: colors.inkSubtle, fontSize: 10 },
+  secondary: { color: colors.inkSubtle, fontSize: 12 },
+  muted: { fontSize: 11, color: colors.borderSoft },
+  white: { color: colors.surface, fontWeight: '700' },
+  green: { color: colors.accent, fontSize: 12, fontWeight: '600' },
+  liveGreen: { color: colors.accentBright, fontSize: 12, fontWeight: '600' },
+  blue: { color: colors.bus, fontWeight: '600' },
+  amber: { color: colors.warning, fontSize: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 },
   grow: { flex: 1, gap: 3 },
-  stat: { flex: 1, backgroundColor: '#323232', padding: 7, borderRadius: 8, alignItems: 'center', gap: 4 },
-  status: { padding: 9, backgroundColor: '#deece2', borderRadius: 8 },
+  stat: { flex: 1, backgroundColor: colors.darkCard, padding: 7, borderRadius: 8, alignItems: 'center', gap: 4 },
+  status: { padding: 9, backgroundColor: colors.accentSoft, borderRadius: 8 },
   map: { height: 174, borderRadius: 16, overflow: 'hidden' },
   expanded: { height: 285 },
-  mapButton: { position: 'absolute', bottom: 8, right: 8, justifyContent: 'center', alignItems: 'center', width: 44, height: 44, backgroundColor: '#fff', borderRadius: 12 },
-  tabs: { flexDirection: 'row', padding: 3, borderRadius: 10, backgroundColor: '#eaeaea', gap: 3 },
+  mapButton: { position: 'absolute', bottom: 8, right: 8, justifyContent: 'center', alignItems: 'center', width: 44, height: 44, backgroundColor: colors.surface, borderRadius: 12 },
+  tabs: { flexDirection: 'row', padding: 3, borderRadius: 10, backgroundColor: colors.surfaceMuted, gap: 3 },
   tab: { flex: 1, minHeight: 44, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  tabText: { fontSize: 13, fontWeight: '700', color: '#343434' },
-  chip: { minWidth: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: '#3366b5' },
-  chipText: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  input: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#eaeaea', fontSize: 15, color: '#202020' },
-  card: { padding: 12, gap: 8, backgroundColor: '#ececec', borderRadius: 12 },
-  arrival: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ededed' },
+  tabText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  chip: { minWidth: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: colors.bus },
+  chipText: { color: colors.surface, fontSize: 16, fontWeight: '800' },
+  input: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.surfaceMuted, fontSize: 15, color: colors.ink },
+  card: { padding: 12, gap: 8, backgroundColor: colors.surfaceMuted, borderRadius: 12 },
+  arrival: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceMuted },
   schedule: { padding: 11, borderRadius: 7 },
-  soft: { backgroundColor: '#ececec' },
+  soft: { backgroundColor: colors.surfaceMuted },
   progress: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
-  tick: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#bcbcbc' },
-  tickActive: { backgroundColor: '#3266b6' },
+  tick: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.controlBorder },
+  tickActive: { backgroundColor: colors.accent },
   filters: { gap: 6 },
-  filter: { backgroundColor: '#e4ebf4', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9 },
+  filter: { backgroundColor: colors.surfaceMuted, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9 },
 });

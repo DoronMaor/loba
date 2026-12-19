@@ -24,8 +24,8 @@ function TransportIcon({ mode }: { mode: TransportMode }) {
   if (mode === 'bus') return <BusStopSign size={25} />;
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24">
-      <Path d={mode === 'lightRail' ? 'm9 3 3-2 3 2m-3 0v3' : 'M9 4h6'} fill="none" stroke="#38594a" strokeWidth={1.65} strokeLinecap="round" />
-      <Path d="M6 10a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v7a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Zm0 3h12m-9 6-2 3m8-3 2 3m-8-6h.1m5.9 0h.1" fill="none" stroke="#38594a" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={mode === 'lightRail' ? 'm9 3 3-2 3 2m-3 0v3' : 'M9 4h6'} fill="none" stroke={colors.inkMuted} strokeWidth={1.65} strokeLinecap="round" />
+      <Path d="M6 10a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v7a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Zm0 3h12m-9 6-2 3m8-3 2 3m-8-6h.1m5.9 0h.1" fill="none" stroke={colors.inkMuted} strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -93,13 +93,13 @@ export function TransitSearchScreen() {
           ))}
         </View>
         <View style={styles.search}>
-          <Icon name="search" size={20} color="#41564a" />
+          <Icon name="search" size={20} color={colors.inkMuted} />
           <TextInput
             value={query}
             onChangeText={(value) => setQueries((previous) => ({ ...previous, [kind]: value }))}
             accessibilityLabel={placeholder}
             placeholder={placeholder}
-            placeholderTextColor="#626d64"
+            placeholderTextColor={colors.inkSubtle}
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
@@ -138,12 +138,12 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.surface },
   input: { flex: 1, minWidth: 0, minHeight: 45, fontSize: 15, color: colors.ink },
   clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  listHeading: { ...typography.eyebrow, fontSize: 13, color: colors.green },
+  listHeading: { ...typography.eyebrow, fontSize: 13, color: colors.accent },
   list: { gap: 8, paddingBottom: 16 },
   card: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 11, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   lineIcon: { minWidth: 43, height: 43, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   lineIconText: { color: colors.white, fontWeight: '800', fontSize: 14 },
-  stationIcon: { width: 43, height: 43, borderRadius: 12, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
+  stationIcon: { width: 43, height: 43, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   rowContent: { flex: 1, gap: 4 },
   rowTitle: typography.body,
   secondary: typography.hint,

@@ -14,8 +14,7 @@
         {
           "image": "./assets/branding/android-icon-foreground.png",
           "imageWidth": 288,
-          "resizeMode": "contain",
-          "backgroundColor": "#202020"
+          "resizeMode": "contain"
         }
       ]
     ],
@@ -29,8 +28,7 @@
     "android": {
       "package": "com.loba.preview",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/branding/android-icon-foreground.png",
-        "backgroundColor": "#202020"
+        "foregroundImage": "./assets/branding/android-icon-foreground.png"
       }
     },
     "ios": {

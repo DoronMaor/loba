@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mockApi } from '@/api';
 import { playHaptic } from '@/components/selection-feedback';
-import { getJourneyPreview, remainingRideMinutes, type JourneyFeedStatus } from '@/api/journey';
+import { exitGuidance, getJourneyPreview, remainingRideMinutes, type JourneyFeedStatus } from '@/api/journey';
 import type { RouteRequest } from '@/api/planning';
 
 export type JourneyStatus = 'idle' | 'loading' | 'active' | 'disrupted';
@@ -62,14 +62,21 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(dismissArrival, 3500);
     return () => clearTimeout(timer);
   }, [arrival, dismissArrival]);
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [cursor, setCursor] = useState({ index: 0, exiting: false });
+  const currentStepIndex = cursor.index;
+  const guidedJourney = useMemo(() => {
+    if (!journey || !cursor.exiting) return journey;
+    const steps = journey.steps.slice();
+    steps[cursor.index] = exitGuidance(steps[cursor.index]);
+    return { ...journey, steps };
+  }, [journey, cursor]);
   const [routeLine, setRouteLine] = useState<string>();
   const [disruptionIndex, setDisruptionIndex] = useState(0);
   const [acknowledgedUpdate, setAcknowledgedUpdate] = useState<string>();
   const [feedStatus, setFeedStatus] = useState<JourneyFeedStatus>('live');
   const [autoSimulate, setAutoSimulate] = useState(true);
   const completedRef = useRef(false);
-  const stepCursor = useRef(0);
+  const stepCursor = useRef(cursor);
 
   const recordCompletion = useCallback((activeJourney: JourneyPreview | undefined, activeLine: string | undefined) => {
     if (!activeJourney || completedRef.current) return;
@@ -97,9 +104,9 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
         return false;
       }
       completedRef.current = false;
-      stepCursor.current = 0;
+      stepCursor.current = { index: 0, exiting: false };
       setJourney(result);
-      setCurrentStepIndex(0);
+      setCursor(stepCursor.current);
       setRouteLine(undefined);
       setDisruptionIndex(0);
       setAcknowledgedUpdate(undefined);
@@ -133,7 +140,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   const endJourney = useCallback(() => {
     setStatus('idle');
     setJourney(undefined);
-    setCurrentStepIndex(0);
+    setCursor({ index: 0, exiting: false });
     setRouteLine(undefined);
     setAcknowledgedUpdate(undefined);
     setMode('zen');
@@ -157,13 +164,20 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     if (!journey || completedRef.current) return;
     // Resolve completion before publishing an intermediate map target.
     // The cursor also handles multiple advances batched in one render.
-    const next = stepCursor.current + 1;
+    const { index, exiting } = stepCursor.current;
+    const step = journey.steps[index];
+    if (step.action === 'Enjoy the ride' && !exiting) {
+      stepCursor.current = { index, exiting: true };
+      setCursor(stepCursor.current);
+      return;
+    }
+    const next = index + 1;
     if (!journey.steps[next] || journey.steps[next].kind === 'arrived') {
       completeNow();
       return;
     }
-    stepCursor.current = next;
-    setCurrentStepIndex(next);
+    stepCursor.current = { index: next, exiting: journey.steps[next].stops === 1 };
+    setCursor(stepCursor.current);
   }, [journey, completeNow]);
 
   useEffect(() => {
@@ -175,14 +189,14 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   }, [autoSimulate, status, journey, advanceStep]);
 
   const remainingMinutes = useMemo(() => {
-    if (!journey) return 0;
-    return remainingRideMinutes(journey.route, journey.steps, currentStepIndex);
-  }, [journey, currentStepIndex]);
+    if (!guidedJourney) return 0;
+    return remainingRideMinutes(guidedJourney.route, guidedJourney.steps, currentStepIndex);
+  }, [guidedJourney, currentStepIndex]);
 
   const value = useMemo<ActiveJourneyContextValue>(() => ({
     status,
     mode,
-    journey,
+    journey: guidedJourney,
     arrival,
     currentStepIndex,
     remainingMinutes,
@@ -203,7 +217,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   }), [
     status,
     mode,
-    journey,
+    guidedJourney,
     arrival,
     currentStepIndex,
     remainingMinutes,

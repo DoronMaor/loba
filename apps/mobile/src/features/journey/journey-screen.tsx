@@ -13,7 +13,7 @@ import { Icon } from '@/components/icon';
 import { rideIcon } from './ride-guidance';
 import { useActiveJourney } from './active-journey-context';
 
-const green = colors.greenBright;
+const green = colors.accentBright;
 
 function Button({ label, onPress, secondary = false }: { label: string; onPress: () => void; secondary?: boolean }) {
   return (
@@ -147,7 +147,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
                   </View>
                 )}
                 <Text style={styles.caption}>{activeStep.action === 'Enjoy the ride'
-                  ? rideStepTitle(activeStep, routeLine) + ' · ' + activeStep.minutes + ' min'
+                  ? activeStep.stops + ' stops remaining · ' + activeStep.minutes + ' min'
                   : activeStep.detail}</Text>
               </View>
             </View>
@@ -161,12 +161,12 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
             <Button label="Minimize to map" onPress={goHome} secondary />
             <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }}
               onPress={() => setToolsOpen(!toolsOpen)} style={styles.tools}>
-              <Text style={styles.meta}>Sample ride · {toolsOpen ? 'Hide controls' : 'Show controls'}</Text>
+              <Text style={styles.meta}>{toolsOpen ? 'Hide simulation controls' : 'Show simulation controls'}</Text>
             </FeedbackPressable>
             {toolsOpen && (
               <View style={styles.simRow}>
                 <FeedbackPressable accessibilityRole="button" onPress={advanceStep} style={styles.simChip}>
-                  <Text style={styles.meta}>Next step</Text>
+                  <Text style={styles.meta}>Next cue</Text>
                 </FeedbackPressable>
                 <FeedbackPressable accessibilityRole="button" onPress={triggerDisruption} style={styles.simChip}>
                   <Text style={styles.meta}>Simulate alert</Text>
@@ -186,7 +186,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
         {mode === 'updates' && (
           <Animated.View key="updates" entering={morph.entering} style={styles.modeSection}>
             <View style={styles.center}>
-              <Text style={styles.meta}>Sample service update · Line {routeLine ?? trip.line}</Text>
+              <Text style={styles.meta}>Simulated update · Line {routeLine ?? trip.line}</Text>
               <RideRing size={ringSize} progress={progress} color={info.color}>
                 <Icon name={info.rerouteLine ? 'swap' : 'bus'} size={ringSize / 3} color={info.color} />
               </RideRing>
@@ -219,15 +219,15 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   arrival: { alignItems: 'flex-end', flexShrink: 1 },
   time: { ...typography.cardTitle, fontVariant: ['tabular-nums'], color: colors.white },
-  meta: { ...typography.description, color: '#c1c9c4' },
+  meta: { ...typography.description, color: colors.onDarkMuted },
   status: { ...typography.description, fontWeight: '600', color: green, textAlign: 'center' },
-  warning: { color: '#f1c477' },
+  warning: { color: colors.warningBright },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   instructions: { alignItems: 'center', gap: spacing.xs },
   heading: { ...typography.bigTitle, color: colors.white, textAlign: 'center' },
   place: { ...typography.sectionTitle, color: colors.white, textAlign: 'center' },
-  caption: { ...typography.description, color: '#c1c9c4', textAlign: 'center', fontSize: 15 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blue, paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radii.sm },
+  caption: { ...typography.description, color: colors.onDarkMuted, textAlign: 'center', fontSize: 15 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.bus, paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radii.sm },
   rail: { backgroundColor: colors.rail },
   service: { ...typography.buttonLabel, writingDirection: 'ltr' },
   cardTitle: { ...typography.cardTitle, color: colors.white },
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   button: { ...buttons.primary, backgroundColor: colors.surface },
   buttonLabel: { ...typography.buttonLabel, color: colors.ink },
   secondary: { backgroundColor: 'transparent' },
-  secondaryLabel: { color: '#c1c9c4' },
-  eyebrow: { ...typography.eyebrow, color: '#c1c9c4' },
+  secondaryLabel: { color: colors.onDarkMuted },
+  eyebrow: { ...typography.eyebrow, color: colors.onDarkMuted },
   summary: { backgroundColor: colors.darkElevated, borderRadius: radii.lg, padding: spacing.md, gap: spacing.xs },
 });

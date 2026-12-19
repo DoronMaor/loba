@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -47,7 +48,7 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
         }} style={[styles.row, enabled && styles.rowActive]}>
         <View style={[styles.icon, enabled && styles.iconActive]}>
           <Svg width={15} height={15} viewBox="0 0 24 24">
-            <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={enabled ? '#d0ebd8' : '#537060'} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={enabled ? colors.white : colors.inkMuted} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </View>
         <Text style={[styles.label, enabled && styles.labelActive]}>Private ride</Text>
@@ -132,20 +133,20 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
 const styles = StyleSheet.create({
   group: { gap: 0 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  row: { alignSelf: 'flex-start', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1, borderColor: '#e4e9e3', backgroundColor: '#f1f3ef' },
-  rowActive: { backgroundColor: '#23312a', borderColor: '#2e4035' },
+  row: { alignSelf: 'flex-start', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1, borderColor: colors.surfaceMuted, backgroundColor: colors.bg },
+  rowActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   icon: { alignItems: 'center', justifyContent: 'center' },
   iconActive: { opacity: 0.95 },
-  label: { fontSize: 12, fontWeight: '700', color: '#334239' },
-  labelActive: { color: '#eef6ee' },
+  label: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  labelActive: { color: colors.white },
   clip: { overflow: 'hidden' },
   revealBody: { flexShrink: 0, width: '100%', maxWidth: 330, paddingTop: 7 },
-  sliderArea: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: '#23312a', borderWidth: 1, borderColor: '#34473b' },
+  sliderArea: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.ink },
   sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  caption: { color: '#c2d0c5', fontSize: 13, fontWeight: '600' },
-  value: { color: '#d2f4d9', fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  caption: { color: colors.borderSoft, fontSize: 13, fontWeight: '600' },
+  value: { color: colors.white, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   touchTrack: { height: 44, paddingHorizontal: trackInset, justifyContent: 'center' },
-  track: { height: 4, backgroundColor: '#47574b', borderRadius: 4 },
-  fill: { height: 4, backgroundColor: '#97cba5', borderRadius: 4 },
-  knob: { position: 'absolute', top: -8, marginLeft: -10, width: 20, height: 20, borderRadius: 10, backgroundColor: '#e5f6e8', borderWidth: 2, borderColor: '#a3d1af' },
+  track: { height: 4, backgroundColor: colors.inkMuted, borderRadius: 4 },
+  fill: { height: 4, backgroundColor: colors.accentBright, borderRadius: 4 },
+  knob: { position: 'absolute', top: -8, marginLeft: -10, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white, borderWidth: 2, borderColor: colors.accentBright },
 });

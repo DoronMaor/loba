@@ -21,13 +21,13 @@ function PassingTimes({ lineId, stopId, reverse }: { lineId: string; stopId: str
   const rows = usePassages(lineId, stopId, reverse);
   return (
     <View style={styles.times}>
-      <Text style={styles.caption}>Next times · Sample service</Text>
+      <Text style={styles.caption}>Next times · Simulated</Text>
       <View style={styles.wrap}>
         {rows.map((row) => {
           const live = row.status !== 'Scheduled';
           const label = live ? 'Live' : 'Scheduled';
           return (
-            <View key={row.time} accessible accessibilityLabel={`${row.expected}, ${label}, sample`}
+            <View key={row.time} accessible accessibilityLabel={`${row.expected}, ${label}, simulated`}
               style={[styles.time, live && styles.live]}>
               <Text style={[styles.value, live && styles.green]}>{row.expected}</Text>
               <Text style={[styles.source, live && styles.green]}>{label}</Text>
@@ -51,7 +51,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
 }) {
   const [menu, setMenu] = useState(false);
   const morph = useMorph();
-  const color = line.mode === 'bus' ? colors.blue : colors.rail;
+  const color = line.mode === 'bus' ? colors.bus : colors.rail;
   const nextIndex = stops.findIndex((stop) => stop.name === next);
   return (
     <View style={styles.list}>
@@ -125,8 +125,8 @@ const styles = StyleSheet.create({
   time: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 8, gap: 3, backgroundColor: colors.surfaceMuted, borderRadius: radii.sm },
   value: { fontSize: 15, fontWeight: '700', color: colors.inkMuted, fontVariant: ['tabular-nums'] },
   source: { fontSize: 10, color: colors.inkMuted, fontWeight: '600' },
-  live: { backgroundColor: colors.greenSoft },
-  green: { color: colors.green },
+  live: { backgroundColor: colors.accentSoft },
+  green: { color: colors.accent },
   option: { flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.border },
   action: { ...typography.body, fontSize: 14 },
 });

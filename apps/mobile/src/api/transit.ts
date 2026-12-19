@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { mockApi } from './index';
 
 const schedule = [
@@ -37,13 +38,13 @@ interface Line {
 }
 
 const lines: Line[] = [
-  { id: '51', from: 'Petah Tikva', to: 'Tel Aviv', color: '#3366b5' },
-  { id: '66', from: 'Petah Tikva', to: 'Carmelit Terminal', color: '#376eb7' },
-  { id: '82', from: 'Petah Tikva', to: 'Tel Aviv University', color: '#365ca3' },
-  { id: '164', from: 'Bnei Brak', to: 'Rishon LeZion', color: '#3763aa' },
-  { id: '25', from: 'Bnei Brak', to: 'Tel Aviv', color: '#406ca7' },
-  { id: 'R1', from: 'Petah Tikva', to: 'Bat Yam', color: '#ab324c', mode: 'lightRail', operator: 'Dankal' },
-  { id: 'RE1', from: 'Herzliya', to: 'Jerusalem Yitzhak Navon', color: '#476275', mode: 'train', operator: 'Israel Railways' },
+  { id: '51', from: 'Petah Tikva', to: 'Tel Aviv', color: colors.bus },
+  { id: '66', from: 'Petah Tikva', to: 'Carmelit Terminal', color: colors.bus },
+  { id: '82', from: 'Petah Tikva', to: 'Tel Aviv University', color: colors.bus },
+  { id: '164', from: 'Bnei Brak', to: 'Rishon LeZion', color: colors.bus },
+  { id: '25', from: 'Bnei Brak', to: 'Tel Aviv', color: colors.bus },
+  { id: 'R1', from: 'Petah Tikva', to: 'Bat Yam', color: colors.rail, mode: 'lightRail', operator: 'Dankal' },
+  { id: 'RE1', from: 'Herzliya', to: 'Jerusalem Yitzhak Navon', color: colors.rail, mode: 'train', operator: 'Israel Railways' },
 ];
 
 interface Stop {
@@ -202,7 +203,7 @@ export const transitApi = {
     const departures = [...station.arrivals].sort((first, second) => first.minutes - second.minutes).slice(0, 2)
       .map((entry) => ({
         line: entry.line, destination: entry.name, minutes: entry.minutes,
-        color: lines.find((line) => line.id === entry.line)?.color ?? '#286444',
+        color: lines.find((line) => line.id === entry.line)?.color ?? colors.accent,
       }));
     return { id: station.id, name: station.name, number: station.number, departures };
   },

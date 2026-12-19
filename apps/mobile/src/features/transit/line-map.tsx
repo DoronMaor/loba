@@ -25,7 +25,7 @@ export function LineMap({ line, ride, reverse, selectedId }: {
       : reverse ? [...line.stops].reverse() : line.stops;
     const points = stops.map((stop) => stop.coordinates);
     const kind = line.mode === 'bus' ? 'bus' : 'rail';
-    const color = kind === 'bus' ? colors.blue : colors.rail;
+    const color = kind === 'bus' ? colors.bus : colors.rail;
     const start = ride?.board ?? 0;
     const end = ride?.exit ?? stops.length - 1;
     const route = createRouteMapStyle(ride ? [
@@ -45,7 +45,7 @@ export function LineMap({ line, ride, reverse, selectedId }: {
 
   return (
     <View testID="line-map" pointerEvents="none" style={StyleSheet.absoluteFill} accessible
-      accessibilityLabel={ride ? `Your ride from ${ride.leg.from} to ${ride.leg.to}` : 'Sample map of line ' + line.id}
+      accessibilityLabel={ride ? `Your ride from ${ride.leg.from} to ${ride.leg.to}` : 'Map of line ' + line.id}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
       {size.width > 0 && <HomeMap interactive={false} route={map.route} stops={map.markers}
         center={map.center} zoom={map.zoom} animateCamera={reduced === false} />}

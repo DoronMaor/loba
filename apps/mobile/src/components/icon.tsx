@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import Svg, { Path } from 'react-native-svg';
 
 export const iconPaths = {
@@ -23,7 +24,7 @@ export const iconPaths = {
   stop: 'M9 7h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z',
 };
 
-export function Icon({ name, size, color = '#161817' }: {
+export function Icon({ name, size, color = colors.dark }: {
   name: keyof typeof iconPaths;
   size: number;
   color?: string;

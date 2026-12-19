@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { clock, minute } from './trip-time';
 import { getPreviewRoute, type PreviewRoute, type RouteRequest } from './planning';
 
@@ -18,6 +19,8 @@ export interface JourneyStep {
   detail: string;
   stopName: string;
   line?: string;
+  stops?: number;
+  alightAt?: string;
   kind: 'walk' | 'private' | 'bus' | 'rail' | 'transfer' | 'arrived';
   minutes: number;
   coordinates: [number, number];
@@ -67,9 +70,9 @@ export function coordsFor(name: string): [number, number] {
 }
 
 const disruptions: JourneyDisruption[] = [
-  { title: 'Still on track', detail: 'Bus delayed by 2 min near Herzl St.', action: 'Your connection at Weizmann Institute is safe.', time: '10:19', color: '#72df95' },
-  { title: 'We’ve adjusted', detail: 'Tight transfer at Weizmann Institute', action: 'Board line 66 instead for a faster arrival.', rerouteLine: '66', time: '10:23', color: '#e8bd6a' },
-  { title: 'Change of plans', detail: 'Service slowed on Herzl St.', action: 'Get off at Rehovot Mall and walk 3 min.', time: '10:31', color: '#f39280' },
+  { title: 'Still on track', detail: 'Bus delayed by 2 min near Herzl St.', action: 'Your connection at Weizmann Institute is safe.', time: '10:19', color: colors.accentBright },
+  { title: 'We’ve adjusted', detail: 'Tight transfer at Weizmann Institute', action: 'Board line 66 instead for a faster arrival.', rerouteLine: '66', time: '10:23', color: colors.warningBright },
+  { title: 'Change of plans', detail: 'Service slowed on Herzl St.', action: 'Get off at Rehovot Mall and walk 3 min.', time: '10:31', color: colors.dangerBright },
 ];
 
 export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; destination: { name: string } }): JourneyStep[] {
@@ -133,23 +136,14 @@ export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; d
     steps.push({
       id: `ride-${leg.kind}-${index}`,
       action: 'Enjoy the ride',
-      title: `Ride ${leg.line} · ${leg.stops} stops`,
-      detail: `Until ${leg.to} · ${leg.minutes} min`,
+      title: `Ride ${leg.line} to ${leg.to}`,
+      detail: `${leg.stops} ${leg.stops === 1 ? 'stop' : 'stops'} · ${leg.minutes} min · Scheduled arrival ${leg.alightAt}`,
       stopName: leg.to,
       line: leg.line,
+      stops: leg.stops,
+      alightAt: leg.alightAt,
       kind: leg.kind,
       minutes: leg.minutes,
-      coordinates: coordsFor(leg.to),
-    });
-    steps.push({
-      id: `alight-${leg.kind}-${index}`,
-      action: 'Get off next',
-      title: `Get off at ${leg.to}`,
-      detail: `Scheduled arrival ${leg.alightAt}`,
-      stopName: leg.to,
-      line: leg.line,
-      kind: leg.kind,
-      minutes: 0,
       coordinates: coordsFor(leg.to),
     });
   });
@@ -166,7 +160,17 @@ export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; d
   return steps;
 }
 
-// Boarding and exit prompts are milestones within the scheduled journey.
+// Keep the itinerary immutable while the sample vehicle approaches its exit.
+export function exitGuidance(step: JourneyStep): JourneyStep {
+  if (step.action !== 'Enjoy the ride') return step;
+  return {
+    ...step,
+    action: 'Get off next',
+    detail: `1 stop remaining · Scheduled arrival ${step.alightAt}`,
+    minutes: Math.ceil(step.minutes / Math.max(1, step.stops ?? 1)),
+  };
+}
+
 export function remainingRideMinutes(route: PreviewRoute, steps: JourneyStep[], index: number) {
   const remaining = steps.slice(index).reduce((total, step) => total + step.minutes, 0);
   // A tight departure can overlap the initial walk in the sample schedule.

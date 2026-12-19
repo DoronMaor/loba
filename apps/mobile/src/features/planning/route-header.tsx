@@ -1,21 +1,19 @@
 import { buttons, colors, radii, spacing, typography } from '@/theme';
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { clock, dayLabel, type TripTime } from '@/api/trip-time';
-import { TripTimePicker } from './trip-time-picker';
 import { BackButton } from '@/components/back-button';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
 
-export function RouteHeader({ origin, destination, schedule, edit, swap, changeTime }: {
+export function RouteHeader({ origin, destination, schedule, edit, swap, expanded, openTime }: {
   origin: string;
   destination: string;
   schedule?: TripTime;
   edit: (field: 'origin' | 'destination') => void;
   swap: () => void;
-  changeTime: (schedule?: TripTime) => void;
+  expanded: boolean;
+  openTime: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   return (
     <View style={styles.header}>
       <BackButton fallbackHref="/plan" style={styles.back} />
@@ -28,7 +26,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, changeT
           </FeedbackPressable>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={'To: ' + destination}
             style={styles.field} onPress={() => edit('destination')}>
-            <Icon name="pin" size={21} color={colors.green} />
+            <Icon name="pin" size={21} color={colors.accent} />
             <Text style={styles.place} numberOfLines={2}>{destination}</Text>
           </FeedbackPressable>
           <View pointerEvents="none" style={styles.divider} />
@@ -40,17 +38,14 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, changeT
       </View>
       <View style={styles.controls}>
         <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded }}
-          onPress={() => setExpanded(true)} style={styles.time}>
+          onPress={openTime} style={styles.time}>
           <Icon name="calendar" size={17} color={colors.inkMuted} />
           <Text style={styles.timeText}>{schedule
             ? `${schedule.mode === 'depart' ? 'Depart at' : 'Arrive by'} ${clock(schedule.at)} · ${dayLabel(schedule.at)}`
             : 'Leave now'}</Text>
           <Text style={styles.arrow}>▾</Text>
         </FeedbackPressable>
-        <Text style={styles.sample}>Sample routes</Text>
       </View>
-      {expanded && <TripTimePicker schedule={schedule} close={() => setExpanded(false)}
-        onChange={(value) => { setExpanded(false); changeTime(value); }} />}
     </View>
   );
 }
@@ -58,7 +53,6 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, changeT
 const styles = StyleSheet.create({
   header: { gap: spacing.xs },
   controls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
-  sample: typography.hint,
   row: { flexDirection: 'row', paddingStart: 50 },
   back: { top: 2, left: undefined, start: 0 },
   fields: { flex: 1, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },

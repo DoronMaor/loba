@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
@@ -48,9 +49,9 @@ export function ProfileScreen() {
         <View style={styles.network}>
           <HomeMap interactive={false} />
           <Svg width="100%" height="100%" viewBox="0 0 340 105" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-            <Path d="M62 43 210 65 275 43" fill="none" stroke="#2588e8" strokeDasharray="7 5" strokeWidth={3} />
-            <Circle cx={62} cy={43} r={8} fill="#245b36" stroke="white" strokeWidth={3} />
-            <Circle cx={275} cy={43} r={8} fill="#245b36" stroke="white" strokeWidth={3} />
+            <Path d="M62 43 210 65 275 43" fill="none" stroke={colors.accent} strokeDasharray="7 5" strokeWidth={3} />
+            <Circle cx={62} cy={43} r={8} fill={colors.accent} stroke={colors.surface} strokeWidth={3} />
+            <Circle cx={275} cy={43} r={8} fill={colors.accent} stroke={colors.surface} strokeWidth={3} />
           </Svg>
           <View style={styles.networkLabels}><Text style={styles.chip}>Home</Text><Text style={styles.chip}>Work</Text></View>
         </View>
@@ -91,8 +92,8 @@ export function PrivacyScreen() {
     <Screen dark showBack={false} header={<><Wordmark size={29} /><Back dark /></>} contentStyle={styles.container}>
         <View style={styles.shield}>
           <Svg width={150} height={150} viewBox="0 0 150 150">
-            <Circle cx={75} cy={75} r={66} stroke="#69cc88" fill="none" strokeWidth={5} strokeDasharray="57 9" />
-            <Path d="M75 41 105 53v26c0 17-12 28-30 37-18-9-30-20-30-37V53Z M62 69h26v22H62Z M67 69v-8a8 8 0 0 1 16 0v8" fill="none" stroke="white" strokeWidth={3} strokeLinejoin="round" />
+            <Circle cx={75} cy={75} r={66} stroke={colors.accentBright} fill="none" strokeWidth={5} strokeDasharray="57 9" />
+            <Path d="M75 41 105 53v26c0 17-12 28-30 37-18-9-30-20-30-37V53Z M62 69h26v22H62Z M67 69v-8a8 8 0 0 1 16 0v8" fill="none" stroke={colors.surface} strokeWidth={3} strokeLinejoin="round" />
           </Svg>
         </View>
         <Text accessibilityRole="header" style={styles.cardTitle}>Your journey. Your privacy.</Text>
@@ -100,11 +101,11 @@ export function PrivacyScreen() {
         <View style={styles.privacyCard}>
           <View style={styles.header}>
             <View style={styles.grow}><Text style={styles.rowTitleLight}>Personalized learning</Text><Text style={styles.muted}>{learning ? 'Enabled' : 'Disabled'}</Text></View>
-            <Switch accessibilityLabel="Personalized learning" value={learning} onValueChange={update} trackColor={{ true: '#69cc88' }} />
+            <Switch accessibilityLabel="Personalized learning" value={learning} onValueChange={update} trackColor={{ true: colors.accentBright }} />
           </View>
           <Text style={styles.muted}>{learning ? 'Journey estimates adapt to your habits over time.' : 'Journey estimates use default walking assumptions.'}</Text>
         </View>
-        <Text style={styles.muted}>You can change this preference anytime. This preview uses sample data.</Text>
+        <Text style={styles.muted}>You can change this preference anytime. This preview uses simulated data.</Text>
         <FeedbackPressable accessibilityRole="button" style={styles.continue} onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}>
           <Text style={styles.rowTitle}>Continue</Text>
         </FeedbackPressable>
@@ -119,38 +120,38 @@ function Preference({ label, value, onPress }: { label: string; value?: string; 
   return <FeedbackPressable accessibilityRole="button" onPress={onPress} style={styles.preference}><Text style={[styles.rowTitle, styles.grow]}>{label}</Text>{value && <Text style={styles.subtitle}>{value}</Text>}<Text style={styles.arrow}>›</Text></FeedbackPressable>;
 }
 const styles = StyleSheet.create({
-  light: { flex: 1, backgroundColor: '#f7f6f5' },
-  dark: { flex: 1, backgroundColor: '#202020' },
+  light: { flex: 1, backgroundColor: colors.bg },
+  dark: { flex: 1, backgroundColor: colors.ink },
   container: { paddingHorizontal: 18, paddingBottom: 28, gap: 14, width: '100%', maxWidth: 490, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-  chevron: { fontSize: 36, color: '#151515' },
-  avatar: { borderRadius: 23, height: 44, width: 44, backgroundColor: '#e2e2e2', textAlign: 'center', textAlignVertical: 'center', lineHeight: 44, fontWeight: '800' },
-  title: { color: '#101111', fontSize: 40, fontWeight: '900', letterSpacing: -1.9 },
-  subtitle: { color: '#525252', fontSize: 15 },
-  green: { color: '#68d57d', fontWeight: '600' },
-  white: { color: '#fff' },
-  intelligence: { borderRadius: 20, backgroundColor: '#202020', padding: 16, gap: 12 },
-  eyebrow: { color: '#cecece', fontWeight: '600', letterSpacing: 1 },
+  chevron: { fontSize: 36, color: colors.dark },
+  avatar: { borderRadius: 23, height: 44, width: 44, backgroundColor: colors.border, textAlign: 'center', textAlignVertical: 'center', lineHeight: 44, fontWeight: '800' },
+  title: { color: colors.dark, fontSize: 40, fontWeight: '900', letterSpacing: -1.9 },
+  subtitle: { color: colors.inkMuted, fontSize: 15 },
+  green: { color: colors.accentBright, fontWeight: '600' },
+  white: { color: colors.surface },
+  intelligence: { borderRadius: 20, backgroundColor: colors.ink, padding: 16, gap: 12 },
+  eyebrow: { color: colors.onDarkMuted, fontWeight: '600', letterSpacing: 1 },
   paceRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  pace: { width: 100, height: 100, borderRadius: 50, borderColor: '#6ddd80', borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
-  speed: { color: 'white', fontSize: 32, fontWeight: '800' },
-  cardTitle: { color: 'white', fontSize: 22, fontWeight: '800' },
-  muted: { color: '#d4d4d4', fontSize: 15, lineHeight: 22 },
+  pace: { width: 100, height: 100, borderRadius: 50, borderColor: colors.accentBright, borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
+  speed: { color: colors.surface, fontSize: 32, fontWeight: '800' },
+  cardTitle: { color: colors.surface, fontSize: 22, fontWeight: '800' },
+  muted: { color: colors.onDarkMuted, fontSize: 15, lineHeight: 22 },
   grow: { flex: 1, gap: 5 },
-  section: { fontSize: 22, color: '#111', fontWeight: '800' },
+  section: { fontSize: 22, color: colors.dark, fontWeight: '800' },
   network: { height: 108, borderRadius: 18, overflow: 'hidden', justifyContent: 'flex-end' },
   networkLabels: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: '12%', paddingBottom: 12 },
-  chip: { backgroundColor: 'white', paddingHorizontal: 13, paddingVertical: 6, borderRadius: 8, fontWeight: '800' },
-  networkStats: { flexDirection: 'row', backgroundColor: '#ecebeb', borderRadius: 18, padding: 16, gap: 12 },
-  rowTitle: { fontSize: 15, color: '#171717', fontWeight: '700' },
-  rowTitleLight: { fontSize: 16, color: 'white', fontWeight: '700' },
+  chip: { backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: 6, borderRadius: 8, fontWeight: '800' },
+  networkStats: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: 18, padding: 16, gap: 12 },
+  rowTitle: { fontSize: 15, color: colors.dark, fontWeight: '700' },
+  rowTitleLight: { fontSize: 16, color: colors.surface, fontWeight: '700' },
   lineRow: { flexDirection: 'row', gap: 5 },
-  line: { backgroundColor: '#286fb3', color: 'white', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, fontWeight: '800' },
-  redLine: { backgroundColor: '#a83140' },
-  preference: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#bcbcbc' },
-  arrow: { fontSize: 24, color: '#555' },
+  line: { backgroundColor: colors.bus, color: colors.surface, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, fontWeight: '800' },
+  redLine: { backgroundColor: colors.rail },
+  preference: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.controlBorder },
+  arrow: { fontSize: 24, color: colors.inkMuted },
   shield: { alignSelf: 'center', marginVertical: 20 },
-  privacyCard: { borderRadius: 18, padding: 14, backgroundColor: '#303030', gap: 12 },
-  continue: { borderRadius: 28, backgroundColor: '#fafafa', padding: 16, alignItems: 'center', marginTop: 9 },
+  privacyCard: { borderRadius: 18, padding: 14, backgroundColor: colors.darkCard, gap: 12 },
+  continue: { borderRadius: 28, backgroundColor: colors.bgNeutral, padding: 16, alignItems: 'center', marginTop: 9 },
 });

@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -71,7 +72,7 @@ export function StationScreen() {
   return (
     <TransitMapScreen kind="stop" favorite={saved} onFavorite={() => setSaved(!saved)} map={
         <View style={styles.mapFocus} accessible accessibilityLabel={'Map centered on ' + station.name}>
-          <View style={styles.halo}><View style={styles.stopMarker}>{station.mode === 'bus' ? <BusStopSign size={34} /> : <Icon name="locate" size={24} color="#286444" />}</View></View>
+          <View style={styles.halo}><View style={styles.stopMarker}>{station.mode === 'bus' ? <BusStopSign size={34} /> : <Icon name="locate" size={24} color={colors.accent} />}</View></View>
         </View>
       }>
           <View style={styles.headingRow}>
@@ -118,37 +119,37 @@ export function StationScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f2f3f5' },
-  arrow: { color: '#25382e', fontSize: 26, fontWeight: '500' },
+  screen: { flex: 1, backgroundColor: colors.mapBg },
+  arrow: { color: colors.ink, fontSize: 26, fontWeight: '500' },
   mapFocus: { height: 160, alignItems: 'center', justifyContent: 'center' },
-  halo: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: '#65bd8136' },
-  stopMarker: { width: 49, height: 49, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fcfffb', boxShadow: '0px 4px 16px #24392b36' },
+  halo: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.halo },
+  stopMarker: { width: 49, height: 49, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: `0px 4px 16px ${colors.shadow}` },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  title: { flexShrink: 1, color: '#1d2922', fontSize: 25, fontWeight: '800' },
-  number: { minHeight: 35, paddingHorizontal: 10, borderRadius: 14, justifyContent: 'center', backgroundColor: '#e8efe7' },
-  numberText: { color: '#365844', fontWeight: '700', fontSize: 12 },
+  title: { flexShrink: 1, color: colors.ink, fontSize: 25, fontWeight: '800' },
+  number: { minHeight: 35, paddingHorizontal: 10, borderRadius: 14, justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  numberText: { color: colors.inkMuted, fontWeight: '700', fontSize: 12 },
   direction: { minHeight: 36, justifyContent: 'center' },
-  stopInfo: { color: '#365844', backgroundColor: '#edf3ed', padding: 8, borderRadius: 8 },
-  muted: { fontSize: 12, color: '#59675d', flexShrink: 1 },
-  tabText: { color: '#304c3a', fontWeight: '700', fontSize: 13 },
-  selected: { backgroundColor: '#dceadf' },
+  stopInfo: { color: colors.inkMuted, backgroundColor: colors.surfaceMuted, padding: 8, borderRadius: 8 },
+  muted: { fontSize: 12, color: colors.inkSubtle, flexShrink: 1 },
+  tabText: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
+  selected: { backgroundColor: colors.accentSoft },
   section: { gap: 9 },
-  arrival: { borderRadius: 13, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5ebe3', padding: 11, gap: 9 },
+  arrival: { borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceMuted, padding: 11, gap: 9 },
   arrivalDestination: { flex: 1, gap: 3 },
-  arrivalTitle: { color: '#26352c', fontWeight: '800', fontSize: 14 },
-  line: { color: '#245e52', backgroundColor: '#e5f0eb', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, overflow: 'hidden', fontWeight: '800' },
-  minutes: { color: '#26352c', fontWeight: '800', fontSize: 19 },
-  amber: { color: '#925800', fontSize: 12 },
-  green: { color: '#24724a', fontSize: 12, fontWeight: '700' },
-  dates: { gap: 5, padding: 8, backgroundColor: '#f0f4ef', borderRadius: 14 },
+  arrivalTitle: { color: colors.ink, fontWeight: '800', fontSize: 14 },
+  line: { color: colors.accent, backgroundColor: colors.accentSoft, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, overflow: 'hidden', fontWeight: '800' },
+  minutes: { color: colors.ink, fontWeight: '800', fontSize: 19 },
+  amber: { color: colors.warning, fontSize: 12 },
+  green: { color: colors.accent, fontSize: 12, fontWeight: '700' },
+  dates: { gap: 5, padding: 8, backgroundColor: colors.surfaceMuted, borderRadius: 14 },
   dateHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dateTitle: { color: '#25382e', fontWeight: '800', fontSize: 14 },
+  dateTitle: { color: colors.ink, fontWeight: '800', fontSize: 14 },
   dateArrow: { minWidth: 38, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.35 },
   week: { flexDirection: 'row', gap: 3 },
   day: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 9, gap: 3 },
-  dayLabel: { color: '#5b685e', fontSize: 10 },
-  dayNumber: { color: '#25382e', fontWeight: '800', fontSize: 14 },
+  dayLabel: { color: colors.inkSubtle, fontSize: 10 },
+  dayNumber: { color: colors.ink, fontWeight: '800', fontSize: 14 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  filter: { paddingHorizontal: 9, minHeight: 35, justifyContent: 'center', borderRadius: 9, backgroundColor: '#edf1eb' },
+  filter: { paddingHorizontal: 9, minHeight: 35, justifyContent: 'center', borderRadius: 9, backgroundColor: colors.surfaceMuted },
 });

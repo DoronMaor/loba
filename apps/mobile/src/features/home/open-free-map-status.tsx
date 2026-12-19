@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 
@@ -20,8 +21,8 @@ export function OpenFreeMapStatus({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   overlay: { alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { maxWidth: 300, backgroundColor: '#fff', borderRadius: 16, padding: 16 },
-  message: { color: '#213329', fontSize: 15 },
+  card: { maxWidth: 300, backgroundColor: colors.surface, borderRadius: 16, padding: 16 },
+  message: { color: colors.ink, fontSize: 15 },
   link: { minHeight: 48, justifyContent: 'center' },
-  linkText: { color: '#286444', fontWeight: '700' },
+  linkText: { color: colors.accent, fontWeight: '700' },
 });

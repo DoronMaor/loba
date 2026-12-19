@@ -1,31 +1,26 @@
+import { colors } from '@/theme';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, useBottomSheetTimingConfigs, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
-import { PlanningScreen } from './planning-screen';
+import { restingSheetHeight, type PlanningSheetProps } from './planning-sheet-props';
 
-export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolean; height: number; onDismiss: () => void }) {
+export function PlanningSheet({ open = true, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
   const sheet = useRef<BottomSheet>(null);
   const backAction = useRef<(() => boolean) | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [session, setSession] = useState(0);
-  const snapPoints = useMemo(() => [Math.min(height * 0.8, Math.max(440, height * 0.68)), '100%'], [height]);
+  const snapPoints = useMemo(() => [restingSheetHeight(height), '100%'], [height]);
   const animationConfigs = useBottomSheetTimingConfigs({ duration: 240 });
   const dismiss = useCallback(() => sheet.current?.close(), []);
   const handleBack = useCallback(() => {
     if (!backAction.current?.()) dismiss();
     return true;
   }, [dismiss]);
-  const handleClose = useCallback(() => {
-    setExpanded(false);
-    setSession((value) => value + 1);
-    onDismiss();
-  }, [onDismiss]);
   const renderBackdrop = useCallback((props: BottomSheetBackdropProps) => (
     <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.07} pressBehavior="close">
-      <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel="Dismiss new ride" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={dismissLabel} />
     </BottomSheetBackdrop>
-  ), [dismiss]);
+  ), [dismiss, dismissLabel]);
 
   useFocusEffect(useCallback(() => {
     if (!open) return;
@@ -35,9 +30,11 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
 
   return (
     <View
-      pointerEvents={open ? 'auto' : 'none'}
       style={styles.overlay}
+      pointerEvents={open ? 'auto' : 'none'}
       accessibilityViewIsModal={open}
+      accessibilityElementsHidden={!open}
+      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       onAccessibilityEscape={handleBack}
     >
       <BottomSheet
@@ -52,9 +49,9 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
         keyboardBlurBehavior="none"
         backdropComponent={renderBackdrop}
         backgroundStyle={styles.background}
-        onClose={handleClose}
+        onClose={open ? onDismiss : undefined}
       >
-        <PlanningScreen key={session} inSheet nativeSheet onExpandedChange={setExpanded} onClose={dismiss} backActionRef={backAction} />
+        {children({ dismiss, setExpanded, backAction, nativeSheet: true })}
       </BottomSheet>
     </View>
   );
@@ -62,5 +59,5 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
 
 const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, zIndex: 6 },
-  background: { backgroundColor: '#f9f9f9', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  background: { backgroundColor: colors.bgNeutral, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
 });

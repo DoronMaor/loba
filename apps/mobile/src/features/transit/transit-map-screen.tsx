@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import type { ReactNode } from 'react';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -44,16 +45,16 @@ export function TransitTabs<T extends string>({ labels, value, select }: { label
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f2f3f5' },
+  screen: { flex: 1, backgroundColor: colors.mapBg },
   page: { width: '100%', maxWidth: 520, alignSelf: 'center', flexGrow: 1 },
   mapHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14 },
-  mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 4px 12px #24392b2b' },
-  arrow: { color: '#25382e', fontSize: 26, fontWeight: '500' },
-  favorite: { fontSize: 22, color: '#25382e' },
-  favoriteActive: { color: '#24724a' },
-  sheet: { minHeight: 380, flexGrow: 1, padding: 16, gap: 12, borderTopLeftRadius: 27, borderTopRightRadius: 27, backgroundColor: '#f9faf7' },
-  tabs: { flexDirection: 'row', padding: 3, gap: 4, borderRadius: 14, backgroundColor: '#edf1eb' },
+  mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${colors.shadow}` },
+  arrow: { color: colors.ink, fontSize: 26, fontWeight: '500' },
+  favorite: { fontSize: 22, color: colors.ink },
+  favoriteActive: { color: colors.accent },
+  sheet: { minHeight: 380, flexGrow: 1, padding: 16, gap: 12, borderTopLeftRadius: 27, borderTopRightRadius: 27, backgroundColor: colors.bg },
+  tabs: { flexDirection: 'row', padding: 3, gap: 4, borderRadius: 14, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  tabText: { color: '#304c3a', fontWeight: '700', fontSize: 13 },
-  selected: { backgroundColor: '#dceadf' },
+  tabText: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
+  selected: { backgroundColor: colors.accentSoft },
 });

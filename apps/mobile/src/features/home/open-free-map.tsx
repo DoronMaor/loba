@@ -1,3 +1,5 @@
+import { layoutMarkers } from './marker-layout';
+import { colors } from '@/theme';
 import { Icon } from '@/components/icon';
 import { Component, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
@@ -34,18 +36,20 @@ function loadMapLibre(): MapLibre | undefined {
 
 const StopMarkers = memo(function StopMarkers({
   Marker,
+  zoom,
   stops,
   selectedStopId,
   onSelect,
 }: {
   Marker: MapLibre['Marker'];
+  zoom: number;
   stops?: OpenFreeMapProps['stops'];
   selectedStopId?: string;
   onSelect: (id: string) => void;
 }) {
   return (
     <>
-      {stops?.filter((stop) => Array.isArray(stop.coordinates) && stop.coordinates.length === 2).map((stop) => (
+      {layoutMarkers(stops?.filter(stop => stop.coordinates?.length === 2), zoom).map(({ stop, diameter, iconSize, line }) => (
         <Marker
           key={stop.id}
           lngLat={stop.coordinates}
@@ -54,24 +58,24 @@ const StopMarkers = memo(function StopMarkers({
           <View
             accessible
             accessibilityRole={stop.busLine || stop.guidance ? 'image' : 'button'}
-            accessibilityLabel={stop.busLine || stop.guidance ? stop.name : `Sample stop near ${stop.name}`}
+            accessibilityLabel={stop.busLine || stop.guidance ? stop.name : `Stop near ${stop.name}`}
             accessibilityState={stop.busLine || stop.guidance ? undefined : { selected: selectedStopId === stop.id }}
             style={[
               { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
               selectedStopId === stop.id && { transform: [{ scale: 1.15 }] },
-              stop.guidance && { width: 38, height: 38, borderRadius: 19, backgroundColor: stop.guidance.color,
-                borderWidth: 3, borderColor: '#fff', boxShadow: '0px 2px 6px #10201955' },
-              stop.guidance?.icon === 'dot' && { width: 12, height: 12, borderWidth: 2, borderColor: stop.guidance.color, backgroundColor: '#fff' },
-              stop.guidance && stop.id === 'vehicle' && { width: undefined, paddingHorizontal: 8, flexDirection: 'row', gap: 4, borderRadius: 12 },
-              stop.busLine && { width: 36, height: 25, borderRadius: 8, backgroundColor: '#25583e', borderWidth: 2, borderColor: '#fff' },
+              stop.guidance && { width: diameter, height: diameter, borderRadius: diameter / 2, backgroundColor: stop.guidance.color,
+                borderWidth: 2, borderColor: colors.surface, boxShadow: `0px 2px 6px ${colors.shadowStrong}` },
+              stop.guidance?.icon === 'dot' && { borderWidth: 2, borderColor: stop.guidance.color, backgroundColor: colors.surface },
+              !!line && { width: undefined, paddingHorizontal: 5, flexDirection: 'row', gap: 4, borderRadius: 12 },
+              stop.busLine && { width: 36, height: 25, borderRadius: 8, backgroundColor: colors.bus, borderWidth: 2, borderColor: colors.surface },
             ]}
           >
             {stop.guidance ? (
               <>
-                {stop.guidance.icon !== 'dot' && <Icon name={stop.guidance.icon} size={21} color="#fff" />}
-                {stop.id === 'vehicle' && <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{stop.guidance.label.split(' ').at(-1)}</Text>}
+                {stop.guidance.icon !== 'dot' && <Icon name={stop.guidance.icon} size={iconSize} color={colors.surface} />}
+                {!!line && <Text style={{ color: colors.surface, fontWeight: '800', fontSize: 11 }}>{line}</Text>}
               </>
-            ) : stop.busLine ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
+            ) : stop.busLine ? <Text style={{ color: colors.surface, fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
           </View>
         </Marker>
       ))}
@@ -117,8 +121,9 @@ function LocationMarker({ Marker, coordinates, showHeading }: {
       <View pointerEvents="none" accessible accessibilityLabel="Your current location" style={styles.location}>
         {heading !== undefined && (
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: rotation }] }]}>
-            <Svg width="100%" height="100%" viewBox="0 0 78 78">
-              <Path d="M39 39 L11.42 11.42 A39 39 0 0 1 66.58 11.42 Z" fill="#118342" fillOpacity={0.5} />
+            <Svg width="100%" height="100%" viewBox="0 0 56 56">
+              <Path d="M26.7 3.5 Q28 1.5 29.3 3.5 L36 13.4 Q37 15.3 35 14.8 Q28 11.6 21 14.8 Q19 15.3 20 13.4 Z"
+                fill={colors.brandGreen} stroke={colors.white} strokeWidth={1.8} strokeLinejoin="round" />
             </Svg>
           </Animated.View>
         )}
@@ -129,8 +134,12 @@ function LocationMarker({ Marker, coordinates, showHeading }: {
 }
 
 const styles = StyleSheet.create({
-  location: { width: 78, height: 78, borderRadius: 39, backgroundColor: '#6bc97b55', alignItems: 'center', justifyContent: 'center' },
-  locationDot: { width: 23, height: 23, borderRadius: 12, borderWidth: 3, borderColor: '#fff', backgroundColor: '#141615' },
+  location: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  locationDot: {
+    width: 22, height: 22, borderRadius: 11, borderWidth: 3,
+    borderColor: colors.white, backgroundColor: colors.brandGreen,
+    boxShadow: `0 2px 5px ${colors.shadowStrong}, 0 0 0 10px ${colors.locationHalo}`,
+  },
 });
 
 function NativeMap({
@@ -151,7 +160,8 @@ function NativeMap({
   recenterKey,
 }: OpenFreeMapProps & { library: MapLibre }) {
   const { Map, Camera, GeoJSONSource, Layer, Marker } = library;
-  const [status, setStatus] = useState('Loading OpenFreeMap…');
+  const [status, setStatus] = useState('Loading OpenFreeMapâ€¦');
+  const [markerZoom, setMarkerZoom] = useState(zoom);
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
   const camera = useRef<CameraRef>(null);
@@ -173,7 +183,7 @@ function NativeMap({
     else camera.current?.jumpTo(target);
   }, [center, zoom, recenterKey, animateCamera]);
   useEffect(() => {
-    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading OpenFreeMap…'
+    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading OpenFreeMapâ€¦'
       ? 'The map is taking longer than expected.'
       : previous), 10000);
     return () => clearTimeout(timeout);
@@ -192,6 +202,7 @@ function NativeMap({
         touchZoom={interactive}
         touchRotate={interactive}
         touchPitch={interactive}
+        onRegionDidChange={event => setMarkerZoom(event.nativeEvent.zoom)}
         onDidFinishLoadingMap={() => setStatus('')}
         onDidFailLoadingMap={() => setFailed(true)}
         onPress={() => {
@@ -207,6 +218,7 @@ function NativeMap({
         )}
         <StopMarkers
           Marker={Marker}
+          zoom={markerZoom}
           stops={stops}
           selectedStopId={selectedStopId}
           onSelect={handleStopSelect}

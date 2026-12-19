@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { Stack, usePathname } from 'expo-router';
 import { isRunningInExpoGo } from 'expo';
 import * as SplashScreen from 'expo-splash-screen';
@@ -18,7 +19,7 @@ function Navigation() {
       <Stack.Screen name="journey" options={{
         animation: reduced === false ? 'fade' : 'none',
         animationDuration: 240,
-        contentStyle: { backgroundColor: '#151716' },
+        contentStyle: { backgroundColor: colors.dark },
       }} />
     </Stack>
   );
@@ -27,7 +28,7 @@ function Navigation() {
 export default function RootLayout() {
   const pathname = usePathname();
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#202020' }} onLayout={() => {
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
       if (pathname !== '/') SplashScreen.hide();
     }}>
       <ApiQueryProvider>

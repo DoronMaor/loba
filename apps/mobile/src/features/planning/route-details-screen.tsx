@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { colors, spacing, typography } from '@/theme';
 import { getPreviewRoute } from '@/api/planning';
 import { Screen } from '@/components/screen';
-import { StartRideSlider } from './start-ride-slider';
+import { StartRideButton } from './start-ride-button';
 import { RouteItinerary } from './route-itinerary';
 
 type Preview = Awaited<ReturnType<typeof getPreviewRoute>>;
@@ -31,7 +31,7 @@ export function RouteDetailsScreen() {
       backFallback="/plan"
       contentStyle={styles.content}
       footer={preview ? (
-        <StartRideSlider params={{
+        <StartRideButton params={{
           destinationId: preview.trip.destination.id,
           routeId: preview.route.id,
           schedule: { mode: 'depart', at: preview.route.departure },

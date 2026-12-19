@@ -28,7 +28,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
     <>
       <View style={styles.row}>
         <View style={styles.name}>
-          {recommended && <Icon name="check" size={17} color={colors.green} />}
+          {recommended && <Icon name="check" size={17} color={colors.accent} />}
           <Text style={[styles.title, recommended && styles.recommended]}>{route.name}</Text>
         </View>
         {!!comparison && <Text style={styles.secondary}>{comparison}</Text>}
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
   name: { flexDirection: 'row', gap: 4, alignItems: 'center' },
   title: typography.body,
-  recommended: { color: colors.green },
+  recommended: { color: colors.accent },
   duration: { ...typography.title, fontVariant: ['tabular-nums'] },
   times: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
   secondary: { ...typography.description, fontVariant: ['tabular-nums'] },
@@ -96,10 +96,10 @@ const styles = StyleSheet.create({
   steps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   separator: { color: colors.inkSubtle, fontSize: 18, marginEnd: 3 },
-  badge: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.blue, borderRadius: radii.sm, paddingHorizontal: 8, paddingVertical: 4, gap: 4 },
+  badge: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bus, borderRadius: radii.sm, paddingHorizontal: 8, paddingVertical: 4, gap: 4 },
   rail: { backgroundColor: colors.rail },
   line: { ...typography.body, color: colors.white, fontWeight: '700', writingDirection: 'ltr' },
   note: { ...typography.description, fontSize: 13 },
   warning: { ...typography.description, fontSize: 13, lineHeight: 18 },
-  caution: { color: colors.amber, fontWeight: '600' },
+  caution: { color: colors.warning, fontWeight: '600' },
 });

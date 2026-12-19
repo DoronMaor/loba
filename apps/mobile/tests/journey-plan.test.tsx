@@ -1,6 +1,6 @@
 import { ScrollView } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { getJourneyPreview } from '../src/api/journey';
+import { exitGuidance, getJourneyPreview } from '../src/api/journey';
 import { JourneyPlan } from '../src/features/journey/journey-plan';
 
 jest.mock('../src/components/selection-feedback', () => ({ confirmSelection: jest.fn() }));
@@ -91,4 +91,17 @@ test('recenter keeps the expanded itinerary and measured banner mounted', async 
   expect(screen.getByTestId('journey-itinerary')).toBe(list);
   expect(screen.getByTestId('journey-pager')).toBeVisible();
   expect(screen.getByText('2/' + steps.length + ' ▴')).toBeVisible();
+});
+
+test('the exit warning replaces the instruction within the same map card', async () => {
+  const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+  const index = steps.findIndex(step => step.action === 'Enjoy the ride');
+  const { rerender } = await render(<JourneyPlan steps={steps} currentStepIndex={index} />);
+  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  const position = (index + 1) + '/' + steps.length + ' ▾';
+  expect(screen.getByText(position)).toBeVisible();
+  const exiting = steps.map((step, i) => i === index ? exitGuidance(step) : step);
+  await rerender(<JourneyPlan steps={exiting} currentStepIndex={index} />);
+  expect(screen.getByText('Get off next · ' + steps[index].stopName)).toBeVisible();
+  expect(screen.getByText(position)).toBeVisible();
 });

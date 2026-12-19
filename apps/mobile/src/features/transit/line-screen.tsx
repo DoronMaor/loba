@@ -47,7 +47,7 @@ export function LineScreen() {
   const selected = stops.find((stop) => stop.id === selectedStopId) ?? stops[0];
   const focusedStop = tab === 'Departures' ? selected?.id : tab === 'Stops' ? selectedStopId : undefined;
   const vehicles = reverse ? [] : line.vehicles.filter((vehicle) => stops.some((stop) => stop.name === vehicle.next));
-  const color = line.mode === 'bus' ? colors.blue : colors.rail;
+  const color = line.mode === 'bus' ? colors.bus : colors.rail;
   const destination = reverse ? line.from : line.to;
 
   return (
@@ -69,8 +69,8 @@ export function LineScreen() {
         </View>
         <View style={styles.stopName}>
           <Text accessibilityRole="header" style={styles.title}>{personal ? personal.stops[personal.stops.length - 1] : destination}</Text>
-          <Text style={styles.muted}>{personal ? `${transportLabels[line.mode]} · ${personal.stops.length} stops · Sample line` :
-            `From ${reverse ? line.to : line.from} · ${line.operator} · ${stops.length} stops · Sample line`}</Text>
+          <Text style={styles.muted}>{personal ? `${transportLabels[line.mode]} · ${personal.stops.length} stops` :
+            `From ${reverse ? line.to : line.from} · ${line.operator} · ${stops.length} stops`}</Text>
         </View>
         {!personal && <FeedbackPressable accessibilityRole="button" accessibilityLabel="Reverse direction" style={styles.direction}
           onPress={() => { setReverse(!reverse); setSelectedStopId(undefined); }}>
@@ -81,7 +81,7 @@ export function LineScreen() {
       {personal && <LineRide ride={personal} color={color} />}
       {ride && <FeedbackPressable accessibilityRole="button" style={styles.toggle}
         onPress={() => setBrowse(!browse)}>
-        <Text style={styles.link}>{browse ? 'Return to your ride' : 'Other sample service on line ' + line.id}</Text>
+        <Text style={styles.link}>{browse ? 'Return to your ride' : 'Other trips on line ' + line.id}</Text>
       </FeedbackPressable>}
       {!personal && <>
         <TransitTabs labels={tabs} value={tab} select={setTab} />
@@ -91,7 +91,7 @@ export function LineScreen() {
         </Animated.View>}
         {tab === 'Departures' && <Animated.View key="departures" entering={morph.entering} style={styles.section}>
           <Text accessibilityRole="header" style={styles.label}>Departure stop</Text>
-          <Text style={styles.muted}>Next times · Sample service</Text>
+          <Text style={styles.muted}>Next times · Simulated</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stopChoices}>
             {stops.map((stop) => (
               <FeedbackPressable key={stop.id} accessibilityRole="button" accessibilityState={{ selected: selected?.id === stop.id }} onPress={() => setSelectedStopId(stop.id)} style={[styles.stopChoice, selected?.id === stop.id && styles.selected]}>
@@ -105,7 +105,7 @@ export function LineScreen() {
           {vehicles.map((vehicle) => (
             <FeedbackPressable key={vehicle.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
               <View style={styles.headingRow}>
-                <View style={styles.stopName}><Text style={styles.label}>{vehicle.next}</Text><Text style={styles.muted}>Sample vehicle {vehicle.id} · Next stop</Text></View>
+                <View style={styles.stopName}><Text style={styles.label}>{vehicle.next}</Text><Text style={styles.muted}>Simulated vehicle {vehicle.id} · Next stop</Text></View>
                 <Text style={styles.link}>{vehicle.status}</Text>
               </View>
               <View style={styles.headingRow}><Text style={styles.muted}>{vehicle.speed} km/h</Text><Text style={styles.link}>View vehicle</Text></View>

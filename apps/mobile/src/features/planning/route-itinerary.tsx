@@ -34,7 +34,7 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
 
 function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
   const rail = leg.kind === 'rail';
-  const color = rail ? colors.rail : colors.blue;
+  const color = rail ? colors.rail : colors.bus;
   const service = rail ? 'Rail' : 'Bus';
   return (
     <>
@@ -68,7 +68,7 @@ function Connection({ leg }: { leg: Exclude<RouteLeg, Transit> }) {
     <View style={styles.row}>
       <View style={styles.track}><View style={styles.line} /></View>
       <View style={[styles.connection, transfer && styles.transfer]}>
-        {leg.kind !== 'private' && <Icon name="walk" size={18} color={transfer ? colors.green : colors.inkMuted} />}
+        {leg.kind !== 'private' && <Icon name="walk" size={18} color={transfer ? colors.accent : colors.inkMuted} />}
         <Text style={[styles.note, transfer && styles.transferText]}>{leg.label}</Text>
       </View>
     </View>
@@ -89,7 +89,7 @@ export function RouteItinerary({ origin, destination, route }: {
         <JourneyMapPreview route={route} origin={origin} destination={destination} />
       </View>
       <View style={styles.card}>
-        <Text style={styles.meta}>{dayLabel(route.departure)} · Sample route</Text>
+        <Text style={styles.meta}>{dayLabel(route.departure)}</Text>
         <Text accessibilityRole="header" style={styles.destination}>{destination}</Text>
         <View style={styles.summary}>
           <Text style={styles.duration}>{route.minutes} min</Text>
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs, marginTop: 4 },
   duration: { ...typography.title, fontVariant: ['tabular-nums'] },
   arrival: { ...typography.body, fontVariant: ['tabular-nums'] },
-  warning: { ...typography.description, color: colors.amber, marginTop: spacing.sm },
+  warning: { ...typography.description, color: colors.warning, marginTop: spacing.sm },
   timeline: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: spacing.sm, paddingTop: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   track: { width: 14, alignSelf: 'stretch', alignItems: 'center' },
@@ -136,8 +136,8 @@ const styles = StyleSheet.create({
   rideTime: { ...typography.description, flex: 1 },
   chevron: { ...typography.sectionTitle, color: colors.inkMuted },
   connection: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs },
-  transfer: { backgroundColor: colors.greenSoft, paddingHorizontal: spacing.sm, borderRadius: radii.sm, marginVertical: 4 },
+  transfer: { backgroundColor: colors.accentSoft, paddingHorizontal: spacing.sm, borderRadius: radii.sm, marginVertical: 4 },
   note: { ...typography.description, flex: 1 },
-  transferText: { color: colors.green, fontWeight: '600' },
+  transferText: { color: colors.accent, fontWeight: '600' },
   delay: { ...typography.hint, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
 });

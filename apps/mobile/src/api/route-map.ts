@@ -1,9 +1,10 @@
+import { colors } from '@/theme';
 import type { StyleSpecification } from 'maplibre-gl';
 import type { PreviewRoute } from './planning';
 import { transitApi } from './transit';
 
 export const routeColors = {
-  rail: '#bd2147', footpath: '#008348', private: '#383e42', walk: '#686f68', bus: '#205fc4',
+  rail: colors.rail, footpath: colors.accent, private: colors.ink, walk: colors.inkSubtle, bus: colors.bus,
 };
 
 export const routeMapCenter: [number, number] = [34.8113, 31.8928];
@@ -25,7 +26,7 @@ export function getSampleRouteBuses(route: PreviewRoute, mapStyle: ReturnType<ty
       const [nextX, nextY] = path[segment + 1];
       return {
         id: `ride-bus-${legIndex}-${vehicle.id}`,
-        name: `Sample bus ${line}, vehicle ${vehicle.id}`,
+        name: `Simulated bus ${line}, vehicle ${vehicle.id}`,
         busLine: line,
         coordinates: [x + (nextX - x) * fraction, y + (nextY - y) * fraction] as [number, number],
       };
@@ -52,23 +53,36 @@ export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] 
       } },
       itinerary: { type: 'geojson', data: {
         type: 'FeatureCollection',
-        features: geometry.map((leg) => ({ type: 'Feature', properties: { kind: leg.kind, muted: 'muted' in leg && leg.muted === true }, geometry: { type: 'LineString', coordinates: 'coordinates' in leg ? leg.coordinates : toCoordinates(leg.path) } })),
+        features: geometry.map((leg) => {
+          const muted = 'muted' in leg && leg.muted === true;
+          // MapLibre and the offline SVG consume the same stroke and white casing.
+          return {
+            type: 'Feature' as const,
+            properties: {
+              kind: leg.kind, muted,
+              color: muted ? colors.routeMuted : routeColors[leg.kind],
+              width: muted ? 6 : 11,
+              outlineWidth: muted ? 10 : 17,
+            },
+            geometry: { type: 'LineString' as const, coordinates: 'coordinates' in leg ? leg.coordinates : toCoordinates(leg.path) },
+          };
+        }),
       } },
     },
     layers: [
-      { id: 'background', type: 'background', paint: { 'background-color': '#e3e8de' } },
-      { id: 'streets', type: 'line', source: 'streets', paint: { 'line-color': '#fff', 'line-width': 7 } },
+      { id: 'background', type: 'background', paint: { 'background-color': colors.mapBg } },
+      { id: 'streets', type: 'line', source: 'streets', paint: { 'line-color': colors.surface, 'line-width': 7 } },
       {
         id: 'route-outline', type: 'line', source: 'itinerary',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-width': ['case', ['get', 'muted'], 9, 13], 'line-color': '#ffffff' },
+        paint: { 'line-width': ['get', 'outlineWidth'], 'line-color': colors.surface },
       },
       {
         id: 'route', type: 'line', source: 'itinerary',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-width': ['case', ['get', 'muted'], 5, 8],
-          'line-opacity': ['case', ['get', 'muted'], 0.78, 1],
-          'line-color': ['match', ['get', 'kind'], 'rail', routeColors.rail, 'footpath', routeColors.footpath, 'private', routeColors.private, 'walk', routeColors.walk, routeColors.bus],
+        paint: {
+          'line-width': ['get', 'width'],
+          'line-color': ['get', 'color'],
         },
       },
     ],

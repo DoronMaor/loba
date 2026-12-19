@@ -30,7 +30,7 @@ function Sync-LobaAndroidDependencies {
 function Update-LobaAndroidProject {
     param([string]$SourceDirectory, [string]$BuildDirectory, [switch]$Force)
 
-    $inputs = @('app.json', 'assets\branding\app-icon.png', 'assets\branding\android-icon-foreground.png')
+    $inputs = @('app.json', 'app.config.js', 'palette.json', 'assets\branding\app-icon.png', 'assets\branding\android-icon-foreground.png')
     $branding = Join-Path $BuildDirectory 'assets\branding'
     New-Item -ItemType Directory -Path $branding -Force | Out-Null
     foreach ($inputFile in $inputs) {

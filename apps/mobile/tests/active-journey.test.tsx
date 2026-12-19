@@ -4,6 +4,10 @@ import { getJourneyPreview, remainingRideMinutes, rideStepTitle } from '../src/a
 import { mockApi } from '../src/api';
 import { ActiveJourneyProvider, useActiveJourney } from '../src/features/journey/active-journey-context';
 
+function sampleCueCount(steps: { action: string; stops?: number }[]) {
+  return steps.length + steps.filter(step => step.action === 'Enjoy the ride' && step.stops !== 1).length;
+}
+
 function wrapper({ children }: { children: ReactNode }) {
   return <ActiveJourneyProvider>{children}</ActiveJourneyProvider>;
 }
@@ -58,7 +62,7 @@ test('ActiveJourneyProvider starts, simulates steps, reroutes, and completes a t
   const previousHistory = await mockApi.getRideHistory();
   const steps = result.current.journey?.steps ?? [];
   await act(() => {
-    for (let index = result.current.currentStepIndex; index < steps.length; index += 1) {
+    for (let index = result.current.currentStepIndex; index < sampleCueCount(steps); index += 1) {
       result.current.advanceStep();
     }
   });
@@ -103,7 +107,7 @@ test('arrival clears automatically without requiring a dismissal', async () => {
     });
     const steps = result.current.journey!.steps;
     await act(async () => {
-      for (const _step of steps) result.current.advanceStep();
+      for (let i = 0; i < sampleCueCount(steps); i++) result.current.advanceStep();
     });
     expect(result.current.arrival?.destination).toBe('Home');
     await act(async () => { jest.advanceTimersByTime(3500); });
@@ -128,12 +132,44 @@ test('completion goes directly from final guidance to Home without publishing an
   });
   const steps = result.current.journey!.steps;
   await act(async () => {
-    for (let i = 0; i < steps.length - 2; i++) result.current.advanceStep();
+    for (let i = 0; i < sampleCueCount(steps) - 2; i++) result.current.advanceStep();
   });
   expect(observed.at(-1)).toBe('walk');
   await act(async () => { result.current.advanceStep(); });
   expect(observed).not.toContain('arrived');
   expect(result.current.arrival?.destination).toBe('Home');
   expect(result.current.status).toBe('idle');
+  unmount();
+});
+
+test('bus and rail exit cues keep the same ride and progress until alighting', async () => {
+  const { result, unmount } = await renderHook(() => useActiveJourney(), { wrapper });
+  await act(async () => {
+    result.current.setAutoSimulate(false);
+    await result.current.startJourney({ destinationId: 'home', routeId: 'recommended' });
+  });
+  const steps = result.current.journey!.steps;
+  expect(steps.filter(step => step.action === 'Get off next')).toHaveLength(0);
+  const rides = steps.filter(step => step.action === 'Enjoy the ride');
+  expect(rides.map(step => step.kind)).toEqual(['bus', 'rail']);
+  for (const ride of rides) {
+    const index = steps.indexOf(ride);
+    const advance = index - result.current.currentStepIndex;
+    await act(() => {
+      for (let i = 0; i < advance; i++) result.current.advanceStep();
+    });
+    expect(result.current.journey!.steps[index].action).toBe('Enjoy the ride');
+    const before = result.current.remainingMinutes;
+    await act(() => { result.current.advanceStep(); });
+    expect(result.current.currentStepIndex).toBe(index);
+    expect(result.current.journey!.steps).toHaveLength(steps.length);
+    expect(result.current.journey!.steps[index]).toMatchObject({
+      id: ride.id, action: 'Get off next', stopName: ride.stopName, coordinates: ride.coordinates,
+    });
+    expect(result.current.remainingMinutes).toBeLessThanOrEqual(before);
+    await act(() => { result.current.advanceStep(); });
+    expect(result.current.currentStepIndex).toBe(index + 1);
+    expect(result.current.journey!.steps[index].action).toBe('Enjoy the ride');
+  }
   unmount();
 });

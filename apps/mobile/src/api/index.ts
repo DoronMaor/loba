@@ -1,7 +1,7 @@
 export interface Place { id: string; name: string; detail: string }
 export interface Trip { id: string; destination: Place; minutes: number; line: string; origin: string; stops: string[] }
 
-const currentLocation: Readonly<Place> = { id: 'current-location', name: 'Current location', detail: 'Sample location' };
+const currentLocation: Readonly<Place> = { id: 'current-location', name: 'Current location', detail: '' };
 
 const places: readonly Place[] = [
   { id: 'azrieli', name: 'Rehovot Mall', detail: 'Bilu St. 2, Rehovot' },

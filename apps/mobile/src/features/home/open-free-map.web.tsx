@@ -1,3 +1,5 @@
+import { layoutMarkers } from './marker-layout';
+import { colors } from '@/theme';
 import { iconPaths } from '@/components/icon';
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -29,7 +31,8 @@ export function OpenFreeMap({
   const onSelectStopRef = useRef(onSelectStop);
   onSelectStopRef.current = onSelectStop;
   const camera = useRef({ center, zoom });
-  const [status, setStatus] = useState('Loading map…');
+  const [markerZoom, setMarkerZoom] = useState(zoom);
+  const [status, setStatus] = useState('Loading mapâ€¦');
   useEffect(() => {
     camera.current = { center, zoom };
     const target = { ...camera.current, bearing: 0, pitch: 0 };
@@ -42,51 +45,51 @@ export function OpenFreeMap({
     const Marker = markerLibRef.current;
     if (!map || !Marker || status) return;
     const markers = stopMarkersRef.current;
-    for (const stop of stops ?? []) {
+    for (const { stop, diameter, iconSize, line } of layoutMarkers(stops, markerZoom)) {
       const passive = stop.guidance || stop.busLine;
       const el = document.createElement(passive ? 'div' : 'button');
       if (el instanceof HTMLButtonElement) el.type = 'button';
-      el.setAttribute('aria-label', passive ? stop.name : `Sample stop near ${stop.name}`);
+      el.setAttribute('aria-label', passive ? stop.name : `Stop near ${stop.name}`);
       if (passive) el.setAttribute('role', 'img');
       Object.assign(el.style, {
         width: stop.guidance ? 'auto' : stop.busLine ? '36px' : '28px',
         height: '28px',
         borderRadius: '14px',
-        border: '2px solid #ffffff',
-        backgroundColor: stop.guidance?.color ?? (stop.busLine ? '#25583e' : '#3566ae'),
-        color: '#ffffff',
+        border: `2px solid ${colors.surface}`,
+        backgroundColor: stop.guidance?.color ?? colors.bus,
+        color: colors.surface,
         fontSize: '12px',
         fontWeight: '700',
         cursor: passive ? 'default' : 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: '0 2px 6px rgba(0,0,0,0.28)',
+        boxShadow: `0 2px 6px ${colors.shadowStrong}`,
         padding: stop.guidance ? '0 10px' : '0', whiteSpace: 'nowrap',
       });
       if (stop.guidance) {
-        const vehicle = stop.id === 'vehicle';
+        const vehicle = !!line;
         el.title = stop.name;
         Object.assign(el.style, {
-          boxSizing: 'border-box', width: vehicle ? 'auto' : '38px', height: '38px',
-          borderWidth: '3px', borderRadius: vehicle ? '12px' : '50%', padding: vehicle ? '0 8px' : '0', gap: '4px',
+          boxSizing: 'border-box', width: vehicle ? 'auto' : `${diameter}px`, height: `${diameter}px`,
+          borderWidth: '2px', fontSize: '11px', borderRadius: vehicle ? '12px' : '50%', padding: vehicle ? '0 5px' : '0', gap: '4px',
         });
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 32 32');
-        svg.setAttribute('width', '21');
-        svg.setAttribute('height', '21');
+        svg.setAttribute('width', String(iconSize));
+        svg.setAttribute('height', String(iconSize));
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         path.setAttribute('d', iconPaths[stop.guidance.icon]);
         path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', 'white');
+        path.setAttribute('stroke', colors.surface);
         path.setAttribute('stroke-width', '2.1');
         path.setAttribute('stroke-linecap', 'round');
         path.setAttribute('stroke-linejoin', 'round');
         svg.append(path);
         if (stop.guidance.icon === 'dot') {
-          Object.assign(el.style, { width: '12px', height: '12px', backgroundColor: '#fff', border: '2px solid ' + stop.guidance.color });
+          Object.assign(el.style, { backgroundColor: colors.surface, border: '2px solid ' + stop.guidance.color });
         } else el.append(svg);
-        if (vehicle) el.append(stop.guidance.label.split(' ').at(-1) ?? '');
+        if (vehicle) el.append(line);
       } else el.textContent = stop.busLine ?? 'B';
       if (!passive) el.onclick = (e) => {
         e.stopPropagation();
@@ -98,7 +101,7 @@ export function OpenFreeMap({
       markers.forEach((marker) => marker.remove());
       markers.clear();
     };
-  }, [stops, status]);
+  }, [stops, status, markerZoom]);
 
   useEffect(() => {
     if (status) return;
@@ -106,11 +109,11 @@ export function OpenFreeMap({
       const element = marker.getElement();
       if (!(element instanceof HTMLButtonElement)) continue;
       const selected = id === selectedStopId;
-      element.style.border = selected ? '3px solid #213329' : '2px solid #ffffff';
-      element.style.backgroundColor = selected ? '#118342' : '#3566ae';
+      element.style.border = selected ? `3px solid ${colors.ink}` : `2px solid ${colors.surface}`;
+      element.style.backgroundColor = selected ? colors.accent : colors.bus;
       element.setAttribute('aria-pressed', String(selected));
     }
-  }, [selectedStopId, stops, status]);
+  }, [selectedStopId, stops, status, markerZoom]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -125,12 +128,13 @@ export function OpenFreeMap({
       const el = document.createElement('div');
       el.setAttribute('aria-label', 'Your current location');
       Object.assign(el.style, {
-        width: '18px',
-        height: '18px',
-        borderRadius: '9px',
-        border: '3px solid #ffffff',
-        backgroundColor: '#118342',
-        boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
+        width: '22px',
+        height: '22px',
+        boxSizing: 'border-box',
+        borderRadius: '50%',
+        border: `3px solid ${colors.white}`,
+        backgroundColor: colors.brandGreen,
+        boxShadow: `0 2px 5px ${colors.shadowStrong}, 0 0 0 10px ${colors.locationHalo}`,
       });
       userMarkerRef.current = new Marker({ element: el }).setLngLat(userLocation).addTo(map);
     }
@@ -164,9 +168,9 @@ export function OpenFreeMap({
     let map: import('maplibre-gl').Map | undefined;
     const element = container.current;
     if (!element) return;
-    setStatus('Loading map…');
+    setStatus('Loading mapâ€¦');
     const fail = () => { if (active) setStatus('The map could not load.'); };
-    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
+    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading mapâ€¦'
       ? 'The map is taking longer than expected.'
       : previous), 10000);
     void Promise.all([import('maplibre-gl'), getThemedMapStyle()]).then(([{ Map, Marker }, style]) => {
@@ -177,6 +181,7 @@ export function OpenFreeMap({
         ...(attribution ? {} : { attributionControl: false as const }),
       });
       mapRef.current = map;
+      map.on('zoomend', () => { if (active && map) setMarkerZoom(map.getZoom()); });
       map.on('click', () => {
         onPressRef.current?.();
       });

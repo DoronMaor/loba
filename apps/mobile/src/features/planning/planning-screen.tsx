@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { RouteMapPreview } from './route-map-preview';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { BackButton } from '@/components/back-button';
@@ -155,14 +156,14 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         searchMode && styles.searchSheet,
         mapMode && styles.mapSheet,
       ]}>
-        {mode === 'form' && !nativeSheet && <View style={styles.handle} />}
+        {mode === 'form' && !inSheet && <View style={styles.handle} />}
         {searchMode && (
           <View style={styles.searchField}>
-            <Icon name="search" size={24} color="#41564a" />
+            <Icon name="search" size={24} color={colors.inkMuted} />
             <SearchInput
               accessibilityLabel={`Search for a ${fieldName}`}
               placeholder="Place, address or stop"
-              placeholderTextColor="#59655c"
+              placeholderTextColor={colors.inkMuted}
               returnKeyType="search"
               value={query}
               onChangeText={(text: string) => { setQuery(text); if (!text.trim()) setFilter('All'); }}
@@ -181,7 +182,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
               <Text style={styles.label}>FROM</Text>
               <View style={styles.originValue}>
-                {origin.id === currentLocation.id && <Icon name="locate" size={17} color="#286444" />}
+                {origin.id === currentLocation.id && <Icon name="locate" size={17} color={colors.accent} />}
                 <Text style={styles.value}>{origin.name}</Text>
               </View>
             </FeedbackPressable>
@@ -206,7 +207,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               <View style={styles.shortcuts}>
                 {from && (
                   <FeedbackPressable accessibilityRole="button" onPress={() => choose(currentLocation)} style={styles.action}>
-                    <Icon name="locate" size={22} color="#286444" />
+                    <Icon name="locate" size={22} color={colors.accent} />
                     <Text style={styles.actionText}>Current location</Text>
                   </FeedbackPressable>
                 )}
@@ -218,7 +219,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                       <FeedbackPressable key={id} testID={field + '-' + id} accessibilityRole="button"
                         accessibilityLabel={`Set ${fieldName} to ${label}`} accessibilityState={{ selected }}
                         style={[styles.saved, selected && styles.selected]} onPress={() => shortcut(label, field)}>
-                        <Icon name={id} size={21} color={selected ? '#fff' : '#286444'} />
+                        <Icon name={id} size={21} color={selected ? colors.white : colors.inkMuted} />
                         <Text style={[styles.value, selected && styles.selectedText]}>{label}</Text>
                       </FeedbackPressable>
                     );
@@ -227,7 +228,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               </View>
             )}
             <FeedbackPressable accessibilityRole="button" onPress={openMap} style={styles.action}>
-              <Icon name="map" size={22} color="#286444" />
+              <Icon name="map" size={22} color={colors.accent} />
               <Text style={styles.actionText}>Choose on map</Text>
             </FeedbackPressable>
             {hasQuery && (
@@ -243,13 +244,13 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.sectionTitle}>
               {loading ? 'Searching…' : error ? 'Search unavailable' : hasQuery ? `${matching.length} matching ${matching.length === 1 ? 'place' : 'places'}` : 'Suggested places'}
             </Text>
-            {loading ? <ActivityIndicator color="#202020" /> : null}
+            {loading ? <ActivityIndicator color={colors.ink} /> : null}
             {error ? <Text style={styles.muted}>Change your search to try again.</Text> : null}
             {!loading && !error && !matching.length ? <Text style={styles.muted}>Try another search or choose on the map.</Text> : null}
             {!loading && !error && matching.map((place) => (
               <FeedbackPressable key={place.id} accessibilityRole="button" onPress={() => choose(place)} style={styles.result}>
                 <View style={styles.marker}>
-                  <Icon name={stationPattern.test(place.name) ? 'bus' : 'pin'} size={21} color="#41564a" />
+                  <Icon name={stationPattern.test(place.name) ? 'bus' : 'pin'} size={21} color={colors.inkMuted} />
                 </View>
                 <View style={styles.resultBody}>
                   <Text style={styles.value}>{place.name}</Text>
@@ -262,7 +263,6 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             <Text style={styles.label}>{from ? 'STARTING POINT' : 'DESTINATION'}</Text>
             <Text style={styles.heading}>{mapPlace?.name ?? 'Select a location'}</Text>
             <Text style={styles.muted}>{mapPlace?.detail ?? 'Preview locations are unavailable.'}</Text>
-            <Text style={styles.muted}>Swipe the map or tap the location control to browse sample locations.</Text>
             <PlanningButton label={`Set ${fieldName}`} disabled={!mapPlace} onPress={() => { if (mapPlace) choose(mapPlace); }} />
           </> : null}
         </FormScroll>
@@ -273,39 +273,39 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
 const styles = StyleSheet.create({
   pickerTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8, paddingBottom: 10 },
-  direction: { fontSize: 12, fontWeight: '800', letterSpacing: 1.3, color: '#286444' },
-  title: { fontSize: 23, fontWeight: '800', color: '#202820' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#202820', paddingTop: 8 },
+  direction: { fontSize: 12, fontWeight: '800', letterSpacing: 1.3, color: colors.inkMuted },
+  title: { fontSize: 23, fontWeight: '800', color: colors.ink },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.ink, paddingTop: 8 },
   shortcuts: { gap: 10 },
   action: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
-  actionText: { fontSize: 15, fontWeight: '600', color: '#286444' },
-  saved: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, minHeight: 52, borderRadius: 14, backgroundColor: '#edf0ec' },
-  sheet: { marginTop: 'auto', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#f9f9f9', paddingTop: 10 },
-  fillSheet: { flex: 1, marginTop: 0, minHeight: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  actionText: { fontSize: 15, fontWeight: '600', color: colors.accent },
+  saved: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, minHeight: 52, borderRadius: 14, backgroundColor: colors.surfaceMuted },
+  sheet: { marginTop: 'auto', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bgNeutral, paddingTop: 10 },
+  fillSheet: { paddingTop: 0, flex: 1, marginTop: 0, minHeight: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   standaloneForm: { maxHeight: '75%' },
   searchSheet: { paddingTop: 6 },
   searchContent: { paddingTop: 7 },
-  mapCanvas: { flex: 1, minHeight: 0, marginTop: 6, overflow: 'hidden', backgroundColor: '#e3e8de' },
+  mapCanvas: { flex: 1, minHeight: 0, marginTop: 6, overflow: 'hidden', backgroundColor: colors.mapBg },
   mapSheet: { maxHeight: '48%', marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  handle: { width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: '#bdbdbd' },
+  handle: { width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: colors.controlBorder },
   content: { gap: 12, paddingTop: 12, paddingHorizontal: 18 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  heading: { fontSize: 26, fontWeight: '800', color: '#202020' },
-  close: { fontSize: 30, color: '#202020' },
-  field: { borderRadius: 14, backgroundColor: '#ececec', padding: 12, gap: 5 },
-  label: { fontSize: 11, fontWeight: '700', color: '#626262' },
-  value: { fontSize: 15, fontWeight: '700', color: '#202020' },
-  input: { flex: 1, minHeight: 45, color: '#202020', fontSize: 16 },
-  searchField: { marginHorizontal: 18, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: '#aab8ad', backgroundColor: '#fff' },
+  heading: { fontSize: 26, fontWeight: '800', color: colors.ink },
+  close: { fontSize: 30, color: colors.ink },
+  field: { borderRadius: 14, backgroundColor: colors.surfaceMuted, padding: 12, gap: 5 },
+  label: { fontSize: 11, fontWeight: '700', color: colors.inkSubtle },
+  value: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  input: { flex: 1, minHeight: 45, color: colors.ink, fontSize: 16 },
+  searchField: { marginHorizontal: 18, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface },
   clearSearch: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  muted: { fontSize: 13, color: '#606560' },
-  chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eaeaea' },
+  muted: { fontSize: 13, color: colors.inkSubtle },
+  chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  selected: { backgroundColor: '#202020' },
-  selectedText: { color: '#fff' },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#dee3de' },
-  marker: { backgroundColor: '#edf0ec', width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  selected: { backgroundColor: colors.accent },
+  selectedText: { color: colors.surface },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  marker: { backgroundColor: colors.surfaceMuted, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   originValue: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   resultBody: { flex: 1, gap: 3 },
-  mapTarget: { position: 'absolute', top: '47%', right: 20, borderRadius: 24, backgroundColor: '#fff', width: 48, height: 48, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  mapTarget: { position: 'absolute', top: '47%', right: 20, borderRadius: 24, backgroundColor: colors.surface, width: 48, height: 48, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
 });

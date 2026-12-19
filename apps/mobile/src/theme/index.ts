@@ -1,28 +1,16 @@
 import type { TextStyle, ViewStyle } from 'react-native';
 
+import palette from '../../palette.json';
+
+// Neutral surfaces dominate. Green highlights actions, blue and red identify services.
 export const colors = {
-  bg: '#f7f6f5',
-  bgNeutral: '#f9f9f9',
-  surface: '#ffffff',
-  surfaceMuted: '#edf0ec',
-  surfaceSoft: '#ececec',
-  mapBg: '#f2f3f5',
-  dark: '#151716',
-  darkElevated: '#202020',
-  ink: '#202020',
-  inkStrong: '#131614',
-  inkMuted: '#59655c',
-  inkSubtle: '#616561',
-  white: '#ffffff',
-  green: '#176a41',
-  greenAccent: '#118342',
-  greenSoft: '#e0eee3',
-  greenBright: '#62d574',
-  blue: '#3566ae',
-  rail: '#ad2847',
-  amber: '#925800',
-  border: '#e3e5e2',
-  borderSoft: '#d7ded7',
+  ...palette,
+  // Match the solid dot in assets/branding/android-icon-foreground.png.
+  accentBright: palette.brandGreen,
+  locationHalo: `${palette.brandGreen}26`,
+  halo: `${palette.brandGreen}40`,
+  white: palette.surface,
+  darkElevated: palette.ink,
 } as const;
 
 export const radii = {

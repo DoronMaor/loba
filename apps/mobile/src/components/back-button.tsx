@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 24,
     zIndex: 10,
-    boxShadow: '0px 4px 12px #151b181f',
+    boxShadow: `0px 4px 12px ${colors.shadowLight}`,
   },
   floatingText: {
     color: colors.ink,

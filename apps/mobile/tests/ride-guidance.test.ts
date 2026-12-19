@@ -1,4 +1,5 @@
-import { getJourneyPreview, type JourneyFeedStatus } from '../src/api/journey';
+import { exitGuidance, getJourneyPreview, type JourneyFeedStatus } from '../src/api/journey';
+import { colors } from '../src/theme';
 import { journeyMap, rideGuidance, rideIcon } from '../src/features/journey/ride-guidance';
 
 async function sample(pickupMinutes = 0) {
@@ -37,7 +38,7 @@ test('waiting, riding, and getting off focus on the relevant vehicle and stop', 
   expect(ride.markers[0].guidance?.label).toBe('Bus 66');
   expect(ride.markers[1].name).toContain('Weizmann Institute');
   expect(ride.markers[1].coordinates).toEqual(ride.step.coordinates);
-  expect(guidance('alight-bus').title).toBe('Get off next');
+
   const rail = guidance('ride-rail', 'live', '66');
   expect(rail.icon).toBe('rail');
   expect(rail.markers[0].guidance?.label).toBe('Rail R1');
@@ -63,7 +64,14 @@ test('Home retains the whole route while focusing a preview without a live vehic
   const preview = map(0, bus);
   const segments = preview.route.sources.itinerary.data.features;
   expect(segments.some(({ properties }) => properties.muted && properties.kind === 'rail')).toBe(true);
-  expect(segments.at(-1)?.properties).toMatchObject({ muted: false, kind: 'bus' });
+  const active = segments.at(-1)!.properties;
+  expect(active).toMatchObject({ muted: false, kind: 'bus', color: colors.bus });
+  expect(active.outlineWidth).toBeGreaterThan(active.width);
+  for (const { properties } of segments.filter(({ properties }) => properties.muted)) {
+    expect(properties.color).toBe(colors.routeMuted);
+    expect(properties.width).toBeLessThan(active.width);
+    expect(properties.outlineWidth).toBeGreaterThan(properties.width);
+  }
   expect(preview.zoom).toBeGreaterThanOrEqual(map(0).zoom);
   expect(preview.markers.some(({ id }) => id === 'vehicle')).toBe(false);
   expect(map(bus).markers.some(({ id }) => id === 'vehicle')).toBe(true);
@@ -83,3 +91,16 @@ test.each([['home', 'home'], ['work', 'work'], ['azrieli', 'flag']])(
     expect(arrival.markers).toEqual([end]);
   },
 );
+
+test.each(['bus', 'rail'])('the %s exit cue keeps the same highlighted route', async kind => {
+  const { steps, trip } = (await getJourneyPreview('home', 'recommended'))!;
+  const index = steps.findIndex(step => step.kind === kind && step.action === 'Enjoy the ride');
+  const before = journeyMap(steps, index, trip.origin, undefined, 'live', 390, 380);
+  const exiting = steps.map((step, i) => i === index ? exitGuidance(step) : step);
+  const after = journeyMap(exiting, index, trip.origin, undefined, 'live', 390, 380);
+  expect(after.title).toBe('Get off next');
+  expect(after.route).toEqual(before.route);
+  expect(after.center).toEqual(before.center);
+  expect(after.zoom).toBe(before.zoom);
+  expect(after.detail).toContain('1 stop remaining');
+});

@@ -1,14 +1,15 @@
 import { currentMinute, type TripTime } from '@/api/trip-time';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, BackHandler, StatusBar, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, BackHandler, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { TripTimePicker } from './trip-time-picker';
 import { RouteHeader } from './route-header';
 import { PlanningScreen } from './planning-screen';
 import { RouteOption } from './route-option';
 import { colors, spacing, typography } from '@/theme';
 import { listPreviewRoutes } from '@/api/planning';
 import { Screen } from '@/components/screen';
-import { StartRideSlider } from './start-ride-slider';
+import { StartRideButton } from './start-ride-button';
 import { RouteItinerary } from './route-itinerary';
 
 type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
@@ -16,6 +17,8 @@ type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
 export function ResultsScreen() {
   const { destinationId, origin, originId, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; originId?: string; origin?: string; pickup?: string; dropoff?: string }>();
   const [editing, setEditing] = useState<'origin' | 'destination'>();
+  const [timeOpen, setTimeOpen] = useState(false);
+  const closeTime = useCallback(() => setTimeOpen(false), []);
   const [schedule, setSchedule] = useState<TripTime>();
   const [selectedRouteId, setSelectedRouteId] = useState<string>();
   const [now, setNow] = useState(currentMinute);
@@ -51,12 +54,17 @@ export function ResultsScreen() {
   }, [selectedRouteId]));
 
   const trip = destinationId ? preview?.trip : undefined;
-  const options = (preview?.routes ?? []).filter((route) =>
-    schedule?.mode !== 'arrive' || route.departure >= now || route.id === selectedRouteId);
+  const options = useMemo(() => (preview?.routes ?? []).filter((route) =>
+    schedule?.mode !== 'arrive' || route.departure >= now || route.id === selectedRouteId), [preview, schedule, now, selectedRouteId]);
   const departure = trip?.origin ?? origin;
   const selectedRoute = selectedRouteId ? options.find((o) => o.id === selectedRouteId) : undefined;
   const first = options[0];
   const baseline = options.find((route) => route.id === 'recommended')?.minutes;
+
+  const cards = useMemo(() => options.map(route => (
+    <RouteOption key={route.id} route={route} baseline={baseline} arriveBy={schedule?.mode === 'arrive'}
+      onSelect={() => { if (!pending) setSelectedRouteId(route.id); }} />
+  )), [options, baseline, schedule, pending]);
 
   if (editing) {
     return <PlanningScreen picker={{
@@ -72,20 +80,23 @@ export function ResultsScreen() {
 
   if (!selectedRoute && trip && preview) {
     return (
-      <Screen showBack={false} contentStyle={styles.content}>
-        <StatusBar barStyle="dark-content" />
-        <RouteHeader origin={trip.origin} destination={trip.destination.name} schedule={schedule}
-          changeTime={setSchedule} edit={setEditing}
-          swap={() => router.setParams({
-            originId: trip.destination.id, origin: trip.destination.name,
-            destinationId: originId ?? 'current-location',
-          })} />
-        {!first && <Text accessibilityRole="alert" style={styles.muted}>No routes can arrive by this time. Choose a later arrival.</Text>}
-        {options.map((route) => (
-          <RouteOption key={route.id} route={route} baseline={baseline} arriveBy={schedule?.mode === 'arrive'}
-            onSelect={() => { if (!pending) setSelectedRouteId(route.id); }} />
-        ))}
-      </Screen>
+      <>
+        <View style={styles.results} pointerEvents={timeOpen ? 'none' : 'auto'}
+          accessibilityElementsHidden={timeOpen} importantForAccessibility={timeOpen ? 'no-hide-descendants' : 'auto'}>
+          <Screen showBack={false} contentStyle={styles.content}>
+            <StatusBar barStyle="dark-content" />
+            <RouteHeader origin={trip.origin} destination={trip.destination.name} schedule={schedule}
+              expanded={timeOpen} openTime={() => setTimeOpen(true)} edit={setEditing}
+              swap={() => router.setParams({
+                originId: trip.destination.id, origin: trip.destination.name,
+                destinationId: originId ?? 'current-location',
+              })} />
+            {!first && <Text accessibilityRole="alert" style={styles.muted}>No routes can arrive by this time. Choose a later arrival.</Text>}
+            {cards}
+          </Screen>
+        </View>
+        <TripTimePicker open={timeOpen} schedule={schedule} close={closeTime} onChange={setSchedule} />
+      </>
     );
   }
 
@@ -98,7 +109,7 @@ export function ResultsScreen() {
       onBackPress={selectedRoute ? () => setSelectedRouteId(undefined) : undefined}
       contentStyle={styles.content}
       footer={selectedRoute && trip ? (
-        <StartRideSlider params={{
+        <StartRideButton params={{
           destinationId: trip.destination.id,
           routeId: selectedRoute.id,
           origin: departure ?? trip.origin,
@@ -120,6 +131,7 @@ export function ResultsScreen() {
 }
 
 const styles = StyleSheet.create({
+  results: { flex: 1 },
   content: { paddingHorizontal: spacing.md, gap: spacing.sm },
   muted: typography.description,
 });

@@ -1,3 +1,5 @@
+import { layoutMarkers } from './marker-layout';
+import { colors } from '@/theme';
 import { iconPaths } from '@/components/icon';
 import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -33,14 +35,14 @@ const IllustratedMap = memo(function IllustratedMap() {
       <Svg width="100%" height="100%" viewBox="0 0 390 760" preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="map-fade" x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0%" stopColor="#f2f3f5" stopOpacity={0} />
-            <Stop offset="70%" stopColor="#f2f3f5" stopOpacity={0} />
-            <Stop offset="100%" stopColor="#f2f3f5" stopOpacity={1} />
+            <Stop offset="0%" stopColor={colors.mapBg} stopOpacity={0} />
+            <Stop offset="70%" stopColor={colors.mapBg} stopOpacity={0} />
+            <Stop offset="100%" stopColor={colors.mapBg} stopOpacity={1} />
           </LinearGradient>
         </Defs>
-        <Rect width={390} height={760} fill="#f2f3f5" />
-        {parks.map((path) => <Path key={path} d={path} fill="#dcebdc" />)}
-        <G stroke="#fafbfc" strokeWidth={1.45} fill="none">
+        <Rect width={390} height={760} fill={colors.mapBg} />
+        {parks.map((path) => <Path key={path} d={path} fill={colors.park} />)}
+        <G stroke={colors.bgNeutral} strokeWidth={1.45} fill="none">
           {Array.from({ length: 26 }, (_, index) => {
             const x = -100 + index * 25;
             return <Path key={x} d={`M${x} -20q-25 150-72 301t-58 264l-32 238`} />;
@@ -50,7 +52,7 @@ const IllustratedMap = memo(function IllustratedMap() {
             return <Path key={y} d={`M-20 ${y}q97 32 174 53t272 80`} />;
           })}
         </G>
-        <G fill="none" stroke="#fff" strokeWidth={4.6} strokeLinecap="round">
+        <G fill="none" stroke={colors.surface} strokeWidth={4.6} strokeLinecap="round">
           {mainRoads.map((path) => <Path key={path} d={path} />)}
         </G>
         <Rect width={390} height={760} fill="url(#map-fade)" />
@@ -59,7 +61,7 @@ const IllustratedMap = memo(function IllustratedMap() {
   );
 });
 
-import { routeColors, type createRouteMapStyle } from '@/api/route-map';
+import type { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
 
 function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom'>) {
@@ -72,9 +74,7 @@ function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'rou
   }
   const segments = route?.sources.itinerary.data.features.map(({ properties, geometry }) => ({
     d: 'M' + geometry.coordinates.map((point) => project(point).join(' ')).join(' L'),
-    color: routeColors[properties.kind],
-    width: properties.muted ? 5 : 8,
-    opacity: properties.muted ? 0.78 : 1,
+    ...properties,
   }));
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}
@@ -82,23 +82,23 @@ function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'rou
       <IllustratedMap />
       {route && size.width > 0 && (
         <Svg width="100%" height="100%">
-          {segments?.map(({ d, width }, i) => (
-            <Path key={i} d={d} stroke="#fff" strokeWidth={width + 5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          {segments?.map(({ d, outlineWidth }, i) => (
+            <Path key={i} d={d} stroke={colors.surface} strokeWidth={outlineWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
-          {segments?.map(({ d, color, width, opacity }, i) => (
-            <Path key={i} d={d} stroke={color} strokeWidth={width} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          {segments?.map(({ d, color, width }, i) => (
+            <Path key={i} d={d} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
-          {stops?.map((entry) => {
+          {layoutMarkers(stops, zoom ?? 13).map(({ stop: entry, diameter, iconSize }) => {
             if (!entry.guidance) return null;
             const [x, y] = project(entry.coordinates);
             if (entry.guidance.icon === 'dot') return (
-              <Circle key={entry.id} cx={x} cy={y} r={5} fill="#fff" stroke={entry.guidance.color} strokeWidth={2} />
+              <Circle key={entry.id} cx={x} cy={y} r={diameter / 2 - 1} fill={colors.surface} stroke={entry.guidance.color} strokeWidth={2} />
             );
             return (
               <G key={entry.id} transform={`translate(${x} ${y})`} accessible accessibilityLabel={entry.name}>
-                <Circle r={18} fill={entry.guidance.color} stroke="#fff" strokeWidth={3} />
-                <Path transform="translate(-11 -11) scale(0.6875)" d={iconPaths[entry.guidance.icon]} fill="none"
-                  stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+                <Circle r={diameter / 2 - 1} fill={entry.guidance.color} stroke={colors.surface} strokeWidth={2} />
+                <Path transform={`translate(${-iconSize / 2} ${-iconSize / 2}) scale(${iconSize / 32})`} d={iconPaths[entry.guidance.icon]} fill="none"
+                  stroke={colors.surface} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
               </G>
             );
           })}

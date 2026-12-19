@@ -76,6 +76,6 @@ const styles = StyleSheet.create({
   action: { ...typography.hint, fontWeight: '700' },
   time: { ...typography.cardTitle, fontVariant: ['tabular-nums'], writingDirection: 'ltr' },
   tail: { ...connector, top: 0, bottom: 0 },
-  transfer: { flex: 1, backgroundColor: colors.greenSoft, padding: spacing.sm, borderRadius: radii.sm, marginVertical: spacing.xs, gap: 3 },
-  transferTitle: { ...typography.body, color: colors.green },
+  transfer: { flex: 1, backgroundColor: colors.accentSoft, padding: spacing.sm, borderRadius: radii.sm, marginVertical: spacing.xs, gap: 3 },
+  transferTitle: { ...typography.body, color: colors.accent },
 });

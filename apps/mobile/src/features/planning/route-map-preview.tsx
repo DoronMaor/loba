@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { PreviewRoute } from '@/api/planning';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,7 +71,6 @@ function FullScreenRoute({ steps, origin, close }: { steps: JourneyStep[]; origi
           <FeedbackPressable accessibilityRole="button" accessibilityLabel="Close route map" onPress={close} style={styles.circle}>
             <Icon name="close" size={24} />
           </FeedbackPressable>
-          <Text pointerEvents="none" style={styles.label}>Sample route</Text>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel="Show whole route"
             onPress={() => { setOverview(true); setRecenterKey((key) => key + 1); }} style={styles.circle}>
             <Icon name="locate" size={26} />
@@ -88,9 +87,7 @@ const styles = StyleSheet.create({
   banner: { position: 'absolute', alignSelf: 'center', maxWidth: 480, marginHorizontal: 'auto' },
   actions: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   circle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface, boxShadow: '0px 4px 14px #15221930' },
-  label: { backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16,
-    color: colors.ink, fontWeight: '600', fontSize: 12 },
+    backgroundColor: colors.surface, boxShadow: `0px 4px 14px ${colors.shadow}` },
 });
 
 export function RouteMapPreview({ pin = false }: { pin?: boolean }) {
@@ -104,8 +101,8 @@ export function RouteMapPreview({ pin = false }: { pin?: boolean }) {
       />
       {pin && (
         <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice">
-          <Path d="M180 209C151 176 152 145 180 145C208 145 209 176 180 209Z" fill="#202020" />
-          <Circle cx={180} cy={166} r={8} fill="#fff" />
+          <Path d="M180 209C151 176 152 145 180 145C208 145 209 176 180 209Z" fill={colors.ink} />
+          <Circle cx={180} cy={166} r={8} fill={colors.surface} />
         </Svg>
       )}
     </>

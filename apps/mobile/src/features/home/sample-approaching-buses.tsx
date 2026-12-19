@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
@@ -43,7 +44,7 @@ export function SampleApproachingBuses({ stationId, selectedBusId, onSelect }: {
           accessibilityState={{ selected: selectedBusId === bus.id }}
           hitSlop={10}
           onPress={() => onSelect(bus)}
-          accessibilityLabel={`Sample bus ${bus.id} approaching the selected stop`}
+          accessibilityLabel={`Simulated bus ${bus.id} approaching the selected stop`}
           style={[styles.marker, { left: `${bus.position.x}%`, top: `${bus.position.y}%`, backgroundColor: bus.color }, selectedBusId === bus.id && styles.selected]}
         >
           <Text style={styles.line}>{bus.id}</Text>
@@ -56,8 +57,8 @@ export function SampleApproachingBuses({ stationId, selectedBusId, onSelect }: {
 const styles = StyleSheet.create({
   marker: {
     position: 'absolute', width: 32, height: 24, marginLeft: -16, marginTop: -12,
-    alignItems: 'center', justifyContent: 'center', borderRadius: 7, borderWidth: 1.5, borderColor: '#fff',
+    alignItems: 'center', justifyContent: 'center', borderRadius: 7, borderWidth: 1.5, borderColor: colors.surface,
   },
-  line: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  selected: { borderColor: '#191f24', borderWidth: 2 },
+  line: { color: colors.surface, fontSize: 11, fontWeight: '800' },
+  selected: { borderColor: colors.dark, borderWidth: 2 },
 });

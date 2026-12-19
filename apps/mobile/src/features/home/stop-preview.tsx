@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -32,7 +33,7 @@ export function StopPreview({ stop, bus, onOpen }: {
         <BusStopSign size={32} />
         <View style={styles.nameBlock}>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>{bus ? `Bus ${bus.id} · ${bus.destination}` : stop.name}</Text>
-          <Text style={styles.meta}>{bus ? stop.name : `Stop #${stop.number}`} · Sample tracking</Text>
+          <Text style={styles.meta}>{bus ? stop.name : `Stop #${stop.number}`} · Simulated tracking</Text>
         </View>
         <FeedbackPressable accessibilityRole="button" onPress={onOpen} style={styles.open}>
           <Text style={styles.openText}>{bus ? 'Back to stop' : 'View stop'}</Text>
@@ -61,17 +62,17 @@ export function StopPreview({ stop, bus, onOpen }: {
 const styles = StyleSheet.create({
   card: {
     alignSelf: 'center', width: '92%', maxWidth: 430,
-    padding: 12, gap: 5, borderRadius: 19, borderWidth: 1, borderColor: '#e3e9e2',
-    backgroundColor: '#fcfdfb', boxShadow: '0px 8px 24px #22372735',
+    padding: 12, gap: 5, borderRadius: 19, borderWidth: 1, borderColor: colors.surfaceMuted,
+    backgroundColor: colors.surface, boxShadow: `0px 8px 24px ${colors.shadow}`,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nameBlock: { flex: 1, gap: 2 },
-  name: { color: '#1e2c23', fontSize: 16, fontWeight: '800' },
-  meta: { color: '#5b6b60', fontSize: 12 },
+  name: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  meta: { color: colors.inkSubtle, fontSize: 12 },
   departure: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 28 },
-  line: { minWidth: 31, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden', borderRadius: 6, backgroundColor: '#e9efea', fontWeight: '800', fontSize: 12 },
-  destination: { flex: 1, color: '#43554a', fontSize: 13 },
-  minutes: { color: '#253d2d', fontWeight: '800', fontSize: 13 },
+  line: { minWidth: 31, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.surfaceMuted, fontWeight: '800', fontSize: 12 },
+  destination: { flex: 1, color: colors.inkMuted, fontSize: 13 },
+  minutes: { color: colors.ink, fontWeight: '800', fontSize: 13 },
   open: { justifyContent: 'center', alignItems: 'center', minHeight: 48, paddingHorizontal: 6 },
-  openText: { color: '#286444', fontWeight: '800', fontSize: 13 },
+  openText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
 });

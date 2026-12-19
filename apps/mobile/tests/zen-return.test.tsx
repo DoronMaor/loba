@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { getJourneyPreview } from '../src/api/journey';
+import { exitGuidance, getJourneyPreview } from '../src/api/journey';
 import { JourneyScreen } from '../src/features/journey/journey-screen';
 
 let mockRide: object;
@@ -44,4 +44,20 @@ test('minimizing as the ride ends requests a single dismissal', async () => {
   mockRide = { status: 'idle', arrival: { destination: 'Home' } };
   await rerender(<JourneyScreen />);
   expect(router.dismissTo).toHaveBeenCalledTimes(1);
+});
+
+test('Zen warns within the ride and keeps the transfer as the next step', async () => {
+  const journey = (await getJourneyPreview('home', 'recommended'))!;
+  const index = journey.steps.findIndex(step => step.action === 'Enjoy the ride');
+  mockRide = { ...mockRide, journey, currentStepIndex: index };
+  const { rerender } = await render(<JourneyScreen />);
+  expect(screen.getByText('Enjoy the ride')).toBeVisible();
+  const next = journey.steps[index + 1].title;
+  expect(screen.getByText(next)).toBeVisible();
+  const steps = journey.steps.map((step, i) => i === index ? exitGuidance(step) : step);
+  mockRide = { ...mockRide, journey: { ...journey, steps } };
+  await rerender(<JourneyScreen />);
+  expect(screen.getByText('Get off next')).toBeVisible();
+  expect(screen.getByText(/1 stop remaining/)).toBeVisible();
+  expect(screen.getByText(next)).toBeVisible();
 });

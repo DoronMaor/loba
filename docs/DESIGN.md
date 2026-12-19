@@ -1,5 +1,37 @@
 # Design specification
 
+## Mandatory mobile color rules
+
+These rules apply to every native and web screen, including loading, empty, error, pressed, selected and disabled states.
+
+1. **Use one source of truth.** Define color values only in [palette.json](../apps/mobile/palette.json). App code must use tokens from the [shared theme](../apps/mobile/src/theme/index.ts). Expo configuration reads the same palette directly. Never hard-code colors in components, SVGs, map styles, shadows, gradients, animations or fixtures. Reuse an existing role before adding a token.
+2. **Limit each visible screen to three hue families.** Count the entire composition, including the underlying map, markers, sheets, dialogs and banners visible together. Green, blue and red are the only permitted chromatic families. Neutrals do not count. Tints and shades count with their parent family. The only exception is the washed-yellow lower stripe on the bus stop sign. Reserve `busSignStripe` for that artwork. Never use it for status or decoration.
+3. **Use one primary accent.** Green highlights selection, recommendations, guidance and live status. Keep secondary actions neutral. Use blue for buses and red for rail. Use dedicated warning and danger tokens for urgent or destructive states. A destructive confirmation may take primary emphasis in red. Remove competing green emphasis from that action.
+4. **Preserve meaning without color.** Pair service colors with a mode icon and line number. Pair status, urgency and selection with text, an icon or a visible shape change. Use bright status tokens on dark panels. Maintain at least 4.5:1 contrast for body text and 3:1 for large text and essential control boundaries or indicators against adjacent colors.
+
+### Brand and journey map
+
+Use the wordmark dot token `brandGreen` at full opacity for the current-location dot and compact heading pointer. Derive the translucent halo from that token. Frame the dot in white with a soft shadow and keep the halo smaller than the heading pointer’s reach. New Ride and Arrived must use the same complete `RideRing` with the same diameter, stroke, segment count and brand green. Only the center icon and label change.
+
+Keep the basemap subdued. On the journey map, draw inactive legs in neutral gray and give the focused leg a wider, opaque stroke in its mode color. Keep a white outline around both. Use the same geometry and stroke properties for native, web and offline rendering.
+
+### Visual balance and verification
+
+Aim for roughly 60% page or map, 30% supporting surfaces such as cards and panels, and 10% emphasis. Treat these proportions as a visual guide. Never add color solely to fill a quota.
+
+- Run `npm test -- --runInBand tests/palette.test.ts` from `apps/mobile`. Extend the [palette tests](../apps/mobile/tests/palette.test.ts) for new foreground and background combinations.
+- Review each changed screen with its overlays and status states visible. Verify the hue limit, primary emphasis, contrast and non-color cues. Automated token checks alone cannot verify the rendered composition.
+
+## UI copy
+
+**Don’t over-explain intuitive controls.** If a familiar interaction needs instructions, improve the control first.
+
+- Let the design show how to use it. In Trip time, the two number wheels and highlighted row already show how to choose a time. Omit “Local time · 24-hour clock.”
+- Remove redundant captions and badges along with their spacing. Keep accessible names for controls, even when a visible explanation is unnecessary.
+- Keep information that changes a rider’s decision, such as an unusual time zone, a stale prediction or simulated tracking. State it once where it matters.
+
+## Screen families
+
 The design chat records 18 screen families, including provisional approval for ride completion. See the original discussion for the latest state variants and reference visuals.
 
 | Screen family | Interaction to preserve |
@@ -22,6 +54,8 @@ The design chat records 18 screen families, including provisional approval for r
 | Journey radar / vehicle details | Expandable map, live position in stop timeline, catchability, and boarding navigation |
 | Destination search | Discovery, spatial search, expanded results, and manual map selection |
 | Onboarding | Animated Zen introduction and progressive orbital button that transitions into Home |
+
+Each bus or rail ride occupies one itinerary row and one progress segment from boarding to the exit stop. Waiting to board remains a separate step. On the last stop approach, change “Enjoy the ride” to “Get off next” in Zen and on the map. Keep the step index, destination and highlighted route unchanged. Show the next walking or transfer leg under Up next. The sample simulator advances the cue within the ride. A single-stop ride starts with the exit cue.
 
 Zen action states are Chill walk, Walk faster, Run, Wait here, Enjoy the ride, and Get off next. Pair action color with text and provide a reduced-motion alternative. For safety and accessibility, the implementation review should validate exertion cues and provide another route when feasible.
 
@@ -51,13 +85,13 @@ Use the [route comparison](design/mockups/route_start.png) and [itinerary](desig
 ### Compare routes
 
 - Keep the starting point and destination editable. Swapping them retains the time preference. Label sample data near the time control.
-- Offer Leave now, Depart at, and Arrive by. Accept local times to the minute through the same local minute seven days ahead. Cancel keeps the previous selection. When no route can meet the deadline, keep the locations visible and let the rider choose a later arrival.
+- Offer Leave now, Depart at, and Arrive by. Trip time uses independent vertical wheels for hours (00–23) and minutes (00–59). Both wheels loop in either direction without changing the other wheel or the selected date. Snap values to the highlighted center row and keep hours on the left in both layouts. Apply commits the selection. Accept local times to the minute through the same local minute seven days ahead. Dismissal keeps the previous selection. When no route can meet the deadline, keep the locations visible and let the rider choose a later arrival.
 - Keep duration, departure and arrival, legs, and transfers in the same order on every card. Compare duration with the recommended route only when it is available. Explain a tight connection using the time needed to reach the stop and the scheduled boarding time.
 - Tapping anywhere on a card opens that route. Back returns to the same comparison with the chosen locations and time.
 
 ### Follow a selected route
 
-Use the [shared itinerary](../apps/mobile/src/features/planning/route-itinerary.tsx) for selection and direct navigation. Use the same fitted route, map style and endpoint markers as the active Home map, without live vehicles. Tap the map to open a full-screen preview with the active journey banner, step swipes, arrows, expandable itinerary and whole-route control. Close or system Back returns to the selected route without starting a ride. Show the selected map above one summary with the destination, date, duration, arrival time, and data source. Keep Slide to start ride fixed below the itinerary. Drag the handle from left to right and release at or beyond 80% of the track to start. An early release or cancellation resets the handle. Follow the grab point directly, including when the rider catches the handle during its spring return. Use light resistance beyond the ends. Give a light haptic on touch, a single tick when the drag reaches 80%, and confirmation on a successful start. Support keyboard and screen-reader activation. With reduced motion, follow the finger within the track and reset immediately.
+Use the [shared itinerary](../apps/mobile/src/features/planning/route-itinerary.tsx) for selection and direct navigation. Use the same fitted route, map style and endpoint markers as the active Home map, without live vehicles. Tap the map to open a full-screen preview with the active journey banner, step swipes, arrows, expandable itinerary and whole-route control. Close or system Back returns to the selected route without starting a ride. Show the selected map above one summary with the destination, date, duration, arrival time, and data source. Keep the shared [Start ride button](../apps/mobile/src/features/planning/start-ride-button.tsx) in the fixed safe-area footer on route results and route details. Use a full-width charcoal pill at least 56 pixels high with a brand-green navigation arrow and white semibold text. One tap, keyboard activation or screen-reader activation starts the selected ride directly. Give light haptic feedback and shared press feedback respecting reduced motion. Disable repeat activation while starting. Show a retry message on failure. Ending a ride still requires two taps.
 
 1. Begin the timeline at the origin with the time the rider leaves. Keep pickup, walking, and drop-off steps in travel order.
 2. Pair each boarding and exit instruction with its stop and clock time. Between them, show the service badge, ride duration, and stop count. The entire service row opens line details.
@@ -98,6 +132,8 @@ See [Mobile frontend standards](FRONTEND.md) for implementation and accessibilit
 Interactive controls share the mobile `FeedbackPressable` component. A press eases into a compact state over 95 ms, holds while the control is down, and eases back over 160 ms on release or cancellation. The control’s shorter measured edge sets its scale. Icons at 32 points or smaller compress to 92%, regular controls up to 56 points to 96%, and larger controls to 98%. The layout and touch target keep their original dimensions. New Ride adds a green highlight while pressed.
 
 Use motion to show where an action starts, where it lands, or what changed. Keep the location dot still and fade its halo out and back in while Home is active. Show a directional wedge when the device reports a usable compass heading. Keep Home’s New Ride ring still when idle. With reduced motion enabled, buttons use immediate visual feedback, Home’s location halo stays still, and Splash opens directly to Home.
+
+New Ride and Trip time use the same [planning sheet](../apps/mobile/src/features/planning/planning-sheet.tsx) and [native implementation](../apps/mobile/src/features/planning/planning-sheet.native.tsx). Share sizing, backdrop, handle, focus and dismissal behavior. In Trip time, scrolling either wheel must continue across 00 without a pause or a delayed reset. A flick glides and settles on a whole number. Outside the wheels, dragging down from full height collapses the sheet as it does in New Ride. Back, Escape, a downward dismissal or a backdrop tap discard pending changes.
 
 New Ride opens over roughly two-thirds of Home, with adaptive sizing and scrolling on short screens. The map stays visible above the panel. The same panel expands over 300 ms for search or map selection. Choosing a destination or starting point returns the panel to its resting height over 245 ms, with the selection filled in. It slides up in 320 ms and slides down in 210 ms when dismissed. Home retains its map position. Start and destination pickers stay inside the panel, and route results open after the rider confirms the search. Reduced motion opens and closes the panel immediately.
 

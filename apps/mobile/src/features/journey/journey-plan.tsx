@@ -106,14 +106,14 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, recenter
           >
             {steps.map((entry, entryIndex) => (
               <FeedbackPressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded }}
-                accessibilityLabel={`${rideStepTitle(entry, busLine)}. ${expanded ? 'Collapse itinerary' : 'All steps'}`}
+                accessibilityLabel={`${entry.action === 'Get off next' ? compactTitle(entry, busLine) : rideStepTitle(entry, busLine)}. ${expanded ? 'Collapse itinerary' : 'All steps'}`}
                 onPress={() => setExpanded(!expanded)} style={[styles.step, { width: pageWidth }]}
                 accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
                 <View style={[styles.badge, { backgroundColor: tone(entry) }]}>
                   <Icon name={entry.kind === 'transfer' ? 'swap' : rideIcon(entry)} size={18} color={colors.white} />
                   {entry.line && <Text style={styles.line}>{entry.kind === 'bus' ? busLine ?? entry.line : entry.line}</Text>}
                 </View>
-                <Text numberOfLines={2} style={styles.stepTitle}>{compactTitle(entry, busLine)}</Text>
+                <Text numberOfLines={2} style={[styles.stepTitle, entry.action === 'Get off next' && { color: colors.warningBright }]}>{compactTitle(entry, busLine)}</Text>
                 {entryIndex === currentStepIndex && remainingMinutes !== undefined
                   ? <Text style={styles.time}>{remainingMinutes} min left</Text>
                   : entry.minutes > 0 && <Text style={styles.time}>{entry.minutes} min</Text>}
@@ -192,12 +192,13 @@ function compactTitle(step: JourneyStep, busLine?: string) {
   if (step.kind === 'transfer') return 'Transfer at ' + step.stopName;
   if (step.kind === 'walk') return 'Walk to ' + step.stopName;
   if (step.line && step.action === 'Wait here') return 'Board at ' + step.stopName;
+  if (step.action === 'Get off next') return 'Get off next · ' + step.stopName;
   if (step.action === 'Enjoy the ride') return 'Ride to ' + step.stopName;
   return rideStepTitle(step, busLine);
 }
 
 function tone(step: JourneyStep) {
-  return step.kind === 'rail' ? colors.rail : step.kind === 'bus' ? colors.blue : colors.green;
+  return step.kind === 'rail' ? colors.rail : step.kind === 'bus' ? colors.bus : colors.accent;
 }
 
 function connector(from: JourneyStep, to: JourneyStep) {
@@ -206,23 +207,23 @@ function connector(from: JourneyStep, to: JourneyStep) {
 
 const styles = StyleSheet.create({
   plan: { gap: 6, flexShrink: 1 },
-  panel: { backgroundColor: colors.dark, borderRadius: 20, overflow: 'hidden', boxShadow: '0px 5px 16px #10201938' },
+  panel: { backgroundColor: colors.dark, borderRadius: 20, overflow: 'hidden', boxShadow: `0px 5px 16px ${colors.shadow}` },
   pager: { direction: 'ltr', flexGrow: 0 },
   step: { direction: I18nManager.isRTL ? 'rtl' : 'ltr', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: 39, gap: 8 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 7, height: 29 },
   line: { color: colors.white, fontSize: 14, fontWeight: '800' },
   stepTitle: { flex: 1, color: colors.white, fontSize: 15, fontWeight: '700' },
-  time: { color: '#84eba6', fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  meta: { fontSize: 12, color: '#dbe6df', marginStart: 6, fontVariant: ['tabular-nums'] },
+  time: { color: colors.accentBright, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  meta: { fontSize: 12, color: colors.border, marginStart: 6, fontVariant: ['tabular-nums'] },
   description: { ...typography.description, fontSize: 13 },
   navigation: { flexDirection: 'row', alignItems: 'center' },
   progress: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: '#536059' },
-  done: { backgroundColor: '#469867' },
-  focus: { backgroundColor: '#84eba6', height: 6, flex: 1.5 },
+  segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: colors.inkMuted },
+  done: { backgroundColor: colors.accentTrack },
+  focus: { backgroundColor: colors.accentBright, height: 6, flex: 1.5 },
   control: { minHeight: 44, width: 46, justifyContent: 'center', alignItems: 'center' },
   arrow: { fontSize: 26, color: colors.white, lineHeight: 28 },
-  controlText: { ...typography.body, color: colors.green, fontSize: 14 },
+  controlText: { ...typography.body, color: colors.accent, fontSize: 14 },
   disabled: { color: colors.inkMuted },
   itinerary: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.lg },
   itineraryContent: { padding: spacing.sm },

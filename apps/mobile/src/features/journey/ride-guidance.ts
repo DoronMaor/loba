@@ -34,7 +34,7 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
   const line = step.kind === 'bus' ? reroute ?? step.line : step.line;
   const transit = step.kind === 'bus' || step.kind === 'rail';
   const walking = step.kind === 'walk' || step.kind === 'transfer';
-  const color = step.kind === 'rail' ? colors.rail : transit ? colors.blue : colors.green;
+  const color = step.kind === 'rail' ? colors.rail : transit ? colors.bus : colors.accent;
   const service = (step.kind === 'rail' ? 'Rail ' : 'Bus ') + line;
   const markers: MapStop[] = [];
   let start = previous?.coordinates ?? coordsFor(origin);
@@ -51,7 +51,7 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
     if (previous?.kind === 'private' || (start[0] === end[0] && start[1] === end[1])) {
       start = [end[0] - 0.001, end[1] - 0.0014];
     }
-    markers.push(marker('start', start, 'Start', 'Sample walk start', colors.ink));
+    markers.push(marker('start', start, 'Start', 'Walk start', colors.ink));
   } else if (step.kind === 'private') {
     target = 'Pickup';
     title = 'Meet your private ride';
@@ -71,15 +71,13 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
       if (feed !== 'live') start = end;
     } else {
       const alight = step.action === 'Get off next';
-      const board = alight ? steps[index - 2] : previous;
-      start = board?.coordinates ?? end;
+      start = previous?.coordinates ?? end;
       title = alight ? 'Get off next' : 'Ride ' + service;
       detail = alight ? step.stopName + ' · ' + step.detail : 'Get off at ' + step.stopName + ' · ' + step.minutes + ' min';
       target = 'Get off here';
-      if (alight) start = between(start, end, 0.75);
-      vehicle = between(start, end, alight ? 0.08 : 0.35);
+      vehicle = between(start, end, alight ? 0.9 : 0.35);
     }
-    if (feed === 'live' && vehicle) markers.push(marker('vehicle', vehicle, service, 'Sample ' + service, color));
+    if (feed === 'live' && vehicle) markers.push(marker('vehicle', vehicle, service, 'Simulated ' + service, color));
   }
   markers.push(marker('target', end, target, target + ' · ' + (step.kind === 'private' ? title : step.stopName), color));
 

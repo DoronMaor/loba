@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { render, screen } from '@testing-library/react-native';
 import { getLineRide, listPreviewRoutes } from '../src/api/planning';
 import { LineRide } from '../src/features/transit/line-ride';
@@ -28,7 +29,7 @@ test('every planned line includes stops before and after the correct segment', a
 
 test('line 51 shows the full sequence while distinguishing the two possible exits', async () => {
   const ride = getLineRide({ ...params, id: '51', routeId: 'recommended' })!;
-  const { rerender } = await render(<LineRide ride={ride} color="#3566ae" />);
+  const { rerender } = await render(<LineRide ride={ride} color={colors.bus} />);
   expect(screen.getByLabelText('Before boarding, Kiryat Moshe')).toBeVisible();
   expect(screen.getByLabelText(/Board here, Herzl .*9:51/)).toBeVisible();
   expect(screen.getByLabelText('On your ride, City Hall')).toBeVisible();
@@ -36,7 +37,7 @@ test('line 51 shows the full sequence while distinguishing the two possible exit
   expect(screen.getByLabelText('After your ride, South Terminal')).toBeVisible();
   expect(screen.getByText('6 min to transfer to R1')).toBeVisible();
   const direct = getLineRide({ ...params, id: '51', routeId: 'direct' })!;
-  await rerender(<LineRide ride={direct} color="#3566ae" />);
+  await rerender(<LineRide ride={direct} color={colors.bus} />);
   expect(screen.getByLabelText(/Get off here, Rehovot Mall/)).toBeVisible();
   expect(screen.getByLabelText('On your ride, Weizmann Institute')).toBeVisible();
   expect(screen.queryByText(/transfer to/)).toBeNull();

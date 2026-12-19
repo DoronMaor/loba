@@ -5,7 +5,7 @@ import type { JourneyStep } from '@/api/journey';
 import { colors } from '@/theme';
 
 export function rideAccent(step: JourneyStep) {
-  return step.action === 'Walk faster' || step.action === 'Get off next' ? '#f1c477' : colors.greenBright;
+  return step.action === 'Walk faster' || step.action === 'Get off next' ? colors.warningBright : colors.accentBright;
 }
 
 export function RideRing({ size, progress, color, children }: {
@@ -15,7 +15,7 @@ export function RideRing({ size, progress, color, children }: {
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 200 200" style={StyleSheet.absoluteFill}>
         {Array.from({ length: 8 }, (_, index) => (
-          <Circle key={index} cx="100" cy="100" r="86" stroke={index <= Math.floor(progress * 7) ? color : '#404642'}
+          <Circle key={index} cx="100" cy="100" r="86" stroke={index <= Math.floor(progress * 7) ? color : colors.inkMuted}
             strokeWidth={12} strokeDasharray={[50, 540]} strokeLinecap="round" fill="none"
             rotation={index * 45 - 84} origin="100,100" />
         ))}

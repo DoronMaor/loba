@@ -1,3 +1,4 @@
+import { colors } from '@/theme';
 import { Image } from 'expo-image';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -29,6 +30,6 @@ export function BrandBadge({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 const styles = StyleSheet.create({
-  badge: { width: 116, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: '#202020' },
+  badge: { width: 116, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink },
   wordmark: { overflow: 'hidden' },
 });

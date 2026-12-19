@@ -46,34 +46,41 @@ export function getThemedMapStyle() {
         }
         if (layer.type === 'fill') {
           const id = layer.id.toLowerCase();
-          const color = /park|wood|forest|grass|garden/.test(id) ? '#dcebdc'
-            : /water/.test(id) ? '#c2deef'
-            : /building/.test(id) ? '#e0e3e7'
-            : /residential|landuse/.test(id) ? '#edeff2'
-            : undefined;
-          if (color) {
-            return {
-              ...layer,
-              paint: {
-                ...layer.paint,
-                'fill-color': color,
-                ...(/building/.test(id) ? { 'fill-opacity': 0.85 } : {}),
-              },
-            };
-          }
+          const color = /park|wood|forest|grass|garden/.test(id) ? colors.park
+            : /water/.test(id) ? colors.water
+            : /building/.test(id) ? colors.building
+            : colors.land;
+          return {
+            ...layer,
+            paint: {
+              ...layer.paint,
+              'fill-color': color,
+              'fill-outline-color': color,
+              ...(/building/.test(id) ? { 'fill-opacity': 0.85 } : {}),
+            },
+          };
+        }
+        if (layer.type === 'fill-extrusion') {
+          return { ...layer, paint: { ...layer.paint, 'fill-extrusion-color': colors.building } };
+        }
+        if (layer.type === 'circle') {
+          return { ...layer, paint: { ...layer.paint, 'circle-color': colors.mapLine, 'circle-stroke-color': colors.surface } };
         }
         if (layer.type === 'line' && 'source-layer' in layer && layer['source-layer'] === 'transportation') {
           const id = layer.id.toLowerCase();
           if (/rail|transit/.test(id)) {
-            return { ...layer, paint: { ...layer.paint, 'line-color': '#b6bbc2' } };
+            return { ...layer, paint: { ...layer.paint, 'line-color': colors.mapLine } };
           }
           const isCasing = /casing|outline/.test(id);
           const isMajor = /motorway|trunk|primary/.test(id);
           const isSecondary = /secondary|tertiary/.test(id);
           const lineColor = isCasing
-            ? (isMajor ? '#cdd2d9' : '#dfe2e6')
-            : (isMajor ? '#ffffff' : isSecondary ? '#fdfdfd' : '#fafbfc');
+            ? colors.roadEdge
+            : (isMajor || isSecondary ? colors.surface : colors.bgNeutral);
           return { ...layer, paint: { ...layer.paint, 'line-color': lineColor } };
+        }
+        if (layer.type === 'line') {
+          return { ...layer, paint: { ...layer.paint, 'line-color': colors.mapLine } };
         }
         if (layer.type === 'symbol') {
           const id = layer.id.toLowerCase();
@@ -82,8 +89,9 @@ export function getThemedMapStyle() {
             ...layer,
             paint: {
               ...layer.paint,
-              'text-color': isMajorLabel ? '#303640' : '#515b68',
-              'text-halo-color': '#ffffff',
+              ...(/poi|amenity/.test(id) ? { 'icon-opacity': 0 } : {}),
+              'text-color': isMajorLabel ? colors.ink : colors.inkMuted,
+              'text-halo-color': colors.surface,
               'text-halo-width': 1.5,
             },
           };
