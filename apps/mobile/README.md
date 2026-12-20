@@ -109,3 +109,56 @@ Complete an example journey to populate My Rides. Ride history and privacy prefe
 - `npm.cmd test -- --runInBand` runs the Expo Jest and React Native Testing Library component tests. The Maestro flow is in `.maestro/plan-ride.yaml` and uses the development package and bundle ID `com.loba.preview`. With that app installed on an emulator or device, run `maestro test .maestro/plan-ride.yaml`.
 
 See the [frontend standards](../../docs/FRONTEND.md) for the primary documentation and platform verification guidance.
+
+## Loba Live: sync a GitHub branch into Metro on Windows
+
+Use this only in a separate clone of the `loba-live-preview` branch. The APK
+is named **Loba Live** and has Android ID `com.loba.livepreview`, so it can
+sit beside the existing standalone app. Nothing here needs Expo login, a
+public tunnel, or a paid Expo build. Use a trusted local Wi-Fi network.
+
+### One-time install
+
+The PC needs Git, Node, and the Android SDK/JDK used for the normal local
+Android build. Plug in the phone with USB debugging on and allow the PC
+when prompted. In PowerShell:
+
+```powershell
+git clone --single-branch --branch loba-live-preview https://github.com/DoronMaor/loba.git D:\lp
+cd D:\lp\apps\mobile
+npm.cmd ci
+npx.cmd expo run:android --device --no-bundler
+```
+
+Use an unused short folder name if `D:\lp` already exists. If the Android
+SDK, JDK, or Windows path length blocks the build, use the SDK/JDK and
+short-path notes in [Android development build on Windows](#android-development-build-on-windows).
+The first build needs USB; later LAN sessions do not.
+
+### Every test session
+
+With the Android phone and PC on the same Wi-Fi, run these in two PowerShell
+windows in the mobile directory:
+
+```powershell
+# Window 1: Metro
+npx.cmd expo start --dev-client --lan
+```
+
+```powershell
+# Window 2: GitHub sync
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\sync-live-preview.ps1
+```
+
+Scan Metro's QR code to open **Loba Live**. Commits pushed to the preview
+branch are fetched about every five seconds, so budget that plus Metro's
+refresh time. Nothing syncs until the change is pushed. If Windows asks
+about network access, use only the private-network option for a Wi-Fi
+network you trust. Stop both windows with Ctrl+C when done.
+
+The sync process fetches only the preview branch and permits only a
+fast-forward. It stops rather than overwriting local edits, resolving
+diverged history, or applying dependency/native config and branding
+changes blindly. If it stops, check the exact message before applying any
+changes manually. Rebuild the APK for native changes. Keep secrets and
+real rider data out of the public branch and all app bundles.

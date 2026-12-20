@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "loba",
-    "slug": "loba",
-    "scheme": "loba",
+    "name": "Loba Live",
+    "slug": "loba-live",
+    "scheme": "loba-live",
     "version": "0.1.0",
     "icon": "./assets/branding/app-icon.png",
     "orientation": "portrait",
@@ -26,13 +26,13 @@
       "typedRoutes": true
     },
     "android": {
-      "package": "com.loba.preview",
+      "package": "com.loba.livepreview",
       "adaptiveIcon": {
         "foregroundImage": "./assets/branding/android-icon-foreground.png"
       }
     },
     "ios": {
-      "bundleIdentifier": "com.loba.preview"
+      "bundleIdentifier": "com.loba.livepreview"
     }
   }
 }
