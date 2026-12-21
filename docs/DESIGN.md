@@ -9,6 +9,10 @@ These rules apply to every native and web screen, including loading, empty, erro
 3. **Use one primary accent.** Green highlights selection, recommendations, guidance and live status. Keep secondary actions neutral. Use blue for buses and red for rail. Use dedicated warning and danger tokens for urgent or destructive states. A destructive confirmation may take primary emphasis in red. Remove competing green emphasis from that action.
 4. **Preserve meaning without color.** Pair service colors with a mode icon and line number. Pair status, urgency and selection with text, an icon or a visible shape change. Use bright status tokens on dark panels. Maintain at least 4.5:1 contrast for body text and 3:1 for large text and essential control boundaries or indicators against adjacent colors.
 
+### Station signs
+
+The Home bus badge condenses the [Israeli bus-stop sign (505)](https://commons.wikimedia.org/wiki/File:Israel_road_sign_505.svg) to its pictogram field and lower route-information panel. Use the same two-part structure for train and light rail, informed by the [local rail stop sign (506)](https://commons.wikimedia.org/wiki/File:Israel_road_sign_506.svg). Use red for the rail pictogram field and a neutral lower panel; keep the washed-yellow panel exclusively for buses. Use original, distinct glyphs: a front-facing train with rails and a side-profile tram with a roof collector. Keep actual stop names and line numbers outside the artwork instead of adding tiny or invented sign text.
+
 ### Brand and journey map
 
 Use the wordmark dot token `brandGreen` at full opacity for the current-location dot and compact heading pointer. Derive the translucent halo from that token. Frame the dot in white with a soft shadow and keep the halo smaller than the heading pointer’s reach. New Ride and Arrived must use the same complete `RideRing` with the same diameter, stroke, segment count and brand green. Only the center icon and label change.
