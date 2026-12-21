@@ -1,4 +1,5 @@
 import { colors } from '@/theme';
+import { rideChipHeight, rideChipTouchSize } from './ride-chip-metrics';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -45,13 +46,15 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
         <FeedbackPressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: enabled }} onPress={() => {
           confirmSelection();
           onToggle(!enabled);
-        }} style={[styles.row, enabled && styles.rowActive]}>
-        <View style={[styles.icon, enabled && styles.iconActive]}>
-          <Svg width={15} height={15} viewBox="0 0 24 24">
-            <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={enabled ? colors.white : colors.inkMuted} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        </View>
-        <Text style={[styles.label, enabled && styles.labelActive]}>Private ride</Text>
+        }} style={styles.target}>
+          <View testID={'private-ride-' + direction + '-surface'} pointerEvents="none" style={[styles.row, enabled && styles.rowActive]}>
+            <View style={[styles.icon, enabled && styles.iconActive]}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={enabled ? colors.white : colors.inkMuted} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </View>
+            <Text style={[styles.label, enabled && styles.labelActive]}>Private ride</Text>
+          </View>
         </FeedbackPressable>
       </View>
       {timing && (
@@ -132,12 +135,14 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
 
 const styles = StyleSheet.create({
   group: { gap: 0 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  row: { alignSelf: 'flex-start', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1, borderColor: colors.surfaceMuted, backgroundColor: colors.bg },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
+  target: { minHeight: rideChipTouchSize, minWidth: rideChipTouchSize, justifyContent: 'center', alignItems: 'center' },
+  row: { minHeight: rideChipHeight, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8,
+    borderRadius: rideChipHeight / 2, borderWidth: 1, borderColor: colors.surfaceMuted, backgroundColor: colors.bg },
   rowActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   icon: { alignItems: 'center', justifyContent: 'center' },
   iconActive: { opacity: 0.95 },
-  label: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  label: { fontSize: 11, fontWeight: '700', color: colors.ink },
   labelActive: { color: colors.white },
   clip: { overflow: 'hidden' },
   revealBody: { flexShrink: 0, width: '100%', maxWidth: 330, paddingTop: 7 },

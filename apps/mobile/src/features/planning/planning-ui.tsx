@@ -1,5 +1,6 @@
 import { savedPlaceLabels, savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
 import { Icon } from '@/components/icon';
+import { rideChipHeight, rideChipTouchSize } from './ride-chip-metrics';
 import { SelectionOption } from '@/components/selection-option';
 import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
@@ -61,20 +62,29 @@ export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup, i
       {savedPlaceSlots.map((slot) => {
         const label = savedPlaceLabels[slot];
         const place = saved[slot];
+        const targetId = field + (place ? '-' : '-unset-') + slot;
         if (!place) return (
-          <FeedbackPressable key={slot} testID={field + '-unset-' + slot} accessibilityRole="button"
+          <FeedbackPressable key={slot} testID={targetId} accessibilityRole="button"
             accessibilityLabel={iconOnly ? `Set ${label} for ${fieldName}` : `Set ${label}`}
-            onPress={() => setup(slot)} hitSlop={iconOnly ? 4 : undefined} style={iconOnly ? [styles.iconChoice, styles.unsetIcon] : styles.unset}>
-            <Icon name={slot} size={iconOnly ? 17 : 21} color={colors.inkMuted} />
-            {!iconOnly && <Text style={styles.unsetLabel}>{label}</Text>}
+            onPress={() => setup(slot)} style={iconOnly ? styles.iconTarget : styles.unset}>
+            {iconOnly ? (
+              <View testID={targetId + '-surface'} pointerEvents="none" style={[styles.iconSurface, styles.unsetIcon]}>
+                <Icon name={slot} size={15} color={colors.inkMuted} />
+              </View>
+            ) : <>
+              <Icon name={slot} size={21} color={colors.inkMuted} />
+              <Text style={styles.unsetLabel}>{label}</Text>
+            </>}
           </FeedbackPressable>
         );
         return (
-          <SelectionOption key={slot} testID={field + '-' + slot} selected={selectedId === place.id}
+          <SelectionOption key={slot} testID={targetId} selected={selectedId === place.id}
             accessibilityLabel={`Use ${label} for ${fieldName}: ${place.name}`}
-            style={iconOnly ? styles.iconChoice : styles.pickerChoice} hitSlop={iconOnly ? 4 : undefined} onPress={() => choose(slot)}>
+            style={iconOnly ? styles.iconTarget : styles.pickerChoice}
+            surfaceStyle={iconOnly ? styles.iconSurface : undefined} surfaceTestID={iconOnly ? targetId + '-surface' : undefined}
+            onPress={() => choose(slot)}>
             {(color) => <>
-              <Icon name={slot} size={iconOnly ? 17 : 21} color={color} />
+              <Icon name={slot} size={iconOnly ? 15 : 21} color={color} />
               {!iconOnly && <Text numberOfLines={1} style={[styles.savedLabel, { color }]}>{label}</Text>}
             </>}
           </SelectionOption>
@@ -85,10 +95,11 @@ export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup, i
 }
 
 const styles = StyleSheet.create({
-  // Reserve four points around each edge for the 44-point tap targets.
-  iconChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 4 },
-  iconChoice: { width: 36, height: 36, minHeight: 36, borderRadius: 18, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
-  unsetIcon: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', borderColor: colors.controlBorder },
+  iconChoices: { flexDirection: 'row' },
+  iconTarget: { width: rideChipTouchSize, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'center' },
+  iconSurface: { width: rideChipHeight, height: rideChipHeight, borderRadius: rideChipHeight / 2,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
+  unsetIcon: { borderStyle: 'dashed', borderColor: colors.controlBorder },
   pickerChoices: { flexDirection: 'row', gap: 10 },
   pickerChoice: { flex: 1, flexDirection: 'row', justifyContent: 'flex-start', gap: 9, paddingHorizontal: 12, minHeight: 52, borderRadius: 14 },
   unset: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, minHeight: 52,
