@@ -1,3 +1,4 @@
+import { mapStopLabel } from './open-free-map-config';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { Icon } from '@/components/icon';
@@ -5,7 +6,7 @@ import { Component, memo, useCallback, useEffect, useRef, useState, type ReactNo
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { Animated, Easing, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { BusStopSign } from '@/components/bus-stop-sign';
+import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { getThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
@@ -58,10 +59,10 @@ const StopMarkers = memo(function StopMarkers({
           <View
             accessible
             accessibilityRole={stop.busLine || stop.guidance ? 'image' : 'button'}
-            accessibilityLabel={stop.busLine || stop.guidance ? stop.name : `Stop near ${stop.name}`}
+            accessibilityLabel={mapStopLabel(stop)}
             accessibilityState={stop.busLine || stop.guidance ? undefined : { selected: selectedStopId === stop.id }}
             style={[
-              { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+              { width: stop.stationMode ? 44 : 28, height: stop.stationMode ? 44 : 28, alignItems: 'center', justifyContent: 'center' },
               selectedStopId === stop.id && { transform: [{ scale: 1.15 }] },
               stop.guidance && { width: diameter, height: diameter, borderRadius: diameter / 2, backgroundColor: stop.guidance.color,
                 borderWidth: 2, borderColor: colors.surface, boxShadow: `0px 2px 6px ${colors.shadowStrong}` },
@@ -75,7 +76,7 @@ const StopMarkers = memo(function StopMarkers({
                 {stop.guidance.icon !== 'dot' && <Icon name={stop.guidance.icon} size={iconSize} color={colors.surface} />}
                 {!!line && <Text style={{ color: colors.surface, fontWeight: '800', fontSize: 11 }}>{line}</Text>}
               </>
-            ) : stop.busLine ? <Text style={{ color: colors.surface, fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <BusStopSign />}
+            ) : stop.busLine ? <Text style={{ color: colors.surface, fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <StationSign mode={stop.stationMode ?? 'bus'} size={stop.stationMode ? 32 : 24} />}
           </View>
         </Marker>
       ))}
@@ -196,6 +197,7 @@ function NativeMap({
       {mapStyle && <Map
         style={[StyleSheet.absoluteFill, status && fallback ? { opacity: 0 } : undefined]}
         mapStyle={mapStyle}
+        pointerEvents={status && fallback ? 'none' : undefined}
         androidView="texture"
         attribution={attribution}
         dragPan={interactive}

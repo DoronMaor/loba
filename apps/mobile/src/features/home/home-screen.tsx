@@ -11,7 +11,6 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Splash } from '@/animations/splash/splash';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { useMorph } from '@/animations/use-morph';
-import { mockApi } from '@/api';
 import { RideRing, rideAccent } from '@/features/journey/ride-ring';
 import { JourneyPlan } from '@/features/journey/journey-plan';
 import { journeyMap, rideIcon } from '@/features/journey/ride-guidance';
@@ -64,7 +63,7 @@ export function HomeScreen() {
   const sampleOffsetY = sampleMapPoint.y - mapPoint.y;
   const sampleAreaVisible = Math.abs(sampleOffsetX) < width && Math.abs(sampleOffsetY) < height;
   const closeRideSheet = useCallback(() => setRideSheetOpen(false), []);
-  const [stops] = useState(mockApi.getHomeMap);
+  const [stops] = useState(transitApi.getHomeStations);
   const [selectedStopId, setSelectedStopId] = useState<string>();
   const [selectedBus, setSelectedBus] = useState<ApproachingBus>();
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
@@ -203,6 +202,11 @@ export function HomeScreen() {
           <View pointerEvents="none" style={[styles.feedBadge, { bottom: mapBottom - 28, start: 15 + insets.left }]}>
             <View style={[styles.feedDot, feedStatus !== 'live' && styles.warningDot]} />
             <Text accessibilityLiveRegion="polite" style={styles.feedText}>{rideMeta}</Text>
+          </View>
+        )}
+        {!hasActiveRide && sampleAreaVisible && !selectedStop && (
+          <View pointerEvents="none" style={[styles.feedBadge, { top: top + 55, start: 15 + insets.left }]}>
+            <Text style={styles.feedText}>Sample stations</Text>
           </View>
         )}
         {!selectedStop && (

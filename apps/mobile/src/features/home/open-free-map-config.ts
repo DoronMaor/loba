@@ -1,3 +1,4 @@
+import { transportLabels, type TransportMode } from '@/api/transport-mode';
 import type { ReactNode } from 'react';
 import type { StyleSpecification } from 'maplibre-gl';
 import { colors } from '@/theme';
@@ -8,8 +9,14 @@ export type MapStop = {
   name: string;
   coordinates: [number, number];
   busLine?: string;
+  stationMode?: TransportMode;
   guidance?: { icon: 'walk' | 'swap' | 'car' | 'pin' | 'bus' | 'train' | 'lightRail' | 'check' | 'home' | 'work' | 'flag' | 'dot'; label: string; color: string };
 };
+
+export function mapStopLabel({ name, guidance, busLine, stationMode }: MapStop) {
+  if (guidance || busLine) return name;
+  return stationMode ? `${transportLabels[stationMode]} stop · ${name}` : `Stop near ${name}`;
+}
 
 export type OpenFreeMapProps = {
   fallback?: ReactNode;

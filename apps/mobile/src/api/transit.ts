@@ -72,6 +72,14 @@ const stops: Stop[] = [
   { coordinates: [34.7895, 32.0791], id: 'shaul-light-rail', name: 'Sha’ul HaMelekh', detail: 'Tel Aviv', minutes: 10, number: '9210', mode: 'lightRail', lineIds: ['R1'] },
 ];
 
+// Keep these illustrative Home pins separate from catalog stations and real services.
+const homeRailStops: Stop[] = [
+  { id: 'sample-home-train', name: 'Sample train station', coordinates: [34.8018, 31.8978], mode: 'train',
+    detail: 'Sample map', number: '99001', minutes: 0, lineIds: [] },
+  { id: 'sample-home-light-rail', name: 'Sample light rail station', coordinates: [34.8208, 31.8883], mode: 'lightRail',
+    detail: 'Sample map', number: '99002', minutes: 0, lineIds: [] },
+];
+
 // Catalog rail fixtures have scheduled departures, not vehicle predictions.
 function sampleRailSchedule(line: string): TransitDeparture[] {
   return ['20:42', '20:57', '21:12'].map(time => ({ line, time, expected: time, status: 'Scheduled' }));
@@ -152,6 +160,15 @@ function displayTime(minutes: number) {
 }
 
 export const transitApi = {
+  getHomeStations() {
+    return [
+      ...mockApi.getHomeMap().flatMap((pin) => {
+        const station = stops.find(({ id }) => id === pin.id);
+        return station ? [{ ...pin, stationMode: station.mode }] : [];
+      }),
+      ...homeRailStops.map(({ id, name, coordinates, mode }) => ({ id, name, coordinates, stationMode: mode })),
+    ];
+  },
   getLinePassages(lineId: string, stopId: string, reverse = false, now = new Date()): TransitDeparture[] {
     const line = transitApi.getLine(lineId);
     const stop = line?.stops.find((item) => item.id === stopId);
@@ -254,7 +271,7 @@ export const transitApi = {
     } : undefined;
   },
   getStation(id: string, opposite = false) {
-    const station = stops.find((entry) => entry.id === id);
+    const station = stops.find((entry) => entry.id === id) ?? homeRailStops.find((entry) => entry.id === id);
     if (!station) return undefined;
     const number = String(Number(station.number) + (opposite ? 1 : 0));
     const stationLines = station.lineIds.flatMap((lineId) => lines.filter((line) => line.id === lineId));

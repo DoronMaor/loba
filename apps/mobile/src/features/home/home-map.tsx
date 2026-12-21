@@ -1,8 +1,10 @@
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { iconPaint, iconPaths } from '@/components/icon';
+import { StationSign } from '@/components/station-sign';
+import { mapStopLabel, openFreeMapCenter, openFreeMapZoom } from './open-free-map-config';
 import { memo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { OpenFreeMap } from './open-free-map';
 
@@ -64,10 +66,11 @@ const IllustratedMap = memo(function IllustratedMap() {
 import type { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
 
-function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom'>) {
+function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop }:
+  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop'>) {
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const scale = 512 * 2 ** (zoom ?? 0) / 360;
-  const [lng, lat] = center ?? [0, 0];
+  const scale = 512 * 2 ** zoom / 360;
+  const [lng, lat] = center;
   function project([x, y]: number[]) {
     return [size.width / 2 + (x - lng) * scale,
       size.height / 2 + (lat - y) * scale / Math.cos(lat * Math.PI / 180)];
@@ -77,18 +80,18 @@ function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'rou
     ...properties,
   }));
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
       <IllustratedMap />
       {route && size.width > 0 && (
-        <Svg width="100%" height="100%">
+        <Svg pointerEvents="none" width="100%" height="100%">
           {segments?.map(({ d, outlineWidth }, i) => (
             <Path key={i} d={d} stroke={colors.surface} strokeWidth={outlineWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
           {segments?.map(({ d, color, width }, i) => (
             <Path key={i} d={d} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
-          {layoutMarkers(stops, zoom ?? 13).map(({ stop: entry, diameter, iconSize }) => {
+          {layoutMarkers(stops, zoom).map(({ stop: entry, diameter, iconSize }) => {
             if (!entry.guidance) return null;
             const [x, y] = project(entry.coordinates);
             if (entry.guidance.icon === 'dot') return (
@@ -104,9 +107,28 @@ function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'rou
           })}
         </Svg>
       )}
+      {!route && size.width > 0 && size.height > 0 && stops?.map((entry) => {
+        if (!entry.stationMode) return null;
+        const [x, y] = project(entry.coordinates);
+        if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
+        const selected = selectedStopId === entry.id;
+        return (
+          <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={mapStopLabel(entry)}
+            accessibilityState={{ selected }} onPress={onSelectStop ? () => onSelectStop(entry.id) : undefined}
+            style={[fallbackStyles.station, { left: x - 22, top: y - 22 },
+              selected && fallbackStyles.selected]}>
+            <StationSign mode={entry.stationMode} size={32} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
+
+const fallbackStyles = StyleSheet.create({
+  station: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  selected: { borderColor: colors.ink, borderWidth: 2 },
+});
 
 export const HomeMap = memo(function HomeMap({
   attribution = true,
@@ -153,7 +175,8 @@ export const HomeMap = memo(function HomeMap({
         onPress={onPress}
         animateCamera={animateCamera}
         recenterKey={recenterKey}
-        fallback={<MapFallback route={route} stops={stops} center={center} zoom={zoom} />}
+        fallback={<MapFallback route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId}
+          onSelectStop={interactive ? onSelectStop : undefined} />}
       />
     </View>
   );

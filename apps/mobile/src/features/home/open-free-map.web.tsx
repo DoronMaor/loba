@@ -1,9 +1,11 @@
+import { StationSign } from '@/components/station-sign';
+import { createPortal } from 'react-dom';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { iconPaint, iconPaths } from '@/components/icon';
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { getThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
+import { getThemedMapStyle, mapStopLabel, openFreeMapCenter, openFreeMapZoom, type MapStop, type OpenFreeMapProps } from './open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
 
 export function OpenFreeMap({
@@ -31,6 +33,7 @@ export function OpenFreeMap({
   const onSelectStopRef = useRef(onSelectStop);
   onSelectStopRef.current = onSelectStop;
   const camera = useRef({ center, zoom });
+  const [stationHosts, setStationHosts] = useState<{ id: string; mode: NonNullable<MapStop['stationMode']>; element: HTMLElement }[]>([]);
   const [markerZoom, setMarkerZoom] = useState(zoom);
   const [status, setStatus] = useState('Loading mapâ€¦');
   useEffect(() => {
@@ -45,11 +48,12 @@ export function OpenFreeMap({
     const Marker = markerLibRef.current;
     if (!map || !Marker || status) return;
     const markers = stopMarkersRef.current;
+    const nextStationHosts: typeof stationHosts = [];
     for (const { stop, diameter, iconSize, line } of layoutMarkers(stops, markerZoom)) {
       const passive = stop.guidance || stop.busLine;
       const el = document.createElement(passive ? 'div' : 'button');
       if (el instanceof HTMLButtonElement) el.type = 'button';
-      el.setAttribute('aria-label', passive ? stop.name : `Stop near ${stop.name}`);
+      el.setAttribute('aria-label', mapStopLabel(stop));
       if (passive) el.setAttribute('role', 'img');
       Object.assign(el.style, {
         width: stop.guidance ? 'auto' : stop.busLine ? '36px' : '28px',
@@ -91,6 +95,13 @@ export function OpenFreeMap({
           Object.assign(el.style, { backgroundColor: colors.surface, border: '2px solid ' + stop.guidance.color });
         } else el.append(svg);
         if (vehicle) el.append(line);
+      } else if (stop.stationMode) {
+        el.dataset.stationSign = 'true';
+        Object.assign(el.style, {
+          width: '44px', height: '44px', backgroundColor: 'transparent',
+          border: 'none', borderRadius: '9px', boxShadow: 'none',
+        });
+        nextStationHosts.push({ id: stop.id, mode: stop.stationMode, element: el });
       } else el.textContent = stop.busLine ?? 'B';
       if (!passive) el.onclick = (e) => {
         e.stopPropagation();
@@ -98,6 +109,7 @@ export function OpenFreeMap({
       };
       markers.set(stop.id, new Marker({ element: el }).setLngLat(stop.coordinates).addTo(map));
     }
+    setStationHosts(nextStationHosts);
     return () => {
       markers.forEach((marker) => marker.remove());
       markers.clear();
@@ -110,8 +122,12 @@ export function OpenFreeMap({
       const element = marker.getElement();
       if (!(element instanceof HTMLButtonElement)) continue;
       const selected = id === selectedStopId;
-      element.style.border = selected ? `3px solid ${colors.ink}` : `2px solid ${colors.surface}`;
-      element.style.backgroundColor = selected ? colors.accent : colors.bus;
+      if (element.dataset.stationSign) {
+        element.style.boxShadow = selected ? `inset 0 0 0 2px ${colors.ink}` : 'none';
+      } else {
+        element.style.border = selected ? `3px solid ${colors.ink}` : `2px solid ${colors.surface}`;
+        element.style.backgroundColor = selected ? colors.accent : colors.bus;
+      }
       element.setAttribute('aria-pressed', String(selected));
     }
   }, [selectedStopId, stops, status, markerZoom]);
@@ -204,7 +220,8 @@ export function OpenFreeMap({
   return (
     <>
       {status && fallback}
-      <div ref={container} style={{ position: 'absolute', inset: 0, opacity: status && fallback ? 0 : 1 }} />
+      {!status && stationHosts.map(({ id, mode, element }) => createPortal(<StationSign mode={mode} size={32} />, element, id))}
+      <div ref={container} style={{ position: 'absolute', inset: 0, opacity: status && fallback ? 0 : 1, pointerEvents: status && fallback ? 'none' : undefined }} />
       {status && !fallback && <OpenFreeMapStatus message={status} />}
     </>
   );
