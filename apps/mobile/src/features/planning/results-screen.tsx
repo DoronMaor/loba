@@ -101,6 +101,7 @@ export function ResultsScreen() {
                 originId: trip.destination.id, origin: trip.destination.name,
                 destinationId: originId ?? 'current-location',
               })} />
+            <Text style={styles.muted}>Sample routes · Simulated times</Text>
             {completedSearch !== searchKey && <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />}
             {completedSearch === searchKey && !first && (
               <Text accessibilityRole="alert" style={styles.muted}>No routes can arrive by this time. Choose a later arrival.</Text>
@@ -126,6 +127,7 @@ export function ResultsScreen() {
                 }} />
               }>
               <Animated.View entering={morph.entering ? itineraryEnter : undefined} style={styles.cards}>
+                <Text style={styles.muted}>Sample itinerary · Simulated times</Text>
                 <RouteItinerary origin={trip.origin} destination={trip.destination.name} route={selectedRoute} />
               </Animated.View>
             </Screen>

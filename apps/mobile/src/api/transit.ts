@@ -1,3 +1,4 @@
+import { modeSearchTerms, type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
 import { mockApi } from './index';
 
@@ -25,7 +26,7 @@ export type ApproachingBus = {
 
 export type TransitDeparture = (typeof schedule)[number];
 
-export type TransportMode = 'bus' | 'train' | 'lightRail';
+export type { TransportMode } from './transport-mode';
 export type TransitSearchKind = 'lines' | 'stations';
 
 interface Line {
@@ -70,6 +71,11 @@ const stops: Stop[] = [
   { coordinates: [34.8487, 32.0911], id: 'geha-light-rail', name: 'Geha Light Rail', detail: 'Bnei Brak', minutes: 0, number: '9120', mode: 'lightRail', lineIds: ['R1'] },
   { coordinates: [34.7895, 32.0791], id: 'shaul-light-rail', name: 'Sha’ul HaMelekh', detail: 'Tel Aviv', minutes: 10, number: '9210', mode: 'lightRail', lineIds: ['R1'] },
 ];
+
+// Catalog rail fixtures have scheduled departures, not vehicle predictions.
+function sampleRailSchedule(line: string): TransitDeparture[] {
+  return ['20:42', '20:57', '21:12'].map(time => ({ line, time, expected: time, status: 'Scheduled' }));
+}
 
 const vehicles = [
   { id: '1032', next: 'Geha Junction', status: '+5 min', stop: 19, speed: 21, updated: 8 },
@@ -222,8 +228,8 @@ export const transitApi = {
     const filter = query.trim().toLocaleLowerCase();
     if (!filter) return [];
     return searchRecords(kind).filter((entry) => entry.kind === 'lines'
-      ? matches([entry.id, entry.from, entry.to, entry.operator], filter)
-      : matches([entry.name, entry.number, ...entry.lines.map((line) => line.id)], filter));
+      ? matches([entry.id, entry.from, entry.to, entry.operator, modeSearchTerms[entry.mode]], filter)
+      : matches([entry.name, entry.number, modeSearchTerms[entry.mode], ...entry.lines.map((line) => line.id)], filter));
   },
   getRecentSearches(kind: TransitSearchKind): TransitSearchResult[] {
     const records = searchRecords(kind);
@@ -235,7 +241,7 @@ export const transitApi = {
   },
   listLines(query: string) {
     const filter = query.trim().toLowerCase();
-    return lines.filter((line) => [line.id, line.from, line.to].some((text) => text.toLowerCase().includes(filter)));
+    return lines.map(lineResult).filter((line) => matches([line.id, line.from, line.to, line.operator, modeSearchTerms[line.mode]], filter));
   },
   getLine(id: string) {
     const line = lines.find((entry) => entry.id === id);
@@ -244,7 +250,7 @@ export const transitApi = {
       ...lineResult(line),
       stops: lineStops,
       vehicles: line.mode ? [] : vehicles,
-      schedule: line.mode ? schedule.slice(0, 3).map((entry) => ({ ...entry, line: id })) : schedule,
+      schedule: line.mode ? sampleRailSchedule(id) : schedule,
     } : undefined;
   },
   getStation(id: string, opposite = false) {
@@ -254,12 +260,12 @@ export const transitApi = {
     const stationLines = station.lineIds.flatMap((lineId) => lines.filter((line) => line.id === lineId));
     const stationArrivals = station.mode === 'bus'
       ? (opposite ? oppositeArrivals : arrivals).filter((entry) => station.lineIds.includes(entry.line))
-      : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, catchability: 'On time', next: 16 }));
+      : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, catchability: 'Scheduled', next: 21 }));
     return {
       ...station, number,
       arrivals: stationArrivals,
       destinations: station.mode === 'bus' ? (opposite ? oppositeDestinations : destinations) : stationLines.map((line) => ({ name: opposite ? line.from : line.to, detail: station.name, lines: [line.id], minutes: 6 })),
-      schedule: station.mode === 'bus' ? schedule : schedule.slice(0, 3).map((entry) => ({ ...entry, line: station.lineIds[0] })),
+      schedule: station.mode === 'bus' ? schedule : station.lineIds.flatMap(sampleRailSchedule),
     };
   },
 };

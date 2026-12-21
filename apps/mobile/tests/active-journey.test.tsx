@@ -92,7 +92,7 @@ test.each(['recommended', 'fastest', 'direct'])('%s countdown follows the planne
 test('a changed bus does not rename a connecting rail service', async () => {
   const ride = await getJourneyPreview('home', 'recommended');
   const bus = ride!.steps.find((step) => step.kind === 'bus')!;
-  const rail = ride!.steps.find((step) => step.kind === 'rail')!;
+  const rail = ride!.steps.find((step) => step.kind === 'lightRail')!;
   expect(rideStepTitle(bus, '66')).toContain('Board 66');
   expect(rideStepTitle(rail, '66')).toContain('Board R1');
 });
@@ -151,7 +151,7 @@ test('bus and rail exit cues keep the same ride and progress until alighting', a
   const steps = result.current.journey!.steps;
   expect(steps.filter(step => step.action === 'Get off next')).toHaveLength(0);
   const rides = steps.filter(step => step.action === 'Enjoy the ride');
-  expect(rides.map(step => step.kind)).toEqual(['bus', 'rail']);
+  expect(rides.map(step => step.kind)).toEqual(['bus', 'lightRail']);
   for (const ride of rides) {
     const index = steps.indexOf(ride);
     const advance = index - result.current.currentStepIndex;

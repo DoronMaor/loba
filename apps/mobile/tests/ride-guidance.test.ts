@@ -39,9 +39,9 @@ test('waiting, riding, and getting off focus on the relevant vehicle and stop', 
   expect(ride.markers[1].name).toContain('Weizmann Institute');
   expect(ride.markers[1].coordinates).toEqual(ride.step.coordinates);
 
-  const rail = guidance('ride-rail', 'live', '66');
-  expect(rail.icon).toBe('rail');
-  expect(rail.markers[0].guidance?.label).toBe('Rail R1');
+  const rail = guidance('ride-lightRail', 'live', '66');
+  expect(rail.icon).toBe('lightRail');
+  expect(rail.markers[0].guidance?.label).toBe('Light rail R1');
   expect(rail.detail).toContain('Science Park');
 });
 
@@ -51,7 +51,7 @@ test('private steps and degraded feeds never show an unrelated vehicle', async (
   expect(guidance('private').markers[0].guidance?.label).toBe('Pickup');
   for (const feed of ['scheduled', 'stale'] as const) {
     expect(guidance('board-bus', feed).markers.map((m) => m.id)).toEqual(['target']);
-    expect(guidance('ride-rail', feed).markers.map((m) => m.id)).toEqual(['target']);
+    expect(guidance('ride-lightRail', feed).markers.map((m) => m.id)).toEqual(['target']);
   }
 });
 
@@ -63,7 +63,7 @@ test('Home retains the whole route while focusing a preview without a live vehic
     journeyMap(steps, current, trip.origin, undefined, 'live', 390, 380, preview);
   const preview = map(0, bus);
   const segments = preview.route.sources.itinerary.data.features;
-  expect(segments.some(({ properties }) => properties.muted && properties.kind === 'rail')).toBe(true);
+  expect(segments.some(({ properties }) => properties.muted && properties.kind === 'lightRail')).toBe(true);
   const active = segments.at(-1)!.properties;
   expect(active).toMatchObject({ muted: false, kind: 'bus', color: colors.bus, width: 13, outlineWidth: 19 });
   for (const { properties } of segments.filter(({ properties }) => properties.muted)) {
@@ -89,7 +89,7 @@ test.each([['home', 'home'], ['work', 'work'], ['azrieli', 'flag']])(
   },
 );
 
-test.each(['bus', 'rail'])('the %s exit cue keeps the same highlighted route', async kind => {
+test.each(['bus', 'lightRail'])('the %s exit cue keeps the same highlighted route', async kind => {
   const { steps, trip } = (await getJourneyPreview('home', 'recommended'))!;
   const index = steps.findIndex(step => step.kind === kind && step.action === 'Enjoy the ride');
   const before = journeyMap(steps, index, trip.origin, undefined, 'live', 390, 380);

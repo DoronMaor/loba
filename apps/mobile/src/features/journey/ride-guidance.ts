@@ -1,3 +1,4 @@
+import { isRail, transportLabels, type TransportMode } from '@/api/transport-mode';
 import { coordsFor, type JourneyFeedStatus, type JourneyStep } from '@/api/journey';
 import { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop } from '@/features/home/open-free-map-config';
@@ -19,9 +20,9 @@ function between(a: Point, b: Point, fraction: number): Point {
   return [a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction];
 }
 
-function marker(id: string, coordinates: Point, label: string, name: string, color: string): MapStop {
+function marker(id: string, coordinates: Point, label: string, name: string, color: string, vehicleIcon?: TransportMode): MapStop {
   const icon = id === 'start' ? 'walk' : label === 'Transfer' ? 'swap' : label === 'Pickup' ? 'car'
-    : label === 'Destination' ? 'check' : id === 'vehicle' ? (label.startsWith('Rail') ? 'rail' : 'bus') : 'pin';
+    : label === 'Destination' ? 'check' : vehicleIcon ?? 'pin';
   return { id, name, coordinates, guidance: { label, color, icon } };
 }
 
@@ -32,10 +33,10 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
   const previous = steps[index - 1];
   const next = steps[index + 1];
   const line = step.kind === 'bus' ? reroute ?? step.line : step.line;
-  const transit = step.kind === 'bus' || step.kind === 'rail';
+  const transit = step.kind === 'bus' || isRail(step.kind) ? step.kind : undefined;
   const walking = step.kind === 'walk' || step.kind === 'transfer';
-  const color = step.kind === 'rail' ? colors.rail : transit ? colors.bus : colors.accent;
-  const service = (step.kind === 'rail' ? 'Rail ' : 'Bus ') + line;
+  const color = isRail(step.kind) ? colors.rail : transit ? colors.bus : colors.accent;
+  const service = transit ? transportLabels[transit] + ' ' + line : '';
   const markers: MapStop[] = [];
   let start = previous?.coordinates ?? coordsFor(origin);
   let end = step.coordinates;
@@ -77,7 +78,7 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
       target = 'Get off here';
       vehicle = between(start, end, alight ? 0.9 : 0.35);
     }
-    if (feed === 'live' && vehicle) markers.push(marker('vehicle', vehicle, service, 'Simulated ' + service, color));
+    if (feed === 'live' && vehicle) markers.push(marker('vehicle', vehicle, service, 'Simulated ' + service, color, transit));
   }
   markers.push(marker('target', end, target, target + ' · ' + (step.kind === 'private' ? title : step.stopName), color));
 
@@ -88,7 +89,7 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
     Math.max(90, height - 90) * Math.cos(center[1] * Math.PI / 180) / Math.max(dy, 0.00001));
   const zoom = Math.min(17.5, Math.log2(scale * 360 / 512));
   const coordinates = walking ? [start, [start[0], end[1]] as Point, end] : [start, end];
-  const kind = step.kind === 'rail' ? 'rail' : step.kind === 'bus' ? 'bus' : 'footpath';
+  const kind = transit ?? 'footpath';
   const route = dx + dy > 0 ? createRouteMapStyle([{ kind, coordinates }]) : undefined;
   return { markers, route, center, zoom, title, detail, line };
 }
@@ -102,7 +103,7 @@ export function journeyMap(steps: JourneyStep[], current: number, origin: string
   const legs = steps.flatMap((step, i) => {
     const start = points[i], end = points[i + 1];
     if (start[0] === end[0] && start[1] === end[1]) return [];
-    const kind = step.kind === 'bus' || step.kind === 'rail' || step.kind === 'private' ? step.kind : 'footpath' as const;
+    const kind = step.kind === 'bus' || isRail(step.kind) || step.kind === 'private' ? step.kind : 'footpath' as const;
     const coordinates = kind === 'footpath' ? [start, [start[0], end[1]] as Point, end] : [start, end];
     return [{ kind, coordinates, muted: true }];
   });

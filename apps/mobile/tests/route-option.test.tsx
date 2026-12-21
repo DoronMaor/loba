@@ -20,7 +20,7 @@ test('a pickup counts toward reaching the bus and the selected summary is read-o
   expect(screen.getByText('Bus at 9:54')).toBeVisible();
   expect(screen.getByText(/14 min to reach the stop/)).toBeVisible();
   expect(screen.getByText(/1 transfer/)).toBeVisible();
-  expect(screen.getByText('R1')).toBeVisible();
+  expect(screen.getByText('RE1')).toBeVisible();
   expect(screen.queryByRole('button')).toBeNull();
 });
 

@@ -1,3 +1,4 @@
+import { isRail, transportLabels } from '@/api/transport-mode';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import type { PreviewRoute } from '@/api/planning';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -19,6 +20,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
   const tight = route.nextBusMinutes < access;
   const bus = route.legs.find((leg) => leg.kind === 'bus');
   const boarding = bus && 'boardAt' in bus ? 'Bus at ' + bus.boardAt : 'Bus in ' + route.nextBusMinutes + ' min';
+  const connection = route.legs.find(leg => isRail(leg.kind))?.kind;
   const transfers = route.transferLine ? '1 transfer' : 'No transfers';
   const steps = route.legs.filter((leg) => leg.kind !== 'transfer');
   const warning = tight
@@ -46,7 +48,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
           <View key={index} style={styles.step}>
             {index > 0 && <Text style={styles.separator}>{I18nManager.isRTL ? '‹' : '›'}</Text>}
             {'line' in leg ? (
-              <View style={[styles.badge, leg.kind === 'rail' && styles.rail]}>
+              <View style={[styles.badge, isRail(leg.kind) && styles.rail]}>
                 <Icon name={leg.kind} size={17} color={colors.white} />
                 <Text style={styles.line}>{leg.line}</Text>
               </View>
@@ -63,7 +65,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
       </View>
       <View style={styles.row}>
         <Text style={[styles.note, tight && styles.caution]}>{boarding}</Text>
-        <Text style={styles.note}>{transfers}</Text>
+        <Text style={styles.note}>{transfers}{connection && isRail(connection) ? ' · ' + transportLabels[connection] : ''}</Text>
       </View>
       {!!warning && <Text style={[styles.warning, tight && styles.caution]}>{warning}</Text>}
     </>
@@ -71,7 +73,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
   const style = [styles.card, recommended && styles.primary];
   const label = [
     route.name, route.minutes + ' minutes', 'Depart ' + departuresAt + (overnight && arriveBy ? ' previous day' : ''), 'Arrive ' + route.arrivalAt + (overnight && !arriveBy ? ' next day' : ''),
-    ...steps.map((leg) => 'line' in leg ? leg.kind + ' ' + leg.line : leg.label),
+    ...steps.map((leg) => 'line' in leg ? transportLabels[leg.kind] + ' ' + leg.line : leg.label),
     transfers, boarding, comparison, warning,
   ].filter(Boolean).join('. ');
   return onSelect ? (

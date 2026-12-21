@@ -14,7 +14,7 @@ import { FeedbackPressable } from '@/components/feedback-pressable';
 import { transitApi } from '@/api/transit';
 import { TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { transportLabels } from './transit-search-screen';
+import { transportLabels } from '@/api/transport-mode';
 
 const tabs = ['Stops', 'Departures', 'Vehicles'] as const;
 type Tab = (typeof tabs)[number];
@@ -64,19 +64,20 @@ export function LineScreen() {
       </Animated.View>
       <View style={styles.headingRow}>
         <View style={[styles.badge, { backgroundColor: color }]}>
-          <Icon name={line.mode === 'bus' ? 'bus' : 'rail'} size={20} color={colors.white} />
+          <Icon name={line.mode} size={20} color={colors.white} />
           <Text style={styles.number}>{line.id}</Text>
         </View>
         <View style={styles.stopName}>
           <Text accessibilityRole="header" style={styles.title}>{personal ? personal.stops[personal.stops.length - 1] : destination}</Text>
           <Text style={styles.muted}>{personal ? `${transportLabels[line.mode]} · ${personal.stops.length} stops` :
-            `From ${reverse ? line.to : line.from} · ${line.operator} · ${stops.length} stops`}</Text>
+            `From ${reverse ? line.to : line.from} · ${line.operator} · ${transportLabels[line.mode]} · ${stops.length} stops`}</Text>
         </View>
         {!personal && <FeedbackPressable accessibilityRole="button" accessibilityLabel="Reverse direction" style={styles.direction}
           onPress={() => { setReverse(!reverse); setSelectedStopId(undefined); }}>
           <Icon name="swap" size={20} />
         </FeedbackPressable>}
       </View>
+      <Text style={styles.muted}>Sample service · Simulated times</Text>
       {ride && browse && <Text style={styles.muted}>This service has different stops from your planned ride.</Text>}
       {personal && <LineRide ride={personal} color={color} />}
       {ride && <FeedbackPressable accessibilityRole="button" style={styles.toggle}

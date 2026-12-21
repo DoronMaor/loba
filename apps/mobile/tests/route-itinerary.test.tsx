@@ -22,7 +22,7 @@ test('the timeline shows both services, transfer guidance and the scheduled star
   expect(screen.getAllByText('Board at')).toHaveLength(2);
   expect(screen.getAllByText('Get off at')).toHaveLength(2);
   expect(screen.getByText(/6 min transfer/)).toBeVisible();
-  await fireEvent.press(screen.getByRole('button', { name: /Rail R1/ }));
+  await fireEvent.press(screen.getByRole('button', { name: /Light rail R1/ }));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/lines/[id]', params: { id: 'R1', routeId: 'recommended', departure: String(routes[0].departure), pickup: '0' } });
 });
 

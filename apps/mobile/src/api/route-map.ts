@@ -1,10 +1,11 @@
+import { type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
 import type { StyleSpecification } from 'maplibre-gl';
 import type { PreviewRoute } from './planning';
 import { transitApi } from './transit';
 
 export const routeColors = {
-  rail: colors.rail, footpath: colors.accent, private: colors.ink, walk: colors.inkSubtle, bus: colors.bus,
+  lightRail: colors.rail, train: colors.rail, footpath: colors.accent, private: colors.ink, walk: colors.inkSubtle, bus: colors.bus,
 };
 
 export const routeMapCenter: [number, number] = [34.8113, 31.8928];
@@ -35,7 +36,7 @@ export function getSampleRouteBuses(route: PreviewRoute, mapStyle: ReturnType<ty
   });
 }
 
-export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] | { kind: 'walk' | 'footpath' | 'bus' | 'rail' | 'private'; coordinates: [number, number][]; muted?: boolean })[]) {
+export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] | { kind: 'walk' | 'footpath' | TransportMode | 'private'; coordinates: [number, number][]; muted?: boolean })[]) {
   function toCoordinates(path: string): [number, number][] {
     const points = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
     return Array.from({ length: Math.floor(points.length / 2) }, (_, index) => [

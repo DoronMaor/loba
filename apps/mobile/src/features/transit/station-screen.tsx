@@ -11,7 +11,7 @@ import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { transportLabels } from './transit-search-screen';
+import { transportLabels } from '@/api/transport-mode';
 
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -72,7 +72,7 @@ export function StationScreen() {
   return (
     <TransitMapScreen kind="stop" favorite={saved} onFavorite={() => setSaved(!saved)} map={
         <View style={styles.mapFocus} accessible accessibilityLabel={'Map centered on ' + station.name}>
-          <View style={styles.halo}><View style={styles.stopMarker}>{station.mode === 'bus' ? <BusStopSign size={34} /> : <Icon name="locate" size={24} color={colors.accent} />}</View></View>
+          <View style={styles.halo}><View style={styles.stopMarker}>{station.mode === 'bus' ? <BusStopSign size={34} /> : <Icon name={station.mode} size={24} color={colors.rail} />}</View></View>
         </View>
       }>
           <View style={styles.headingRow}>
@@ -85,6 +85,7 @@ export function StationScreen() {
               <Text style={styles.numberText}>{opposite ? 'Original stop' : 'Opposite stop'} ⇄</Text>
             </FeedbackPressable>
           </View>
+          <Text style={styles.muted}>Sample station · Simulated times</Text>
           {showNumber && <Animated.Text entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.stopInfo}>Stop number {station.number}</Animated.Text>}
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
@@ -92,7 +93,7 @@ export function StationScreen() {
             {station.arrivals.map((arrival) => (
               <FeedbackPressable key={arrival.line} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line } })} style={styles.arrival}>
                 <View style={styles.headingRow}>
-                  <Text style={styles.line}>{arrival.line}</Text>
+                  <Text style={[styles.line, { backgroundColor: station.mode === 'bus' ? colors.bus : colors.rail }]}>{arrival.line}</Text>
                   <View style={styles.arrivalDestination}><Text style={styles.arrivalTitle}>{arrival.name}</Text><Text style={styles.muted}>{arrival.via}</Text></View>
                   <Text style={styles.minutes}>{arrival.minutes}m</Text>
                 </View>
@@ -137,7 +138,7 @@ const styles = StyleSheet.create({
   arrival: { borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceMuted, padding: 11, gap: 9 },
   arrivalDestination: { flex: 1, gap: 3 },
   arrivalTitle: { color: colors.ink, fontWeight: '800', fontSize: 14 },
-  line: { color: colors.accent, backgroundColor: colors.accentSoft, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, overflow: 'hidden', fontWeight: '800' },
+  line: { color: colors.white, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, overflow: 'hidden', fontWeight: '800' },
   minutes: { color: colors.ink, fontWeight: '800', fontSize: 19 },
   amber: { color: colors.warning, fontSize: 12 },
   green: { color: colors.accent, fontSize: 12, fontWeight: '700' },

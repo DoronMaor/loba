@@ -1,9 +1,10 @@
+import { isRail, type TransportMode } from '@/api/transport-mode';
 import { clock, currentMinute, minute, type TripTime } from './trip-time';
 import { mockApi } from './index';
 
 export type RouteLeg =
   | { kind: 'walk' | 'transfer' | 'private'; label: string; duration: number }
-  | { kind: 'bus' | 'rail'; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops: number };
+  | { kind: TransportMode; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops: number };
 
 export interface PreviewRoute {
   id: 'recommended' | 'fastest' | 'direct';
@@ -21,7 +22,7 @@ export interface PreviewRoute {
   departuresAt: string;
   arrivalAt: string;
   legs: RouteLeg[];
-  geometry: { path: string; kind: 'bus' | 'rail' | 'walk' }[];
+  geometry: { path: string; kind: TransportMode | 'walk' }[];
 }
 
 export interface RouteRequest {
@@ -32,8 +33,8 @@ export interface RouteRequest {
 }
 
 const candidates = [
-  { id: 'recommended', name: 'Recommended', duration: 34, line: '51', departure: 6, missed: 8, rail: 'R1', busMinutes: 11, railMinutes: 8 },
-  { id: 'fastest', name: 'Fastest', duration: 29, line: '66', departure: 3, missed: 11, rail: 'R1', busMinutes: 9, railMinutes: 8 },
+  { id: 'recommended', name: 'Recommended', duration: 34, line: '51', departure: 6, missed: 8, rail: { kind: 'lightRail', line: 'R1' }, busMinutes: 11, railMinutes: 8 },
+  { id: 'fastest', name: 'Fastest', duration: 29, line: '66', departure: 3, missed: 11, rail: { kind: 'train', line: 'RE1' }, busMinutes: 9, railMinutes: 8 },
   { id: 'direct', name: 'Direct', duration: 42, line: '51', departure: 9, missed: 8, rail: undefined, busMinutes: 30, railMinutes: 0 },
 ] as const;
 
@@ -57,7 +58,7 @@ function buildRoutes(request: RouteRequest): PreviewRoute[] {
     });
     if (candidate.rail) {
       legs.push({ kind: 'transfer', duration: transfer, label: `${transfer} min transfer · Walk to platform` }, {
-        kind: 'rail', line: candidate.rail, minutes: candidate.railMinutes, stops: 3,
+        kind: candidate.rail.kind, line: candidate.rail.line, minutes: candidate.railMinutes, stops: 3,
         from: 'Rehovot Train Station', to: 'Science Park',
         boardTime: departure + (alight + transfer) * minute, boardAt: time(alight + transfer), alightAt: time(alight + transfer + candidate.railMinutes),
       });
@@ -68,9 +69,9 @@ function buildRoutes(request: RouteRequest): PreviewRoute[] {
       departure, arrival: departure + minutes * minute, departuresAt: time(0),
       id: candidate.id, name: candidate.name, minutes, line: candidate.line,
       nextBusMinutes: board, missedBusDelayMinutes: candidate.missed,
-      transferLine: candidate.rail, walkMinutes: 4, pickupMinutes, dropoffMinutes, arrivalAt: time(minutes), legs,
+      transferLine: candidate.rail?.line, walkMinutes: 4, pickupMinutes, dropoffMinutes, arrivalAt: time(minutes), legs,
       geometry: candidate.rail
-        ? [{ kind: 'bus', path: 'M292 69 251 110 197 111 165 150' }, { kind: 'walk', path: 'M165 150 143 172' }, { kind: 'rail', path: 'M143 172 88 173 53 216' }]
+        ? [{ kind: 'bus', path: 'M292 69 251 110 197 111 165 150' }, { kind: 'walk', path: 'M165 150 143 172' }, { kind: candidate.rail.kind, path: 'M143 172 88 173 53 216' }]
         : [{ kind: 'bus', path: 'M292 69 251 110 197 111 143 172 53 216' }],
     };
   });
@@ -86,6 +87,7 @@ const busStops = [
 const plannedStops: Record<string, string[]> = {
   '51': busStops,
   '66': [...busStops.slice(0, 9), 'North Gate', 'Science Park'],
+  RE1: ['South Terminal', 'Rehovot Train Station', 'North Gate', 'Mada Street', 'Science Park', 'East Terminal'],
   R1: ['Rehovot Center', 'Rehovot Train Station', 'North Campus', 'Mada Street', 'Science Park', 'East Terminal'],
 };
 
@@ -101,7 +103,7 @@ export function getLineRide({ id, routeId, departure, pickup }: LineParams) {
   if (!route) return;
   const leg = route.legs.find((item) => 'line' in item && item.line === id);
   if (!leg || !('line' in leg)) return;
-  const rail = route.legs.find((item) => item.kind === 'rail');
+  const rail = route.legs.find((item) => isRail(item.kind));
   const transfer = route.legs.find((item) => item.kind === 'transfer');
   const connection = leg.kind === 'bus' && rail && 'line' in rail && transfer && 'duration' in transfer
     ? { line: rail.line, from: rail.from, minutes: transfer.duration, at: rail.boardAt } : undefined;

@@ -1,10 +1,10 @@
+import { transportLabels } from '@/api/transport-mode';
 import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
 import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 import { useMorph } from '@/animations/use-morph';
 import { colors, radii, typography } from '@/theme';
 import { transitApi, type TransitSearchKind, type TransitSearchResult, type TransportMode } from '@/api/transit';
@@ -18,16 +18,10 @@ const tabs = [
   { id: 'stations', label: 'Stations' },
 ] as const;
 
-export const transportLabels = { bus: 'Bus', train: 'Train', lightRail: 'Light rail' };
 
 function TransportIcon({ mode }: { mode: TransportMode }) {
   if (mode === 'bus') return <BusStopSign size={25} />;
-  return (
-    <Svg width={24} height={24} viewBox="0 0 24 24">
-      <Path d={mode === 'lightRail' ? 'm9 3 3-2 3 2m-3 0v3' : 'M9 4h6'} fill="none" stroke={colors.inkMuted} strokeWidth={1.65} strokeLinecap="round" />
-      <Path d="M6 10a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v7a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Zm0 3h12m-9 6-2 3m8-3 2 3m-8-6h.1m5.9 0h.1" fill="none" stroke={colors.inkMuted} strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
+  return <Icon name={mode} size={24} color={colors.rail} />;
 }
 
 const entryKey = (entry: TransitSearchResult) => entry.id;
@@ -85,6 +79,7 @@ export function TransitSearchScreen() {
 
   return (
     <Screen title="Search" scroll={false} contentStyle={styles.page}>
+      <Text style={styles.secondary}>Sample lines and stations</Text>
       <View style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => (
             <FeedbackPressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: tab.id === kind }} onPress={() => setKind(tab.id)} style={[styles.tab, tab.id === kind && styles.activeTab]}>

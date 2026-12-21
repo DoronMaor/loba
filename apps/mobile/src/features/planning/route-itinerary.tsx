@@ -1,3 +1,4 @@
+import { isRail, transportLabels } from '@/api/transport-mode';
 import { router } from 'expo-router';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import type { PreviewRoute, RouteLeg } from '@/api/planning';
@@ -33,9 +34,9 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
 }
 
 function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
-  const rail = leg.kind === 'rail';
+  const rail = isRail(leg.kind);
   const color = rail ? colors.rail : colors.bus;
-  const service = rail ? 'Rail' : 'Bus';
+  const service = transportLabels[leg.kind];
   return (
     <>
       <Stop endpoint="board" action="Board at" name={leg.from} time={leg.boardAt} color={color} />
@@ -53,7 +54,7 @@ function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
             <Icon name={leg.kind} size={17} color={colors.white} />
             <Text style={styles.lineName}>{leg.line}</Text>
           </View>
-          <Text style={styles.rideTime}>{leg.minutes} min · {leg.stops} stops</Text>
+          <Text style={styles.rideTime}>{service} · {leg.minutes} min · {leg.stops} stops</Text>
           <Text style={styles.chevron}>{I18nManager.isRTL ? '‹' : '›'}</Text>
         </FeedbackPressable>
       </View>

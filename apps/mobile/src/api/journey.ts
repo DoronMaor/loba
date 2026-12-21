@@ -1,3 +1,4 @@
+import { type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
 import { clock, minute } from './trip-time';
 import { getPreviewRoute, type PreviewRoute, type RouteRequest } from './planning';
@@ -21,7 +22,7 @@ export interface JourneyStep {
   line?: string;
   stops?: number;
   alightAt?: string;
-  kind: 'walk' | 'private' | 'bus' | 'rail' | 'transfer' | 'arrived';
+  kind: 'walk' | 'private' | TransportMode | 'transfer' | 'arrived';
   minutes: number;
   coordinates: [number, number];
 }

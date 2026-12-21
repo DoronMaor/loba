@@ -17,7 +17,7 @@ test('the selected itinerary supplies the geometry for the offline map', async (
     features: [
       { properties: { kind: 'bus' } },
       { properties: { kind: 'walk' } },
-      { properties: { kind: 'rail' } },
+      { properties: { kind: 'lightRail' } },
     ],
   });
 });
@@ -40,14 +40,14 @@ test('line geometry with fewer than two points is omitted from the map source', 
   const valid: [number, number][] = [[34.85, 32.09], [34.86, 32.10]];
   const style = createRouteMapStyle([
     { kind: 'bus', coordinates: singleStop },
-    { kind: 'rail', coordinates: [] },
+    { kind: 'lightRail', coordinates: [] },
     { kind: 'walk', path: 'M37 207' },
-    { kind: 'rail', coordinates: valid, muted: true },
+    { kind: 'lightRail', coordinates: valid, muted: true },
   ]);
 
   expect(style.sources.itinerary.data.features).toEqual([
     expect.objectContaining({
-      properties: expect.objectContaining({ kind: 'rail', muted: true }),
+      properties: expect.objectContaining({ kind: 'lightRail', muted: true }),
       geometry: { type: 'LineString', coordinates: valid },
     }),
   ]);

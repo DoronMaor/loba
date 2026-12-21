@@ -60,3 +60,11 @@ test('swapping exposes a loading state until the new route choices arrive', asyn
   expect(screen.queryByLabelText('Finding routes')).toBeNull();
   expect(route()).toBeVisible();
 });
+
+test('route comparison distinguishes bus, train and light rail in the rider-facing results', async () => {
+  await render(<ResultsScreen />);
+  expect(await screen.findByRole('button', { name: /^Recommended.*Bus 51.*Light rail R1/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Fastest.*Bus 66.*Train RE1/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Direct.*Bus 51.*No transfers/ })).toBeVisible();
+  expect(screen.getByText('Sample routes · Simulated times')).toBeVisible();
+});

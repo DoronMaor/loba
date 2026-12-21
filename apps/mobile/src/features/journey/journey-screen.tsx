@@ -1,3 +1,4 @@
+import { isRail, transportLabels } from '@/api/transport-mode';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -124,7 +125,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
       <StatusBar barStyle="light-content" />
       <ScrollView key={mode} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Wordmark size={24} />
+          <View><Wordmark size={24} /><Text style={styles.meta}>Sample ride</Text></View>
           <View style={styles.arrival}>
             <Text style={styles.time}>Arrive {scenario.arrival}</Text>
             <Text style={styles.meta}>{remainingMinutes} min remaining</Text>
@@ -140,10 +141,10 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
               <View accessible accessibilityLiveRegion="polite" style={styles.instructions}>
                 <Text accessibilityRole="header" style={styles.heading}>{activeStep.action}</Text>
                 <Text style={styles.place}>{activeStep.action === 'Enjoy the ride' ? 'Get off at ' : ''}{activeStep.stopName}</Text>
-                {line && (
-                  <View style={[styles.badge, activeStep.kind === 'rail' && styles.rail]}>
-                    <Icon name={activeStep.kind === 'rail' ? 'rail' : 'bus'} size={18} color={colors.white} />
-                    <Text style={styles.service}>{line}</Text>
+                {line && (activeStep.kind === 'bus' || isRail(activeStep.kind)) && (
+                  <View style={[styles.badge, isRail(activeStep.kind) && styles.rail]}>
+                    <Icon name={activeStep.kind} size={18} color={colors.white} />
+                    <Text style={styles.service}>{transportLabels[activeStep.kind]} {line}</Text>
                   </View>
                 )}
                 <Text style={styles.caption}>{activeStep.action === 'Enjoy the ride'

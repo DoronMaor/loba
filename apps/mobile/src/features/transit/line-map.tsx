@@ -24,7 +24,7 @@ export function LineMap({ line, ride, reverse, selectedId }: {
     const stops = ride ? ride.stops.map((name) => ({ name, id: name, coordinates: coordsFor(name) }))
       : reverse ? [...line.stops].reverse() : line.stops;
     const points = stops.map((stop) => stop.coordinates);
-    const kind = line.mode === 'bus' ? 'bus' : 'rail';
+    const kind = line.mode;
     const color = kind === 'bus' ? colors.bus : colors.rail;
     const start = ride?.board ?? 0;
     const end = ride?.exit ?? stops.length - 1;
