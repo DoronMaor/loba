@@ -37,7 +37,8 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   for (const field of ['origin', 'destination']) {
     for (const slot of ['home', 'work']) {
       const placeholder = screen.getByTestId(`${field}-unset-${slot}`);
-      expect(placeholder).toHaveStyle({ width: 44, height: 44, borderRadius: 22, borderStyle: 'dashed' });
+      expect(placeholder).toHaveStyle({ width: 36, height: 36, minHeight: 36, borderRadius: 18, borderStyle: 'dashed' });
+      expect(placeholder).toHaveProp('hitSlop', 4);
       expect(placeholder).not.toHaveTextContent(/Home|Work/);
     }
   }
@@ -52,7 +53,8 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
   expect(screen.getByTestId('origin-home')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
   expect(screen.getByTestId('origin-home')).not.toHaveTextContent('Home');
-  expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, borderColor: colors.surfaceMuted });
+  expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 36, height: 36, minHeight: 36, borderRadius: 18, backgroundColor: colors.bg, borderColor: colors.surfaceMuted });
+  expect(screen.getByTestId('destination-home')).toHaveProp('hitSlop', 4);
   expect(button('Find routes')).toBeDisabled();
 
   expect(button(/Use Home for destination/)).toBeVisible();
