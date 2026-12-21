@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { RideNavigationMark } from './ride-navigation-mark';
 
 export function PlanningViewport({ children, neutral = false }: { children: ReactNode; neutral?: boolean }) {
   const { width } = useWindowDimensions();
@@ -29,9 +30,13 @@ export function PlanningTop({ children, inline = false, style }: { children: Rea
   return <View style={[styles.top, { top: inline ? undefined : top + 16 }, inline && styles.inlineTop, inline && { marginTop: top + 3 }, style]}>{children}</View>;
 }
 
-export function PlanningButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+export function PlanningButton({ label, onPress, disabled, showNavigationMark }: {
+  label: string; onPress: () => void; disabled?: boolean; showNavigationMark?: boolean;
+}) {
   return (
-    <FeedbackPressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={[styles.button, disabled && styles.disabledButton]}>
+    <FeedbackPressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+      style={[styles.button, showNavigationMark && styles.navigationButton, disabled && styles.disabledButton]}>
+      {showNavigationMark && <RideNavigationMark color={disabled ? colors.inkMuted : colors.brandGreen} />}
       <Text style={[styles.buttonText, disabled && styles.disabledButtonText]}>{label}</Text>
     </FeedbackPressable>
   );
@@ -88,6 +93,7 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: radii.lg, backgroundColor: colors.surface, minHeight: 50, paddingHorizontal: 14, gap: 10 },
   inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
   button: buttons.primary,
+  navigationButton: { flexDirection: 'row', gap: 9 },
   buttonText: typography.buttonLabel,
   disabledButton: { backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.borderSoft },
   disabledButtonText: { color: colors.inkMuted },

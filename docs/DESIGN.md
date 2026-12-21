@@ -37,7 +37,7 @@ The design chat records 18 screen families, including provisional approval for r
 | Screen family | Interaction to preserve |
 | --- | --- |
 | Home / live map | Calm live map and circular New Ride control. Place the selected stop preview above the Home actions with View stop in the header. Show approaching buses with route segments from their positions to the stop. Selecting a bus shows its destination, scheduled and expected departure from the stop, and delay status in the preview area. Label simulated tracking on the sample map. Tapping the map outside the card dismisses it and clears the bus overlay. |
-| New Ride | A short entry flow with a shared From and To picker and a floating back button. Back returns from map selection to the picker and from the picker to the form, keeping selections. A labeled Search chip expands into a focused text field above the suggestions. Default the origin to Current location and offer it as a shortcut chip in the From picker. Show Find routes in its disabled style until the rider selects a destination. |
+| New Ride | A short entry flow with a shared From and To picker and a floating back button. Back returns from map selection to the picker and from the picker to the form, keeping selections. A labeled Search chip expands into a focused text field above the suggestions. Default the origin to Current location and offer it as a shortcut chip in the From picker. Use the Start ride navigation mark on Find routes, brand green when enabled and muted until the rider selects a destination. |
 | Private ride integration | Model a pickup or drop-off as a journey leg |
 | Route results | Compare realistic alternatives and show the trade-offs |
 | Route details | Show the legs, timing, and transfer guidance |

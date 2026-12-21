@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, StyleSheet, Text } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { playHaptic } from '@/components/selection-feedback';
 import { useActiveJourney, type StartJourneyParams } from '@/features/journey/active-journey-context';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { colors, radii, typography } from '@/theme';
+import { RideNavigationMark } from './ride-navigation-mark';
 
 export function StartRideButton({ params }: { params: StartJourneyParams }) {
   const { startJourney } = useActiveJourney();
@@ -49,9 +49,7 @@ export function StartRideButton({ params }: { params: StartJourneyParams }) {
         style={styles.button}
       >
         {busy && reducedMotion === false ? <ActivityIndicator color={colors.brandGreen} style={styles.indicator} /> : (
-          <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
-            <Path opacity={busy ? 0.55 : 1} d="M21 3 3 11l8 2 2 8Z" fill={colors.brandGreen} stroke={colors.brandGreen} strokeWidth={2} strokeLinejoin="round" />
-          </Svg>
+          <RideNavigationMark opacity={busy ? 0.55 : 1} />
         )}
         <Text style={styles.label}>{busy ? 'Starting ride…' : 'Start ride'}</Text>
       </FeedbackPressable>

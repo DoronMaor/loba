@@ -194,7 +194,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               <SavedPlaceShortcuts field="destination" selectedId={destination?.id} onSelect={(label) => shortcut(label, 'destination')} />
             </PrivateRideControl>
             <PlanningButton
-              label="Find routes  →"
+              label="Find routes"
+              showNavigationMark
               disabled={!destination}
               onPress={() => {
                 if (!destination) return;
