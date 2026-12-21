@@ -223,22 +223,26 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         <FormScroll key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
             <View style={styles.row}><Text accessibilityRole="header" style={styles.heading}>New ride</Text></View>
-            <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
-              <Text style={styles.label}>FROM</Text>
-              <View style={styles.originValue}>
-                {origin.id === currentLocation.id && <Icon name="locate" size={17} color={colors.accent} />}
-                <Text style={styles.value}>{origin.name}</Text>
-              </View>
-            </FeedbackPressable>
-            <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
-              <SavedPlaceShortcuts field="origin" iconOnly saved={saved} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')}
-                setup={(slot) => beginSetup(slot, 'origin')} />
-            </PrivateRideControl>
-            <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>TO</Text><Text style={styles.value}>{destination?.name ?? 'Where to?'}</Text></FeedbackPressable>
-            <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
-              <SavedPlaceShortcuts field="destination" iconOnly saved={saved} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')}
-                setup={(slot) => beginSetup(slot, 'destination')} />
-            </PrivateRideControl>
+            <View testID="new-ride-origin-group" style={styles.endpointGroup}>
+              <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
+                <Text style={styles.label}>FROM</Text>
+                <View style={styles.originValue}>
+                  {origin.id === currentLocation.id && <Icon name="locate" size={17} color={colors.accent} />}
+                  <Text style={styles.value}>{origin.name}</Text>
+                </View>
+              </FeedbackPressable>
+              <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
+                <SavedPlaceShortcuts field="origin" iconOnly saved={saved} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')}
+                  setup={(slot) => beginSetup(slot, 'origin')} />
+              </PrivateRideControl>
+            </View>
+            <View testID="new-ride-destination-group" style={styles.endpointGroup}>
+              <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>TO</Text><Text style={styles.value}>{destination?.name ?? 'Where to?'}</Text></FeedbackPressable>
+              <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
+                <SavedPlaceShortcuts field="destination" iconOnly saved={saved} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')}
+                  setup={(slot) => beginSetup(slot, 'destination')} />
+              </PrivateRideControl>
+            </View>
             <PlanningButton
               label="Find routes"
               showNavigationMark
@@ -327,6 +331,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   heading: { fontSize: 26, fontWeight: '800', color: colors.ink },
   close: { fontSize: 30, color: colors.ink },
+  endpointGroup: { gap: 4 },
   field: { borderRadius: 14, backgroundColor: colors.surfaceMuted, padding: 12, gap: 5 },
   label: { fontSize: 11, fontWeight: '700', color: colors.inkSubtle },
   value: { fontSize: 15, fontWeight: '700', color: colors.ink },

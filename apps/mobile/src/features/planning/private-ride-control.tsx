@@ -1,5 +1,5 @@
 import { colors } from '@/theme';
-import { rideChipHeight, rideChipTouchSize } from './ride-chip-metrics';
+import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -136,7 +136,7 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
 const styles = StyleSheet.create({
   group: { gap: 0 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
-  target: { minHeight: rideChipTouchSize, minWidth: rideChipTouchSize, justifyContent: 'center', alignItems: 'center' },
+  target: { minHeight: rideChipTouchSize, minWidth: rideChipTouchSize, justifyContent: 'flex-start', alignItems: 'center', paddingTop: rideChipTopInset },
   row: { minHeight: rideChipHeight, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8,
     borderRadius: rideChipHeight / 2, borderWidth: 1, borderColor: colors.surfaceMuted, backgroundColor: colors.bg },
   rowActive: { backgroundColor: colors.accent, borderColor: colors.accent },

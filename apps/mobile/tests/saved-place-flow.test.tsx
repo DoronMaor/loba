@@ -35,15 +35,16 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   expect(screen.queryByTestId('origin-home')).toBeNull();
   expect(screen.queryByTestId('destination-work')).toBeNull();
   for (const field of ['origin', 'destination']) {
+    expect(screen.getByTestId(`new-ride-${field}-group`)).toHaveStyle({ gap: 4 });
     for (const slot of ['home', 'work']) {
       const id = `${field}-unset-${slot}`;
       const placeholder = screen.getByTestId(id);
-      expect(placeholder).toHaveStyle({ width: 44, height: 44 });
+      expect(placeholder).toHaveStyle({ width: 44, height: 44, justifyContent: 'flex-start', paddingTop: 2 });
       expect(screen.getByTestId(id + '-surface')).toHaveStyle({ width: 28, height: 28, borderRadius: 14, borderStyle: 'dashed' });
       expect(placeholder).not.toHaveTextContent(/Home|Work/);
     }
   }
-  expect(screen.getByRole('switch', { name: 'Private ride to transit' })).toHaveStyle({ minHeight: 44 });
+  expect(screen.getByRole('switch', { name: 'Private ride to transit' })).toHaveStyle({ minHeight: 44, justifyContent: 'flex-start', paddingTop: 2 });
   expect(screen.getByTestId('private-ride-to-surface')).toHaveStyle({ minHeight: 28, borderRadius: 14 });
   expect(button('Find routes')).toBeDisabled();
   await fireEvent.press(screen.getByTestId('new-ride-origin'));
@@ -56,7 +57,7 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
   expect(screen.getByTestId('origin-home')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
   expect(screen.getByTestId('origin-home')).not.toHaveTextContent('Home');
-  expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 44, height: 44, minHeight: 44 });
+  expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 44, height: 44, minHeight: 44, justifyContent: 'flex-start', paddingTop: 2 });
   expect(screen.getByTestId('destination-home-surface')).toHaveStyle({ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bg, borderColor: colors.surfaceMuted });
   const selectedSurface = screen.getByTestId('origin-home-surface');
   expect(within(selectedSurface).getByTestId('selection-fill')).toHaveStyle({ backgroundColor: colors.dark, borderRadius: 14 });

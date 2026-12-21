@@ -1,6 +1,6 @@
 import { savedPlaceLabels, savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
 import { Icon } from '@/components/icon';
-import { rideChipHeight, rideChipTouchSize } from './ride-chip-metrics';
+import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
 import { SelectionOption } from '@/components/selection-option';
 import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
@@ -96,7 +96,7 @@ export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup, i
 
 const styles = StyleSheet.create({
   iconChoices: { flexDirection: 'row' },
-  iconTarget: { width: rideChipTouchSize, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'center' },
+  iconTarget: { width: rideChipTouchSize, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'flex-start', paddingTop: rideChipTopInset },
   iconSurface: { width: rideChipHeight, height: rideChipHeight, borderRadius: rideChipHeight / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
   unsetIcon: { borderStyle: 'dashed', borderColor: colors.controlBorder },
