@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { mockApi } from '@/api';
+import { colors } from '@/theme';
 import { createSavedPlaceStore } from '@/api/saved-place-store';
 import { PlanningScreen } from '@/features/planning/planning-screen';
 
@@ -29,10 +30,17 @@ const press = (name: string | RegExp) => fireEvent.press(button(name));
 
 afterEach(() => { jest.restoreAllMocks(); jest.clearAllMocks(); });
 
-test('unset shortcuts are absent from New Ride; From search saves the actual Home and To map saves Work', async () => {
+test('New Ride shows dashed unset icons; From search saves the actual Home and To map saves Work', async () => {
   await setup();
   expect(screen.queryByTestId('origin-home')).toBeNull();
   expect(screen.queryByTestId('destination-work')).toBeNull();
+  for (const field of ['origin', 'destination']) {
+    for (const slot of ['home', 'work']) {
+      const placeholder = screen.getByTestId(`${field}-unset-${slot}`);
+      expect(placeholder).toHaveStyle({ width: 44, height: 44, borderRadius: 22, borderStyle: 'dashed' });
+      expect(placeholder).not.toHaveTextContent(/Home|Work/);
+    }
+  }
   expect(button('Find routes')).toBeDisabled();
   await fireEvent.press(screen.getByTestId('new-ride-origin'));
   expect(button('Current location')).toBeVisible();
@@ -44,11 +52,11 @@ test('unset shortcuts are absent from New Ride; From search saves the actual Hom
   expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
   expect(screen.getByTestId('origin-home')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
   expect(screen.getByTestId('origin-home')).not.toHaveTextContent('Home');
+  expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, borderColor: colors.surfaceMuted });
   expect(button('Find routes')).toBeDisabled();
 
-  await fireEvent.press(screen.getByTestId('new-ride-destination'));
   expect(button(/Use Home for destination/)).toBeVisible();
-  await press('Set Work');
+  await press('Set Work for destination');
   await press('Choose on map');
   expect(button('Save Work')).toBeEnabled();
   await press('Save Work');
@@ -79,6 +87,7 @@ test('backing out of setup from a To picker does not save or clear the selected 
   await press('Back');
   expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Rehovot Mall$/);
   expect(screen.queryByTestId('destination-work')).toBeNull();
+  expect(screen.getByTestId('destination-unset-work')).toBeVisible();
   expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
   expect(button('Find routes')).toBeEnabled();
 });
@@ -94,4 +103,15 @@ test('results’ external picker cancels setup first, then navigates back withou
   expect(onBack).toHaveBeenCalledTimes(1);
   expect(onChoose).not.toHaveBeenCalled();
   expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
+});
+
+test('back from a dashed icon on the New Ride form returns to that form without saving', async () => {
+  await setup();
+  await press('Set Home for starting point');
+  expect(screen.getByRole('header', { name: 'Set Home' })).toBeVisible();
+  await press('Back');
+  expect(screen.getByRole('header', { name: 'New ride' })).toBeVisible();
+  expect(button('Set Home for starting point')).toBeVisible();
+  expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
+  expect(button('Find routes')).toBeDisabled();
 });

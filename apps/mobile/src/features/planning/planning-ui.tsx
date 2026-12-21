@@ -46,28 +46,27 @@ export function PlanningButton({ label, onPress, disabled, showNavigationMark }:
   );
 }
 
-export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup }: {
+export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup, iconOnly = false }: {
   field: 'origin' | 'destination';
   saved: SavedPlaces;
   selectedId?: string;
   choose: (slot: SavedPlaceSlot) => void;
-  setup?: (slot: SavedPlaceSlot) => void;
+  setup: (slot: SavedPlaceSlot) => void;
+  iconOnly?: boolean;
 }) {
   const fieldName = field === 'origin' ? 'starting point' : 'destination';
-  const iconOnly = !setup;
-  const visible = savedPlaceSlots.filter(slot => saved[slot] || setup);
-  if (visible.length === 0) return null;
 
   return (
     <View style={iconOnly ? styles.iconChoices : styles.pickerChoices}>
-      {visible.map((slot) => {
+      {savedPlaceSlots.map((slot) => {
         const label = savedPlaceLabels[slot];
         const place = saved[slot];
         if (!place) return (
-          <FeedbackPressable key={slot} accessibilityRole="button" accessibilityLabel={`Set ${label}`}
-            onPress={() => setup?.(slot)} style={styles.unset}>
+          <FeedbackPressable key={slot} testID={field + '-unset-' + slot} accessibilityRole="button"
+            accessibilityLabel={iconOnly ? `Set ${label} for ${fieldName}` : `Set ${label}`}
+            onPress={() => setup(slot)} style={iconOnly ? [styles.iconChoice, styles.unsetIcon] : styles.unset}>
             <Icon name={slot} size={21} color={colors.inkMuted} />
-            <Text style={styles.unsetLabel}>{label}</Text>
+            {!iconOnly && <Text style={styles.unsetLabel}>{label}</Text>}
           </FeedbackPressable>
         );
         return (
@@ -87,7 +86,8 @@ export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup }:
 
 const styles = StyleSheet.create({
   iconChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  iconChoice: { width: 44, height: 44, borderRadius: 14 },
+  iconChoice: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
+  unsetIcon: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', borderColor: colors.controlBorder },
   pickerChoices: { flexDirection: 'row', gap: 10 },
   pickerChoice: { flex: 1, flexDirection: 'row', justifyContent: 'flex-start', gap: 9, paddingHorizontal: 12, minHeight: 52, borderRadius: 14 },
   unset: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, minHeight: 52,

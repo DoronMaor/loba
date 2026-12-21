@@ -32,14 +32,16 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
   const { top, bottom } = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
-  const [setupSlot, setSetupSlot] = useState<SavedPlaceSlot>();
+  const [setup, setSetup] = useState<{ slot: SavedPlaceSlot; fromForm: boolean }>();
+  const setupSlot = setup?.slot;
   const [saving, setSaving] = useState(false);
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
     if (saving) return true;
     Keyboard.dismiss();
-    if (mode === 'search' && setupSlot) {
-      setSetupSlot(undefined);
+    if (mode === 'search' && setup) {
+      setSetup(undefined);
+      if (setup.fromForm) setMode('form');
       setQuery('');
       setFilter('All');
       return true;
@@ -50,7 +52,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     }
     setMode(mode === 'map' ? 'search' : 'form');
     return true;
-  }, [mode, picker, saving, setupSlot]);
+  }, [mode, picker, saving, setup]);
   useImperativeHandle(backActionRef, () => stepBack, [stepBack]);
   useFocusEffect(useCallback(() => {
     if (inSheet) return;
@@ -102,7 +104,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
   function search(nextField: typeof field) {
     setField(nextField);
-    setSetupSlot(undefined);
+    setSetup(undefined);
     setQuery('');
     setFilter('All');
     setMode('search');
@@ -122,10 +124,12 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     if (place) choose(place, target);
   }
 
-  function beginSetup(slot: SavedPlaceSlot) {
-    setSetupSlot(slot);
+  function beginSetup(slot: SavedPlaceSlot, target = field) {
+    setSetup({ slot, fromForm: mode === 'form' });
+    setField(target);
     setQuery('');
     setFilter('All');
+    setMode('search');
   }
 
   async function chooseResult(place: Place) {
@@ -136,7 +140,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
       setSaving(false);
       if (!value) return;
       setSaved(previous => ({ ...previous, [setupSlot]: value }));
-      setSetupSlot(undefined);
+      setSetup(undefined);
       choose(value);
       return;
     }
@@ -227,11 +231,13 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               </View>
             </FeedbackPressable>
             <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
-              <SavedPlaceShortcuts field="origin" saved={saved} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')} />
+              <SavedPlaceShortcuts field="origin" iconOnly saved={saved} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')}
+                setup={(slot) => beginSetup(slot, 'origin')} />
             </PrivateRideControl>
             <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>TO</Text><Text style={styles.value}>{destination?.name ?? 'Where to?'}</Text></FeedbackPressable>
             <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
-              <SavedPlaceShortcuts field="destination" saved={saved} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')} />
+              <SavedPlaceShortcuts field="destination" iconOnly saved={saved} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')}
+                setup={(slot) => beginSetup(slot, 'destination')} />
             </PrivateRideControl>
             <PlanningButton
               label="Find routes"
