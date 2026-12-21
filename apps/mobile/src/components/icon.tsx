@@ -9,8 +9,8 @@ export const iconPaths = {
   swap: 'M9 26V5L3 11M9 5l6 6M23 6v21l6-6m-6 6-6-6',
   car: 'M4 15l4-9h16l4 9v10H4ZM4 15h24M8 20h2m12 0h2M7 25v3m18-3v3',
   walk: [
-    'M22.5 4.8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
-    'M17.6 10q1.5.3 2.4 1.9l2.3 3.7 3.9-1.4q2.1-.7 2.6 1t-1.4 2.4l-5 1.9q-1.4.5-2.3-.6l-2.3-2.6-1.3 3.1 4.9 2.9q.7.4 1 1.2l1.9 4.3 2 .1q1.6.1 1.6 1.8H22l-2.8-5-5-2.4-3.2 4.1q-.6.7-1.6.7H4.2q-1.7 0-1.6-1.7t1.7-1.6l4-.3 3-5.4 1.7-5-2.9 1.2-1.9 3.2q-.9 1.6-2.4.8t-.6-2.5l2.2-4q.4-.7 1.2-1.1l5.1-2.4q1.9-.9 3.9-.3Z',
+    'M21.7 4.5a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0Z',
+    'M17.2 9.1q1.8 0 2.9 1.7l2.6 3.8 3.4 1.3q1.5.6.9 2.1t-2.2.8l-4-1.5q-.6-.2-1-.7L18 14.4l-1.3 4.7 3.6 3.2q.6.5.9 1.2l2.5 4.2 1.4.5q1.3.5.9 1.7-.3 1-1.6 1h-2q-1.1 0-1.8-1l-3.3-5.2-3.3-2.4-2.1 3.7q-.4.8-1.1 1.3l-5.2 3.3q-1.6 1-2.6-.5-1-1.6.6-2.7l4.4-3.3 2.7-6.2 1.2-4.6-2.2 1.2-1.8 3.8q-.7 1.5-2.1.8t-.8-2.1l2.1-4.6q.3-.7 1.1-1.1l5-2.6q1.4-.7 2.9-.6Z',
   ].join(' '),
   lightRail: 'M10 6l6-4 6 4-6 3Zm6 3v2M7 14q0-3 3-3h12q3 0 3 3v9H7ZM7 18h18M11 23l-4 6m14-6 4 6M10 26h12',
   train: 'M7 21V8q0-5 9-5t9 5v13q0 3-3 3H10q-3 0-3-3ZM7 15h18M16 6v9M11 20h1m8 0h1M12 24l-5 5m13-5 5 5',
@@ -28,6 +28,11 @@ export const iconPaths = {
   stop: 'M9 7h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z',
 };
 
+// The walker is a silhouette; the other glyphs use a rounded outline.
+export function iconPaint(name: keyof typeof iconPaths, color: string) {
+  return name === 'walk' ? { fill: color, stroke: 'none' } : { fill: 'none', stroke: color };
+}
+
 export function Icon({ name, size, color = colors.dark }: {
   name: keyof typeof iconPaths;
   size: number;
@@ -35,7 +40,7 @@ export function Icon({ name, size, color = colors.dark }: {
 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 32 32">
-      <Path d={iconPaths[name]} fill="none" stroke={color} strokeWidth={name === 'plus' ? 4.5 : 2.1} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={iconPaths[name]} {...iconPaint(name, color)} strokeWidth={name === 'plus' ? 4.5 : 2.1} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

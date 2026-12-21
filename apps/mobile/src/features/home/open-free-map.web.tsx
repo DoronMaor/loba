@@ -1,6 +1,6 @@
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
-import { iconPaths } from '@/components/icon';
+import { iconPaint, iconPaths } from '@/components/icon';
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
@@ -80,8 +80,9 @@ export function OpenFreeMap({
         svg.setAttribute('height', String(iconSize));
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         path.setAttribute('d', iconPaths[stop.guidance.icon]);
-        path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', colors.surface);
+        const paint = iconPaint(stop.guidance.icon, colors.surface);
+        path.setAttribute('fill', paint.fill);
+        path.setAttribute('stroke', paint.stroke);
         path.setAttribute('stroke-width', '2.1');
         path.setAttribute('stroke-linecap', 'round');
         path.setAttribute('stroke-linejoin', 'round');

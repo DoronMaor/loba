@@ -1,6 +1,6 @@
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
-import { iconPaths } from '@/components/icon';
+import { iconPaint, iconPaths } from '@/components/icon';
 import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -97,8 +97,8 @@ function MapFallback({ route, stops, center, zoom }: Pick<OpenFreeMapProps, 'rou
             return (
               <G key={entry.id} transform={`translate(${x} ${y})`} accessible accessibilityLabel={entry.name}>
                 <Circle r={diameter / 2 - 1} fill={entry.guidance.color} stroke={colors.surface} strokeWidth={2} />
-                <Path transform={`translate(${-iconSize / 2} ${-iconSize / 2}) scale(${iconSize / 32})`} d={iconPaths[entry.guidance.icon]} fill="none"
-                  stroke={colors.surface} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+                <Path transform={`translate(${-iconSize / 2} ${-iconSize / 2}) scale(${iconSize / 32})`} d={iconPaths[entry.guidance.icon]}
+                  {...iconPaint(entry.guidance.icon, colors.surface)} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
               </G>
             );
           })}
