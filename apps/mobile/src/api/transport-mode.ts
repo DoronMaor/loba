@@ -1,4 +1,10 @@
+import { colors } from '@/theme';
+
 export type TransportMode = 'bus' | 'train' | 'lightRail';
+
+export const transportColors = {
+  bus: colors.bus, train: colors.train, lightRail: colors.rail,
+} satisfies Record<TransportMode, string>;
 
 export const transportLabels: Record<TransportMode, string> = {
   bus: 'Bus', train: 'Train', lightRail: 'Light rail',

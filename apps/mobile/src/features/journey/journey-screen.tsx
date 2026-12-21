@@ -1,4 +1,4 @@
-import { isRail, transportLabels } from '@/api/transport-mode';
+import { isRail, transportColors, transportLabels } from '@/api/transport-mode';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -142,7 +142,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
                 <Text accessibilityRole="header" style={styles.heading}>{activeStep.action}</Text>
                 <Text style={styles.place}>{activeStep.action === 'Enjoy the ride' ? 'Get off at ' : ''}{activeStep.stopName}</Text>
                 {line && (activeStep.kind === 'bus' || isRail(activeStep.kind)) && (
-                  <View style={[styles.badge, isRail(activeStep.kind) && styles.rail]}>
+                  <View style={[styles.badge, { backgroundColor: transportColors[activeStep.kind] }, activeStep.kind === 'train' && styles.trainBadge]}>
                     <Icon name={activeStep.kind} size={18} color={colors.white} />
                     <Text style={styles.service}>{transportLabels[activeStep.kind]} {line}</Text>
                   </View>
@@ -228,8 +228,8 @@ const styles = StyleSheet.create({
   heading: { ...typography.bigTitle, color: colors.white, textAlign: 'center' },
   place: { ...typography.sectionTitle, color: colors.white, textAlign: 'center' },
   caption: { ...typography.description, color: colors.onDarkMuted, textAlign: 'center', fontSize: 15 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.bus, paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radii.sm },
-  rail: { backgroundColor: colors.rail },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radii.sm },
+  trainBadge: { borderColor: colors.white, borderWidth: 1 },
   service: { ...typography.buttonLabel, writingDirection: 'ltr' },
   cardTitle: { ...typography.cardTitle, color: colors.white },
   simRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs, flexWrap: 'wrap' },

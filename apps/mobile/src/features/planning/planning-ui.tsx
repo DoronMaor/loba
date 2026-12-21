@@ -1,4 +1,4 @@
-import { isRail, type TransportMode } from '@/api/transport-mode';
+import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import type { ReactNode } from 'react';
@@ -21,7 +21,7 @@ export function PreviewMap({ geometry = [] }: { geometry?: { path: string; kind:
       <Path d="M70 -10L96 290 M288 -20L254 285 M-10 115L370 283 M-10 310L371 99 M173 -10L229 246" stroke={colors.surface} strokeWidth={12} fill="none" />
       <Circle cx={139} cy={197} r={21} fill={colors.locationHalo} />
       <Circle cx={139} cy={197} r={8} fill={colors.brandGreen} stroke={colors.white} strokeWidth={3} />
-      {geometry.map((segment) => <Path key={segment.path} d={segment.path} stroke={isRail(segment.kind) ? colors.rail : segment.kind === 'bus' ? colors.bus : colors.inkSubtle} strokeWidth={segment.kind === 'walk' ? 3 : 5} strokeDasharray={segment.kind === 'walk' ? '4 6' : undefined} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}
+      {geometry.map((segment) => <Path key={segment.path} d={segment.path} stroke={segment.kind === 'walk' ? colors.inkSubtle : transportColors[segment.kind]} strokeWidth={segment.kind === 'walk' ? 3 : 5} strokeDasharray={segment.kind === 'walk' ? '4 6' : undefined} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}
     </Svg>
   );
 }

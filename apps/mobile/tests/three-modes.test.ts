@@ -1,5 +1,6 @@
 import { getJourneyPreview, exitGuidance } from '../src/api/journey';
 import { getLineRide } from '../src/api/planning';
+import { transportColors } from '../src/api/transport-mode';
 import { transitApi } from '../src/api/transit';
 import { rideGuidance, rideIcon } from '../src/features/journey/ride-guidance';
 
@@ -10,7 +11,7 @@ const examples = [
 ] as const;
 
 test.each(examples)('$mode survives search, boarding, ride map and exit guidance', async ({ query, line, mode, routeId, name }) => {
-  expect(transitApi.search('lines', query)).toContainEqual(expect.objectContaining({ id: line, mode }));
+  expect(transitApi.search('lines', query)).toContainEqual(expect.objectContaining({ id: line, mode, color: transportColors[mode] }));
   const catalog = transitApi.getLine(line)!;
   expect(catalog.mode).toBe(mode);
   const stop = transitApi.getStation(catalog.stops[0].id)!;
@@ -31,7 +32,7 @@ test.each(examples)('$mode survives search, boarding, ride map and exit guidance
   expect(rideIcon(steps[board])).toBe(mode);
   const guidance = (index: number) => rideGuidance(steps, index, trip.origin, undefined, 'live', 390, 380);
   expect(guidance(board).title).toBe('Wait for ' + name);
-  expect(guidance(rideIndex).markers.find(m => m.id === 'vehicle')?.guidance).toMatchObject({ icon: mode, label: name });
-  expect(guidance(rideIndex).route?.sources.itinerary.data.features[0].properties.kind).toBe(mode);
+  expect(guidance(rideIndex).markers.find(m => m.id === 'vehicle')?.guidance).toMatchObject({ icon: mode, label: name, color: transportColors[mode] });
+  expect(guidance(rideIndex).route?.sources.itinerary.data.features[0].properties).toMatchObject({ kind: mode, color: transportColors[mode] });
   expect(exitGuidance(steps[rideIndex])).toMatchObject({ kind: mode, line, action: 'Get off next' });
 });

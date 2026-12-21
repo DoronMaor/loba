@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useMorph } from '@/animations/use-morph';
 import { mockApi } from '@/api';
+import { transitApi } from '@/api/transit';
 import { BackButton } from '@/components/back-button';
 import { Wordmark } from '@/components/brand/wordmark';
 import { Screen } from '@/components/screen';
@@ -60,7 +61,7 @@ export function ProfileScreen() {
             <Text style={styles.rowTitle}>Favorite lines</Text>
             <View style={styles.lineRow}>{profile?.favoriteLines.map((line) => (
               <FeedbackPressable accessibilityRole="button" key={line} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: line } })}>
-                <Text style={[styles.line, line === '82' && styles.redLine]}>{line}</Text>
+                <Text style={[styles.line, { backgroundColor: transitApi.getLine(line)?.color ?? colors.inkMuted }]}>{line}</Text>
               </FeedbackPressable>
             ))}</View>
           </View>
@@ -147,8 +148,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 15, color: colors.dark, fontWeight: '700' },
   rowTitleLight: { fontSize: 16, color: colors.surface, fontWeight: '700' },
   lineRow: { flexDirection: 'row', gap: 5 },
-  line: { backgroundColor: colors.bus, color: colors.surface, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, fontWeight: '800' },
-  redLine: { backgroundColor: colors.rail },
+  line: { color: colors.surface, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, fontWeight: '800' },
   preference: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.controlBorder },
   arrow: { fontSize: 24, color: colors.inkMuted },
   shield: { alignSelf: 'center', marginVertical: 20 },

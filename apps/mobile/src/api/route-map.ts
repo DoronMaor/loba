@@ -1,11 +1,11 @@
-import { type TransportMode } from '@/api/transport-mode';
+import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
 import type { StyleSpecification } from 'maplibre-gl';
 import type { PreviewRoute } from './planning';
 import { transitApi } from './transit';
 
 export const routeColors = {
-  lightRail: colors.rail, train: colors.rail, footpath: colors.accent, private: colors.ink, walk: colors.inkSubtle, bus: colors.bus,
+  ...transportColors, footpath: colors.accent, private: colors.ink, walk: colors.inkSubtle,
 };
 
 export const routeMapCenter: [number, number] = [34.8113, 31.8928];

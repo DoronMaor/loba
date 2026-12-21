@@ -10,7 +10,7 @@ import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { transportLabels } from '@/api/transport-mode';
+import { transportColors, transportLabels } from '@/api/transport-mode';
 
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -92,7 +92,7 @@ export function StationScreen() {
             {station.arrivals.map((arrival) => (
               <FeedbackPressable key={arrival.line} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line } })} style={styles.arrival}>
                 <View style={styles.headingRow}>
-                  <Text style={[styles.line, { backgroundColor: station.mode === 'bus' ? colors.bus : colors.rail }]}>{arrival.line}</Text>
+                  <Text style={[styles.line, { backgroundColor: transportColors[station.mode] }]}>{arrival.line}</Text>
                   <View style={styles.arrivalDestination}><Text style={styles.arrivalTitle}>{arrival.name}</Text><Text style={styles.muted}>{arrival.via}</Text></View>
                   <Text style={styles.minutes}>{arrival.minutes}m</Text>
                 </View>

@@ -14,7 +14,7 @@ import { FeedbackPressable } from '@/components/feedback-pressable';
 import { transitApi } from '@/api/transit';
 import { TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { transportLabels } from '@/api/transport-mode';
+import { transportColors, transportLabels } from '@/api/transport-mode';
 
 const tabs = ['Stops', 'Departures', 'Vehicles'] as const;
 type Tab = (typeof tabs)[number];
@@ -47,7 +47,7 @@ export function LineScreen() {
   const selected = stops.find((stop) => stop.id === selectedStopId) ?? stops[0];
   const focusedStop = tab === 'Departures' ? selected?.id : tab === 'Stops' ? selectedStopId : undefined;
   const vehicles = reverse ? [] : line.vehicles.filter((vehicle) => stops.some((stop) => stop.name === vehicle.next));
-  const color = line.mode === 'bus' ? colors.bus : colors.rail;
+  const color = transportColors[line.mode];
   const destination = reverse ? line.from : line.to;
 
   return (

@@ -1,3 +1,4 @@
+import { transportColors } from '@/api/transport-mode';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { coordsFor } from '@/api/journey';
@@ -25,7 +26,7 @@ export function LineMap({ line, ride, reverse, selectedId }: {
       : reverse ? [...line.stops].reverse() : line.stops;
     const points = stops.map((stop) => stop.coordinates);
     const kind = line.mode;
-    const color = kind === 'bus' ? colors.bus : colors.rail;
+    const color = transportColors[kind];
     const start = ride?.board ?? 0;
     const end = ride?.exit ?? stops.length - 1;
     const route = createRouteMapStyle(ride ? [

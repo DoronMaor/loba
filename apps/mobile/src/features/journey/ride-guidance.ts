@@ -1,4 +1,4 @@
-import { isRail, transportLabels, type TransportMode } from '@/api/transport-mode';
+import { isRail, transportColors, transportLabels, type TransportMode } from '@/api/transport-mode';
 import { coordsFor, type JourneyFeedStatus, type JourneyStep } from '@/api/journey';
 import { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop } from '@/features/home/open-free-map-config';
@@ -35,7 +35,7 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
   const line = step.kind === 'bus' ? reroute ?? step.line : step.line;
   const transit = step.kind === 'bus' || isRail(step.kind) ? step.kind : undefined;
   const walking = step.kind === 'walk' || step.kind === 'transfer';
-  const color = isRail(step.kind) ? colors.rail : transit ? colors.bus : colors.accent;
+  const color = transit ? transportColors[transit] : colors.accent;
   const service = transit ? transportLabels[transit] + ' ' + line : '';
   const markers: MapStop[] = [];
   let start = previous?.coordinates ?? coordsFor(origin);

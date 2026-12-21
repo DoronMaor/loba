@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { colors } from '@/theme';
+import { transportColors } from '@/api/transport-mode';
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -35,11 +36,18 @@ function checkContrast(text: string[], backgrounds: string[]) {
 
 test('body text, service badges and status labels remain legible', () => {
   checkContrast(
-    [colors.ink, colors.inkMuted, colors.inkSubtle, colors.accent, colors.bus, colors.rail, colors.warning, colors.danger],
+    [colors.ink, colors.inkMuted, colors.inkSubtle, colors.accent, ...Object.values(transportColors), colors.warning, colors.danger],
     [colors.surface, colors.bg, colors.surfaceMuted, colors.accentSoft],
   );
   checkContrast(
     [colors.white, colors.onDarkMuted, colors.accentBright, colors.warningBright, colors.dangerBright],
     [colors.dark, colors.darkElevated, colors.darkCard],
   );
+});
+
+test('service badges keep distinct fills and readable white labels', () => {
+  const { bus, train, lightRail } = transportColors;
+  expect(new Set([bus, train, lightRail]).size).toBe(3);
+  expect(luminance(train)).toBeLessThan(luminance(bus));
+  checkContrast([colors.white], [bus, train, lightRail, colors.dark]);
 });

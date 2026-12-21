@@ -1,4 +1,4 @@
-import { modeSearchTerms, type TransportMode } from '@/api/transport-mode';
+import { modeSearchTerms, transportColors, type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
 import { mockApi } from './index';
 
@@ -44,8 +44,8 @@ const lines: Line[] = [
   { id: '82', from: 'Petah Tikva', to: 'Tel Aviv University', color: colors.bus },
   { id: '164', from: 'Bnei Brak', to: 'Rishon LeZion', color: colors.bus },
   { id: '25', from: 'Bnei Brak', to: 'Tel Aviv', color: colors.bus },
-  { id: 'R1', from: 'Petah Tikva', to: 'Bat Yam', color: colors.rail, mode: 'lightRail', operator: 'Dankal' },
-  { id: 'RE1', from: 'Herzliya', to: 'Jerusalem Yitzhak Navon', color: colors.rail, mode: 'train', operator: 'Israel Railways' },
+  { id: 'R1', from: 'Petah Tikva', to: 'Bat Yam', color: transportColors.lightRail, mode: 'lightRail', operator: 'Dankal' },
+  { id: 'RE1', from: 'Herzliya', to: 'Jerusalem Yitzhak Navon', color: transportColors.train, mode: 'train', operator: 'Israel Railways' },
 ];
 
 interface Stop {

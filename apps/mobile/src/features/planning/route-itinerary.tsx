@@ -1,4 +1,4 @@
-import { isRail, transportLabels } from '@/api/transport-mode';
+import { transportColors, transportLabels } from '@/api/transport-mode';
 import { router } from 'expo-router';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import type { PreviewRoute, RouteLeg } from '@/api/planning';
@@ -34,8 +34,7 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
 }
 
 function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
-  const rail = isRail(leg.kind);
-  const color = rail ? colors.rail : colors.bus;
+  const color = transportColors[leg.kind];
   const service = transportLabels[leg.kind];
   return (
     <>

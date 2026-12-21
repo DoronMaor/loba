@@ -1,3 +1,4 @@
+import { transportColors } from '@/api/transport-mode';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -51,7 +52,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
 }) {
   const [menu, setMenu] = useState(false);
   const morph = useMorph();
-  const color = line.mode === 'bus' ? colors.bus : colors.rail;
+  const color = transportColors[line.mode];
   const nextIndex = stops.findIndex((stop) => stop.name === next);
   return (
     <View style={styles.list}>

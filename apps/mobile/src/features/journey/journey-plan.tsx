@@ -1,4 +1,4 @@
-import { isRail } from '@/api/transport-mode';
+import { isRail, transportColors } from '@/api/transport-mode';
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { I18nManager, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -243,7 +243,7 @@ function compactTitle(step: JourneyStep, busLine?: string) {
 }
 
 function tone(step: JourneyStep) {
-  return isRail(step.kind) ? colors.rail : step.kind === 'bus' ? colors.bus : colors.accent;
+  return step.kind === 'bus' || isRail(step.kind) ? transportColors[step.kind] : colors.accent;
 }
 
 function connector(from: JourneyStep, to: JourneyStep) {
