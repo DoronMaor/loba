@@ -174,7 +174,6 @@ export function HomeScreen() {
         {!hasActiveRide && (
           <View pointerEvents="box-none" style={[styles.topBar, { top, left: 15 + insets.left, right: 15 + insets.right }]}>
             <View pointerEvents="none"><BrandBadge style={[styles.brand, showSplash && styles.hidden]} /></View>
-            {!showSplash && <View pointerEvents="none" testID="home-live-test-marker" style={styles.liveTestMarker} />}
             <FeedbackPressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => open('Profile')} style={styles.round}>
               <Icon name="profile" size={29} />
             </FeedbackPressable>
@@ -319,7 +318,6 @@ const styles = StyleSheet.create({
   map: { position: 'absolute', top: -68, bottom: -68, right: -68, left: -68 },
   topBar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { boxShadow: `0px 6px 16px ${colors.shadowLight}` },
-  liveTestMarker: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.surface, backgroundColor: colors.danger },
   hidden: { opacity: 0 },
   round: { width: 54, height: 54, borderRadius: 30, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 6px 19px ${colors.shadow}` },
   feedBadge: { position: 'absolute', maxWidth: '67%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.surface, borderRadius: 14, boxShadow: `0px 2px 8px ${colors.shadowLight}` },
