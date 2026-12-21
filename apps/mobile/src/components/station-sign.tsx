@@ -12,7 +12,7 @@ export function StationSign({ mode, size }: { mode: TransportMode; size: number 
       <Rect x={1.4} y={1.4} width={37.2} height={27.2} rx={4.7} fill={transportColors[mode]} />
       <Path d="M1.4 21.6h37.2v2.3a4.7 4.7 0 0 1-4.7 4.7H6.1a4.7 4.7 0 0 1-4.7-4.7Z" fill={colors.surfaceMuted} />
       <Path transform="translate(7.2 0.5) scale(0.8 0.68)" d={iconPaths[mode]} fill="none"
-        stroke={colors.surface} strokeWidth={2.7} strokeLinecap="round" strokeLinejoin="round" />
+        stroke={colors.surface} strokeWidth={2.295} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
