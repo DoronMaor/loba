@@ -12,10 +12,11 @@ export const routeMapZoom = 13;
 
 export function getSampleRouteBuses(route: PreviewRoute, mapStyle: ReturnType<typeof createRouteMapStyle>, activeLine?: string) {
   const busLines = route.legs.flatMap((leg) => leg.kind === 'bus' && 'line' in leg ? [leg.line] : []);
-  const busPaths = mapStyle.sources.itinerary.data.features.filter((feature) => feature.properties.kind === 'bus');
+  const busPaths = new Map(mapStyle.sources.itinerary.data.features.map((feature) =>
+    [feature.properties.busIndex, feature.geometry.coordinates] as const));
   return busLines.flatMap((legLine, legIndex) => {
     const line = legIndex === 0 ? activeLine ?? legLine : legLine;
-    const path = busPaths[legIndex]?.geometry.coordinates;
+    const path = busPaths.get(legIndex);
     if (!path || path.length < 2) return [];
     const vehicles = transitApi.getLine(line)?.vehicles ?? [];
     return vehicles.map((vehicle, index) => {
@@ -43,6 +44,7 @@ export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] 
     ]);
   }
 
+  let nextBusIndex = 0;
   const streets = ['M-200 78 550 205', 'M-200 220 540 32', 'M39 -200 112 490', 'M205 -200 281 480', 'M307 -180 260 440', 'M-200 310 540 170'];
   return {
     version: 8,
@@ -53,18 +55,21 @@ export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] 
       } },
       itinerary: { type: 'geojson', data: {
         type: 'FeatureCollection',
-        features: geometry.map((leg) => {
+        features: geometry.flatMap((leg) => {
+          const busIndex = leg.kind === 'bus' ? nextBusIndex++ : undefined;
+          const coordinates = 'coordinates' in leg ? leg.coordinates : toCoordinates(leg.path);
+          if (coordinates.length < 2) return [];
           const muted = 'muted' in leg && leg.muted === true;
           // MapLibre and the offline SVG consume the same stroke and white casing.
           return {
             type: 'Feature' as const,
             properties: {
-              kind: leg.kind, muted,
+              kind: leg.kind, muted, ...(busIndex === undefined ? {} : { busIndex }),
               color: muted ? colors.routeMuted : routeColors[leg.kind],
               width: muted ? 6 : 11,
               outlineWidth: muted ? 10 : 17,
             },
-            geometry: { type: 'LineString' as const, coordinates: 'coordinates' in leg ? leg.coordinates : toCoordinates(leg.path) },
+            geometry: { type: 'LineString' as const, coordinates },
           };
         }),
       } },
