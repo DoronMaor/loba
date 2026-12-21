@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { exitGuidance, getJourneyPreview } from '../src/api/journey';
 import { JourneyPlan } from '../src/features/journey/journey-plan';
 
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('../src/components/selection-feedback', () => ({ confirmSelection: jest.fn() }));
 
 test('the pager starts at the active step, permits browsing, and returns to the latest step', async () => {

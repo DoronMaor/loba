@@ -1,5 +1,10 @@
 import { buttons, colors, radii, spacing, typography } from '@/theme';
+import { useRef, useState } from 'react';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useMorph } from '@/animations/use-morph';
+import { useReducedMotion } from '@/animations/motion-preferences';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Line } from 'react-native-svg';
 import { clock, dayLabel, type TripTime } from '@/api/trip-time';
 import { BackButton } from '@/components/back-button';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -14,6 +19,27 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
   expanded: boolean;
   openTime: () => void;
 }) {
+  const reducedMotion = useReducedMotion();
+  const morph = useMorph();
+  const [swapped, setSwapped] = useState(false);
+  const turns = useRef(0);
+  const rotation = useSharedValue(0);
+  const swapIcon = useAnimatedStyle(() => ({
+    transform: [{ rotate: rotation.value + 'deg' }],
+  }));
+
+  function swapEndpoints() {
+    setSwapped(true);
+    if (reducedMotion === false) {
+      turns.current += 1;
+      rotation.value = withTiming(turns.current * 180, { duration: 150, easing: Easing.out(Easing.cubic) });
+    } else {
+      turns.current = 0;
+      rotation.value = 0;
+    }
+    swap();
+  }
+
   return (
     <View style={styles.header}>
       <BackButton fallbackHref="/plan" style={styles.back} />
@@ -22,17 +48,31 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={'From: ' + origin}
             style={styles.field} onPress={() => edit('origin')}>
             <View style={styles.dot} />
-            <Text style={styles.place} numberOfLines={2}>{origin}</Text>
+            <View style={styles.place}>
+              <Animated.Text key={origin} entering={swapped ? morph.entering : undefined}
+                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{origin}</Animated.Text>
+            </View>
           </FeedbackPressable>
+          <View pointerEvents="none" style={styles.endpointSeparator}>
+            <Svg width={2} height={18} style={styles.connector} accessible={false}>
+              <Line x1={1} y1={1} x2={1} y2={17} stroke={colors.inkMuted}
+                strokeWidth={2} strokeDasharray="0 5" strokeLinecap="round" />
+            </Svg>
+          </View>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={'To: ' + destination}
             style={styles.field} onPress={() => edit('destination')}>
             <Icon name="pin" size={21} color={colors.accent} />
-            <Text style={styles.place} numberOfLines={2}>{destination}</Text>
+            <View style={styles.place}>
+              <Animated.Text key={destination} entering={swapped ? morph.entering : undefined}
+                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{destination}</Animated.Text>
+            </View>
           </FeedbackPressable>
           <View pointerEvents="none" style={styles.divider} />
           <FeedbackPressable accessibilityRole="button" accessibilityLabel="Swap starting point and destination"
-            onPress={swap} style={styles.swap}>
-            <Icon name="swap" size={22} color={colors.ink} />
+            onPress={swapEndpoints} style={styles.swap}>
+            <Animated.View style={reducedMotion === false ? swapIcon : undefined}>
+              <Icon name="swap" size={22} color={colors.ink} />
+            </Animated.View>
           </FeedbackPressable>
         </View>
       </View>
@@ -58,8 +98,10 @@ const styles = StyleSheet.create({
   fields: { flex: 1, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: spacing.xs, paddingStart: spacing.md, paddingEnd: 58, gap: spacing.sm },
   dot: { width: 13, height: 13, borderRadius: radii.pill, marginHorizontal: 4, borderWidth: 3, borderColor: colors.inkMuted },
+  endpointSeparator: { height: 0 },
+  connector: { position: 'absolute', start: spacing.md + 9.5, top: -9 },
   divider: { position: 'absolute', start: 45, end: 58, height: 1, backgroundColor: colors.border },
-  place: { ...typography.body, flex: 1 },
+  place: { flex: 1 },
   swap: { ...buttons.secondary, position: 'absolute', end: spacing.xs, width: 44, borderRadius: radii.pill },
   time: { ...buttons.secondary, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radii.pill, flexShrink: 1 },
   timeText: { ...typography.body, fontSize: 14, flexShrink: 1 },

@@ -1,7 +1,9 @@
 import { currentMinute, type TripTime } from '@/api/trip-time';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, BackHandler, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, FadeInUp } from 'react-native-reanimated';
+import { useMorph } from '@/animations/use-morph';
 import { TripTimePicker } from './trip-time-picker';
 import { RouteHeader } from './route-header';
 import { PlanningScreen } from './planning-screen';
@@ -13,13 +15,18 @@ import { StartRideButton } from './start-ride-button';
 import { RouteItinerary } from './route-itinerary';
 
 type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
+const itineraryEnter = FadeInUp.duration(190).easing(Easing.out(Easing.cubic))
+  .withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] });
 
 export function ResultsScreen() {
   const { destinationId, origin, originId, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; originId?: string; origin?: string; pickup?: string; dropoff?: string }>();
+  const morph = useMorph();
+  const [completedSearch, setCompletedSearch] = useState<string>();
   const [editing, setEditing] = useState<'origin' | 'destination'>();
   const [timeOpen, setTimeOpen] = useState(false);
   const closeTime = useCallback(() => setTimeOpen(false), []);
   const [schedule, setSchedule] = useState<TripTime>();
+  const searchKey = JSON.stringify([destinationId, originId, origin, pickup, dropoff, schedule?.mode, schedule?.at]);
   const [selectedRouteId, setSelectedRouteId] = useState<string>();
   const [now, setNow] = useState(currentMinute);
   useFocusEffect(useCallback(() => {
@@ -32,17 +39,19 @@ export function ResultsScreen() {
   const [preview, setPreview] = useState<Preview>();
   const [pending, setPending] = useState(true);
 
+  const searching = pending || completedSearch !== searchKey;
+
   useEffect(() => {
     if (!destinationId) { setPending(false); return; }
     let active = true;
     setPending(true);
     setSelectedRouteId(undefined);
     void listPreviewRoutes(destinationId, { origin, schedule: schedule ?? { mode: 'depart', at: now }, pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1' }).then(
-      (value) => { if (active) { setPreview(value); setPending(false); } },
-      () => { if (active) { setPreview(undefined); setPending(false); } },
+      (value) => { if (active) { setPreview(value); setCompletedSearch(searchKey); setPending(false); } },
+      () => { if (active) { setPreview(undefined); setCompletedSearch(searchKey); setPending(false); } },
     );
     return () => { active = false; };
-  }, [destinationId, origin, pickup, dropoff, schedule, now]);
+  }, [destinationId, origin, pickup, dropoff, schedule, now, searchKey]);
 
   useFocusEffect(useCallback(() => {
     if (!selectedRouteId) return;
@@ -56,15 +65,14 @@ export function ResultsScreen() {
   const trip = destinationId ? preview?.trip : undefined;
   const options = useMemo(() => (preview?.routes ?? []).filter((route) =>
     schedule?.mode !== 'arrive' || route.departure >= now || route.id === selectedRouteId), [preview, schedule, now, selectedRouteId]);
-  const departure = trip?.origin ?? origin;
   const selectedRoute = selectedRouteId ? options.find((o) => o.id === selectedRouteId) : undefined;
   const first = options[0];
   const baseline = options.find((route) => route.id === 'recommended')?.minutes;
 
   const cards = useMemo(() => options.map(route => (
     <RouteOption key={route.id} route={route} baseline={baseline} arriveBy={schedule?.mode === 'arrive'}
-      onSelect={() => { if (!pending) setSelectedRouteId(route.id); }} />
-  )), [options, baseline, schedule, pending]);
+      onSelect={() => { if (!searching) setSelectedRouteId(route.id); }} />
+  )), [options, baseline, schedule, searching]);
 
   if (editing) {
     return <PlanningScreen picker={{
@@ -78,11 +86,13 @@ export function ResultsScreen() {
     }} />;
   }
 
-  if (!selectedRoute && trip && preview) {
+  if (trip && preview) {
+    const covered = timeOpen || Boolean(selectedRoute);
     return (
-      <>
-        <View style={styles.results} pointerEvents={timeOpen ? 'none' : 'auto'}
-          accessibilityElementsHidden={timeOpen} importantForAccessibility={timeOpen ? 'no-hide-descendants' : 'auto'}>
+      <View style={styles.results}>
+        <View style={[styles.results, selectedRoute && styles.covered]} pointerEvents={covered ? 'none' : 'auto'}
+          {...(Platform.OS === 'web' && covered ? { inert: true } : undefined)}
+          accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
           <Screen showBack={false} contentStyle={styles.content}>
             <StatusBar barStyle="dark-content" />
             <RouteHeader origin={trip.origin} destination={trip.destination.name} schedule={schedule}
@@ -91,40 +101,45 @@ export function ResultsScreen() {
                 originId: trip.destination.id, origin: trip.destination.name,
                 destinationId: originId ?? 'current-location',
               })} />
-            {!first && <Text accessibilityRole="alert" style={styles.muted}>No routes can arrive by this time. Choose a later arrival.</Text>}
-            {cards}
+            {completedSearch !== searchKey && <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />}
+            {completedSearch === searchKey && !first && (
+              <Text accessibilityRole="alert" style={styles.muted}>No routes can arrive by this time. Choose a later arrival.</Text>
+            )}
+            {completedSearch === searchKey && (
+              <Animated.View key={completedSearch} entering={morph.entering} style={styles.cards}>
+                {cards}
+              </Animated.View>
+            )}
           </Screen>
         </View>
+        {selectedRoute && (
+          <View style={StyleSheet.absoluteFill}>
+            <Screen variant="floating" backFallback="/plan" onBackPress={() => setSelectedRouteId(undefined)}
+              contentStyle={styles.content} footer={
+                <StartRideButton params={{
+                  destinationId: trip.destination.id,
+                  routeId: selectedRoute.id,
+                  origin: trip.origin,
+                  schedule: schedule ?? { mode: 'depart', at: selectedRoute.departure },
+                  pickup,
+                  dropoff,
+                }} />
+              }>
+              <Animated.View entering={morph.entering ? itineraryEnter : undefined} style={styles.cards}>
+                <RouteItinerary origin={trip.origin} destination={trip.destination.name} route={selectedRoute} />
+              </Animated.View>
+            </Screen>
+          </View>
+        )}
         <TripTimePicker open={timeOpen} schedule={schedule} close={closeTime} onChange={setSchedule} />
-      </>
+      </View>
     );
   }
 
   return (
-    <Screen
-      key={selectedRoute?.id ?? 'options'}
-      variant={selectedRoute ? 'floating' : 'page'}
-      title={selectedRoute ? undefined : 'Choose a route'}
-      backFallback="/plan"
-      onBackPress={selectedRoute ? () => setSelectedRouteId(undefined) : undefined}
-      contentStyle={styles.content}
-      footer={selectedRoute && trip ? (
-        <StartRideButton params={{
-          destinationId: trip.destination.id,
-          routeId: selectedRoute.id,
-          origin: departure ?? trip.origin,
-          schedule: schedule ?? { mode: 'depart', at: selectedRoute.departure },
-          pickup,
-          dropoff,
-        }} />
-      ) : undefined}
-    >
-      {pending && <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />}
-      {!pending && (!trip || !first) && (
+    <Screen title="Choose a route" backFallback="/plan" contentStyle={styles.content}>
+      {pending ? <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} /> : (
         <Text style={styles.muted}>No preview routes are available. Choose another destination.</Text>
-      )}
-      {selectedRoute && trip && (
-        <RouteItinerary origin={trip.origin} destination={trip.destination.name} route={selectedRoute} />
       )}
     </Screen>
   );
@@ -132,6 +147,8 @@ export function ResultsScreen() {
 
 const styles = StyleSheet.create({
   results: { flex: 1 },
+  covered: { opacity: 0 },
+  cards: { gap: spacing.sm },
   content: { paddingHorizontal: spacing.md, gap: spacing.sm },
   muted: typography.description,
 });

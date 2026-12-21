@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TripTimePicker } from '../src/features/planning/trip-time-picker';
 import { wheelRowHeight } from '../src/features/planning/wheel-geometry';
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('../src/features/planning/time-wheel', () => jest.requireActual('../src/features/planning/time-wheel.tsx'));
 jest.mock('../src/features/planning/planning-sheet-controls', () =>
   jest.requireActual('../src/features/planning/planning-sheet-controls.ts'));

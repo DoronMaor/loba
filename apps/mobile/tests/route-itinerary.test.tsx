@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { listPreviewRoutes } from '../src/api/planning';
 import { RouteItinerary } from '../src/features/planning/route-itinerary';
 
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('../src/features/home/home-map', () => ({ HomeMap: jest.fn(() => null) }));
 jest.mock('../src/features/home/open-free-map', () => ({ OpenFreeMap: () => null }));
