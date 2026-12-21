@@ -211,7 +211,7 @@ export const transitApi = {
         line: entry.line, destination: entry.name, minutes: entry.minutes,
         color: lines.find((line) => line.id === entry.line)?.color ?? colors.accent,
       }));
-    return { id: station.id, name: station.name, number: station.number, departures };
+    return { id: station.id, name: station.name, number: station.number, mode: station.mode, departures };
   },
   getStationTimetable(id: string, serviceDay: string, opposite = false, lineId?: string): TransitDeparture[] {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDay)) return [];

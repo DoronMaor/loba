@@ -15,6 +15,7 @@ test.each(examples)('$mode survives search, boarding, ride map and exit guidance
   expect(catalog.mode).toBe(mode);
   const stop = transitApi.getStation(catalog.stops[0].id)!;
   expect(stop.mode).toBe(mode);
+  expect(transitApi.getStationPreview(stop.id)?.mode).toBe(mode);
   expect(stop.arrivals.some(row => row.line === line)).toBe(true);
   if (mode !== 'bus') {
     expect(stop.schedule).not.toHaveLength(0);

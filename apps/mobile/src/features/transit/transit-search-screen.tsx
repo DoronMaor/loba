@@ -7,8 +7,8 @@ import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { colors, radii, typography } from '@/theme';
-import { transitApi, type TransitSearchKind, type TransitSearchResult, type TransportMode } from '@/api/transit';
-import { BusStopSign } from '@/components/bus-stop-sign';
+import { transitApi, type TransitSearchKind, type TransitSearchResult } from '@/api/transit';
+import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
@@ -19,11 +19,6 @@ const tabs = [
 ] as const;
 
 
-function TransportIcon({ mode }: { mode: TransportMode }) {
-  if (mode === 'bus') return <BusStopSign size={25} />;
-  return <Icon name={mode} size={24} color={colors.rail} />;
-}
-
 const entryKey = (entry: TransitSearchResult) => entry.id;
 
 const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: (entry: TransitSearchResult) => void }) {
@@ -31,7 +26,7 @@ const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSea
     <FeedbackPressable accessibilityRole="button" onPress={() => onOpen(entry)} style={styles.card}>
       {entry.kind === 'lines'
         ? <View style={[styles.lineIcon, { backgroundColor: entry.color }]}><Text style={styles.lineIconText}>{entry.id}</Text></View>
-        : <View style={styles.stationIcon}><TransportIcon mode={entry.mode} /></View>}
+        : <View style={styles.stationIcon}><StationSign mode={entry.mode} size={25} /></View>}
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>{entry.kind === 'lines' ? entry.from + ' → ' + entry.to : entry.name}</Text>
         <Text style={styles.secondary}>{entry.kind === 'lines' ? entry.operator + ' · ' + transportLabels[entry.mode] : transportLabels[entry.mode] + ' · Stop ' + entry.number}</Text>

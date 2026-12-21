@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { transitApi, type ApproachingBus } from '@/api/transit';
-import { BusStopSign } from '@/components/bus-stop-sign';
+import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 
 type StopPreviewData = NonNullable<ReturnType<typeof transitApi.getStationPreview>>;
@@ -30,7 +30,7 @@ export function StopPreview({ stop, bus, onOpen }: {
   return (
     <Animated.View style={[styles.card, animatedStyle]}>
       <View style={styles.header}>
-        <BusStopSign size={32} />
+        <StationSign mode={bus ? 'bus' : stop.mode} size={32} />
         <View style={styles.nameBlock}>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>{bus ? `Bus ${bus.id} · ${bus.destination}` : stop.name}</Text>
           <Text style={styles.meta}>{bus ? stop.name : `Stop #${stop.number}`} · Simulated tracking</Text>

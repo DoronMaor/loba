@@ -6,9 +6,8 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
 import { getTransitServiceDay, transitApi } from '@/api/transit';
-import { BusStopSign } from '@/components/bus-stop-sign';
+import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { Icon } from '@/components/icon';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
 import { transportLabels } from '@/api/transport-mode';
@@ -72,7 +71,7 @@ export function StationScreen() {
   return (
     <TransitMapScreen kind="stop" favorite={saved} onFavorite={() => setSaved(!saved)} map={
         <View style={styles.mapFocus} accessible accessibilityLabel={'Map centered on ' + station.name}>
-          <View style={styles.halo}><View style={styles.stopMarker}>{station.mode === 'bus' ? <BusStopSign size={34} /> : <Icon name={station.mode} size={24} color={colors.rail} />}</View></View>
+          <View style={styles.halo}><View style={styles.stopMarker}><StationSign mode={station.mode} size={34} /></View></View>
         </View>
       }>
           <View style={styles.headingRow}>
