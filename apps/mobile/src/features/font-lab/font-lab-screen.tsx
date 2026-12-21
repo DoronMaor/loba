@@ -64,7 +64,7 @@ export function FontLabScreen() {
   const [hebrew, setHebrew] = useState<FontOption>();
   const loaded = ready && !error;
   return (
-    <Screen title="Font Lab" subtitle="Tap a font to try it on the same journey. Pick one for each language. Only these samples change.">
+    <Screen title="Font Lab" subtitle="Compare your system font with Google Fonts. Pick one for each language. Only the samples change.">
       {!loaded && <Text accessibilityLiveRegion="polite" style={styles.notice}>
         {error ? 'The extra fonts couldn’t load. You can still try the system font.' : 'Loading the extra fonts…'}
       </Text>}

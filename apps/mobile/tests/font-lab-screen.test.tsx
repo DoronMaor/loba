@@ -8,11 +8,9 @@ jest.mock('@/components/screen', () => ({
 }));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('@/animations/motion-preferences', () => ({ useReducedMotion: () => true }));
-jest.mock('@/features/font-lab/font-candidates', () => ({
-  englishFonts: [{ id: 'sys', label: 'System' }, { id: 'en', label: 'English Serif', family: 'EnglishSerif' }],
-  hebrewFonts: [{ id: 'sys', label: 'System' }, { id: 'he', label: 'Hebrew Serif', family: 'HebrewSerif' }],
-  useFontLabFonts: () => ({ ready: mockReady, error: mockError }),
-}), { virtual: true });
+jest.mock('expo-font', () => ({
+  useFonts: () => [mockReady, mockError],
+}));
 jest.mock('@/features/font-lab/font-lab-results', () => ({
   FontLabResults: ({ english, hebrew }: { english?: string; hebrew?: string }) => {
     const { Text } = require('react-native');
@@ -25,21 +23,25 @@ beforeEach(() => { mockReady = true; mockError = null; });
 test('separate picks update only the matching direction and face and are passed to the report', async () => {
   await render(<FontLabScreen />);
   expect(screen.getByText('- / -')).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('Hebrew: Hebrew Serif'));
-  expect(screen.getByText('התחנה הבאה: העירייה')).toHaveStyle({ writingDirection: 'rtl', fontFamily: 'HebrewSerif' });
-  expect(screen.getByText('- / Hebrew Serif')).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('English: English Serif'));
-  expect(screen.getByText('Next stop: City Hall')).toHaveStyle({ writingDirection: 'ltr', fontFamily: 'EnglishSerif' });
-  expect(screen.getByText('English Serif / Hebrew Serif')).toBeTruthy();
+  expect(screen.getByLabelText('English: Rubik')).toBeTruthy();
+  expect(screen.getByLabelText('Hebrew: Assistant')).toBeTruthy();
+  expect(screen.getByLabelText('English: DM Serif Text')).toBeTruthy();
+  expect(screen.getByLabelText('Hebrew: David Libre')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Hebrew: Rubik'));
+  expect(screen.getByText('התחנה הבאה: העירייה')).toHaveStyle({ writingDirection: 'rtl', fontFamily: 'LobaLabRubik' });
+  expect(screen.getByText('- / Rubik')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('English: Assistant'));
+  expect(screen.getByText('Next stop: City Hall')).toHaveStyle({ writingDirection: 'ltr', fontFamily: 'LobaLabAssistant' });
+  expect(screen.getByText('Assistant / Rubik')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('English: System'));
-  expect(screen.getByText('System / Hebrew Serif')).toBeTruthy();
+  expect(screen.getByText('System / Rubik')).toBeTruthy();
 });
 
 test.each(['loading', 'error'])('only the system face can be picked during %s', async state => {
   mockReady = false;
   if (state === 'error') mockError = new Error('Font read failed');
   await render(<FontLabScreen />);
-  expect(screen.getByLabelText('Hebrew: Hebrew Serif')).toBeDisabled();
+  expect(screen.getByLabelText('Hebrew: Rubik')).toBeDisabled();
   await fireEvent.press(screen.getByLabelText('English: System'));
   expect(screen.getByText('System / -')).toBeTruthy();
 });
