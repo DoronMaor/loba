@@ -3,24 +3,30 @@ import { router } from 'expo-router';
 import { transitApi } from '../src/api/transit';
 import { HomeMap } from '../src/features/home/home-map';
 import { LineScreen } from '../src/features/transit/line-screen';
+import { StationScreen } from '../src/features/transit/station-screen';
 import { JourneyScreen } from '../src/features/transit/transit-screens';
+
+let mockParams: { id: string; vehicle?: string };
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
-  useLocalSearchParams: () => ({ id: '51', vehicle: '1032' }),
+  useLocalSearchParams: () => mockParams,
 }));
 jest.mock('../src/components/screen', () => ({ Screen: require('react-native').View }));
 jest.mock('../src/features/home/home-map', () => ({ HomeMap: jest.fn(() => null) }));
 jest.mock('../src/features/transit/transit-search-screen', () => ({ transportLabels: { bus: 'Bus' } }));
 jest.mock('../src/animations/use-morph', () => ({ useMorph: () => ({}) }));
-jest.mock('react-native-reanimated', () => ({ View: require('react-native').View }));
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockParams = { id: '51', vehicle: '1032' };
+});
 
 test('line times follow the stop, direction and service clock across midnight', () => {
   const now = new Date('2026-01-10T21:59:00Z');
@@ -77,4 +83,18 @@ test('line map uses the journey renderer and moves its pin with the expanded sto
   expect(map.route?.sources.itinerary.data.features[0].geometry.coordinates).toEqual(
     transitApi.getLine('51')!.stops.map((stop) => stop.coordinates),
   );
+});
+
+test('station tabs, line filters and dates expose the shared selected styling', async () => {
+  mockParams = { id: 'central' };
+  await render(<StationScreen />);
+  expect(screen.getByRole('tab', { name: 'Arrivals', selected: true })).toBeVisible();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Timetable' }));
+  expect(screen.getByRole('tab', { name: 'Timetable', selected: true })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'All lines', selected: true })).toBeVisible();
+  await press('51');
+  expect(screen.getByRole('button', { name: '51', selected: true })).toBeVisible();
+  await press('Next date');
+  expect(screen.getByRole('button', { name: '51', selected: true })).toBeVisible();
+  expect(screen.getAllByTestId('selection-fill')).toHaveLength(3);
 });

@@ -1,3 +1,4 @@
+import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import { RouteMapPreview } from './route-map-preview';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -217,12 +218,14 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                     const id = label === 'Home' ? 'home' : 'work';
                     const selected = selectedId === id;
                     return (
-                      <FeedbackPressable key={id} testID={field + '-' + id} accessibilityRole="button"
-                        accessibilityLabel={`Set ${fieldName} to ${label}`} accessibilityState={{ selected }}
-                        style={[styles.saved, selected && styles.selected]} onPress={() => shortcut(label, field)}>
-                        <Icon name={id} size={21} color={selected ? colors.white : colors.inkMuted} />
-                        <Text style={[styles.value, selected && styles.selectedText]}>{label}</Text>
-                      </FeedbackPressable>
+                      <SelectionOption key={id} testID={field + '-' + id}
+                        accessibilityLabel={`Set ${fieldName} to ${label}`} selected={selected}
+                        style={styles.saved} onPress={() => shortcut(label, field)}>
+                        {(color) => <>
+                          <Icon name={id} size={21} color={color} />
+                          <Text style={[styles.value, { color }]}>{label}</Text>
+                        </>}
+                      </SelectionOption>
                     );
                   })}
                 </View>
@@ -235,10 +238,9 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             {hasQuery && (
               <View style={styles.filters}>
                 {filters.map((item) => (
-                  <FeedbackPressable key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }}
-                    onPress={() => setFilter(item)} style={[styles.chip, filter === item && styles.selected]}>
-                    <Text style={filter === item ? styles.selectedText : styles.muted}>{item}</Text>
-                  </FeedbackPressable>
+                  <SelectionOption key={item} selected={filter === item} onPress={() => setFilter(item)} style={styles.chip}>
+                    {(color) => <Text style={[styles.muted, { color }]}>{item}</Text>}
+                  </SelectionOption>
                 ))}
               </View>
             )}
@@ -280,7 +282,7 @@ const styles = StyleSheet.create({
   shortcuts: { gap: 10 },
   action: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
   actionText: { fontSize: 15, fontWeight: '600', color: colors.accent },
-  saved: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, minHeight: 52, borderRadius: 14, backgroundColor: colors.surfaceMuted },
+  saved: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 9, paddingHorizontal: 14, minHeight: 52, borderRadius: 14, backgroundColor: colors.surfaceMuted },
   sheet: { marginTop: 'auto', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bgNeutral, paddingTop: 10 },
   fillSheet: { paddingTop: 0, flex: 1, marginTop: 0, minHeight: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   standaloneForm: { maxHeight: '75%' },
@@ -302,8 +304,6 @@ const styles = StyleSheet.create({
   muted: { fontSize: 13, color: colors.inkSubtle },
   chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  selected: { backgroundColor: colors.accent },
-  selectedText: { color: colors.surface },
   result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   marker: { backgroundColor: colors.surfaceMuted, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   originValue: { flexDirection: 'row', alignItems: 'center', gap: 7 },

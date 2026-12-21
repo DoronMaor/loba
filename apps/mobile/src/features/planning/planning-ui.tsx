@@ -1,3 +1,4 @@
+import { SelectionOption } from '@/components/selection-option';
 import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -55,29 +56,27 @@ export function SavedPlaceShortcuts({ field, selectedId, onSelect, onCurrentLoca
   return (
     <View style={styles.savedPlaces}>
       {onCurrentLocation && (
-        <FeedbackPressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: selectedId === 'current-location' }}
-          style={[styles.savedChip, selectedId === 'current-location' && styles.savedChipSelected]}
+        <SelectionOption
+          selected={selectedId === 'current-location'}
+          style={styles.savedChip}
           onPress={onCurrentLocation}
         >
-          <Text style={[styles.savedLabel, selectedId === 'current-location' && styles.savedLabelSelected]}>Current location</Text>
-        </FeedbackPressable>
+          {(color) => <Text style={[styles.savedLabel, { color }]}>Current location</Text>}
+        </SelectionOption>
       )}
       {savedPlaceLabels.map((label) => {
         const selected = selectedId === label.toLowerCase();
         return (
-        <FeedbackPressable
-          key={label}
-          testID={field + '-' + label.toLowerCase()}
-          accessibilityRole="button"
-          accessibilityLabel={`Set ${field === 'origin' ? 'starting point' : 'destination'} to ${label}`}
-          accessibilityState={{ selected }}
-          style={[styles.savedChip, selected && styles.savedChipSelected]}
-          onPress={() => onSelect(label)}
-        >
-          <Text style={[styles.savedLabel, selected && styles.savedLabelSelected]}>{label}</Text>
-        </FeedbackPressable>
+          <SelectionOption
+            key={label}
+            testID={field + '-' + label.toLowerCase()}
+            accessibilityLabel={`Set ${field === 'origin' ? 'starting point' : 'destination'} to ${label}`}
+            selected={selected}
+            style={styles.savedChip}
+            onPress={() => onSelect(label)}
+          >
+            {(color) => <Text style={[styles.savedLabel, { color }]}>{label}</Text>}
+          </SelectionOption>
         );
       })}
     </View>
@@ -86,9 +85,7 @@ export function SavedPlaceShortcuts({ field, selectedId, onSelect, onCurrentLoca
 
 const styles = StyleSheet.create({
   savedPlaces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  savedChip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
-  savedChipSelected: { backgroundColor: colors.accent },
-  savedLabelSelected: { color: colors.white },
+  savedChip: { minHeight: 44, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
   savedLabel: { color: colors.ink, fontWeight: '700', fontSize: 13 },
   viewport: { flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
   top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: radii.lg, backgroundColor: colors.surface, minHeight: 50, paddingHorizontal: 14, gap: 10 },

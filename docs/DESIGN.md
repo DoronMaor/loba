@@ -6,7 +6,7 @@ These rules apply to every native and web screen, including loading, empty, erro
 
 1. **Use one source of truth.** Define color values only in [palette.json](../apps/mobile/palette.json). App code must use tokens from the [shared theme](../apps/mobile/src/theme/index.ts). Expo configuration reads the same palette directly. Never hard-code colors in components, SVGs, map styles, shadows, gradients, animations or fixtures. Reuse an existing role before adding a token.
 2. **Limit each visible screen to three hue families.** Count the entire composition, including the underlying map, markers, sheets, dialogs and banners visible together. Green, blue and red are the only permitted chromatic families. Neutrals do not count. Tints and shades count with their parent family. The only exception is the washed-yellow lower stripe on the bus stop sign. Reserve `busSignStripe` for that artwork. Never use it for status or decoration.
-3. **Use one primary accent.** Green highlights selection, recommendations, guidance and live status. Keep secondary actions neutral. Use blue for buses, dark navy for trains and red for light rail. Use dedicated warning and danger tokens for urgent or destructive states. A destructive confirmation may take primary emphasis in red. Remove competing green emphasis from that action.
+3. **Use one primary accent.** Green highlights primary actions, recommendations, guidance and live status. Use the shared dark selection treatment for horizontal choices. Keep secondary actions neutral. Use blue for buses, dark navy for trains and red for light rail. Use dedicated warning and danger tokens for urgent or destructive states. A destructive confirmation may take primary emphasis in red. Remove competing green emphasis from that action.
 4. **Preserve meaning without color.** Pair service colors with a mode icon and line number. Pair status, urgency and selection with text, an icon or a visible shape change. Use bright status tokens on dark panels. Maintain at least 4.5:1 contrast for body text and 3:1 for large text and essential control boundaries or indicators against adjacent colors.
 
 ### Station signs
@@ -129,6 +129,12 @@ Check [returning from Zen](../apps/mobile/tests/zen-return.test.tsx), [ride stat
 ## Design handoff
 
 For each family, link the approved variant and record the navigation entry, interaction states, data inputs, and open decisions. Specify motion timing when it affects an action. Review the splash and onboarding morphs with reduced motion, the search flows with Hebrew keyboards, and active guidance with large text and intermittent connectivity. Treat the design chat as the reference until the Figma handoff is reconciled.
+
+## Horizontal selections
+
+Use the shared `SelectionOption` for horizontal tabs, filters and choices, including departure stops, dates and place shortcuts. Give the selected option a charcoal fill (`dark`) with a white label or glyph. Unselected choices are neutral with dark labels. On selection, apply the fill immediately and expand it slightly into place over 150 ms. Preserve tap feedback, accessible selected and disabled states, visual order and touch targets. With reduced motion, update the fill and label immediately without animation.
+
+This treatment does not replace green recommendations and primary actions, transit colors and route cards, map or itinerary focus, progress cues, switches, or time-wheel selection bands.
 
 ## Motion and press feedback
 

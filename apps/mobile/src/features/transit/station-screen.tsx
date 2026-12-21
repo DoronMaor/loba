@@ -1,3 +1,4 @@
+import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -35,10 +36,12 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
           const offset = start + index;
           const date = dateAt(today, offset);
           return (
-            <FeedbackPressable key={offset} accessibilityRole="button" accessibilityLabel={fullDate.format(date)} accessibilityState={{ selected: value === offset }} onPress={() => onSelect(offset)} style={[styles.day, value === offset && styles.selected]}>
-              <Text style={styles.dayLabel}>{offset === 0 ? 'Today' : weekday.format(date)}</Text>
-              <Text style={styles.dayNumber}>{date.getUTCDate()}</Text>
-            </FeedbackPressable>
+            <SelectionOption key={offset} accessibilityLabel={fullDate.format(date)} selected={value === offset} onPress={() => onSelect(offset)} style={styles.day}>
+              {(color) => <>
+                <Text style={[styles.dayLabel, { color }]}>{offset === 0 ? 'Today' : weekday.format(date)}</Text>
+                <Text style={[styles.dayNumber, { color }]}>{date.getUTCDate()}</Text>
+              </>}
+            </SelectionOption>
           );
         })}
       </View>
@@ -107,9 +110,9 @@ export function StationScreen() {
             <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />
             <View style={styles.filters}>
               {[undefined, ...station.lineIds].map((item) => (
-                <FeedbackPressable key={item ?? 'all'} accessibilityRole="button" accessibilityState={{ selected: item === line }} onPress={() => setLine(item)} style={[styles.filter, item === line && styles.selected]}>
-                  <Text style={styles.tabText}>{item ?? 'All lines'}</Text>
-                </FeedbackPressable>
+                <SelectionOption key={item ?? 'all'} selected={item === line} onPress={() => setLine(item)} style={styles.filter}>
+                  {(color) => <Text style={[styles.tabText, { color }]}>{item ?? 'All lines'}</Text>}
+                </SelectionOption>
               ))}
             </View>
             {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>No scheduled departures for this date and line.</Text>}
@@ -132,7 +135,6 @@ const styles = StyleSheet.create({
   stopInfo: { color: colors.inkMuted, backgroundColor: colors.surfaceMuted, padding: 8, borderRadius: 8 },
   muted: { fontSize: 12, color: colors.inkSubtle, flexShrink: 1 },
   tabText: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
-  selected: { backgroundColor: colors.accentSoft },
   section: { gap: 9 },
   arrival: { borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceMuted, padding: 11, gap: 9 },
   arrivalDestination: { flex: 1, gap: 3 },
@@ -151,5 +153,5 @@ const styles = StyleSheet.create({
   dayLabel: { color: colors.inkSubtle, fontSize: 10 },
   dayNumber: { color: colors.ink, fontWeight: '800', fontSize: 14 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  filter: { paddingHorizontal: 9, minHeight: 35, justifyContent: 'center', borderRadius: 9, backgroundColor: colors.surfaceMuted },
+  filter: { paddingHorizontal: 9, justifyContent: 'center', borderRadius: 9, backgroundColor: colors.surfaceMuted },
 });

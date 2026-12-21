@@ -1,3 +1,4 @@
+import { SelectionOption } from '@/components/selection-option';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -95,9 +96,9 @@ export function LineScreen() {
           <Text style={styles.muted}>Next times · Simulated</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stopChoices}>
             {stops.map((stop) => (
-              <FeedbackPressable key={stop.id} accessibilityRole="button" accessibilityState={{ selected: selected?.id === stop.id }} onPress={() => setSelectedStopId(stop.id)} style={[styles.stopChoice, selected?.id === stop.id && styles.selected]}>
-                <Text style={[styles.link, selected?.id === stop.id && styles.activeText]}>{stop.name}</Text>
-              </FeedbackPressable>
+              <SelectionOption key={stop.id} selected={selected?.id === stop.id} onPress={() => setSelectedStopId(stop.id)} style={styles.stopChoice}>
+                {(color) => <Text style={[styles.link, { color }]}>{stop.name}</Text>}
+              </SelectionOption>
             ))}
           </ScrollView>
           {selected && <LineDepartures lineId={line.id} stopId={selected.id} reverse={reverse} />}
@@ -139,7 +140,5 @@ const styles = StyleSheet.create({
   label: typography.body,
   stopChoices: { gap: spacing.xs },
   stopChoice: { ...buttons.secondary, paddingHorizontal: spacing.sm },
-  selected: { backgroundColor: colors.darkElevated },
-  activeText: { color: colors.white },
   vehicle: { padding: spacing.md, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
 });

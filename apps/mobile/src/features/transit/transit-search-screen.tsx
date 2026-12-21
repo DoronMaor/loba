@@ -1,3 +1,4 @@
+import { SelectionOption } from '@/components/selection-option';
 import { transportLabels } from '@/api/transport-mode';
 import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
@@ -77,9 +78,9 @@ export function TransitSearchScreen() {
       <Text style={styles.secondary}>Sample lines and stations</Text>
       <View style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => (
-            <FeedbackPressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: tab.id === kind }} onPress={() => setKind(tab.id)} style={[styles.tab, tab.id === kind && styles.activeTab]}>
-              <Text style={[styles.tabLabel, tab.id === kind && styles.activeLabel]}>{tab.label}</Text>
-            </FeedbackPressable>
+            <SelectionOption key={tab.id} accessibilityRole="tab" selected={tab.id === kind} onPress={() => setKind(tab.id)} style={styles.tab}>
+              {(color) => <Text style={[styles.tabLabel, { color }]}>{tab.label}</Text>}
+            </SelectionOption>
           ))}
         </View>
         <View style={styles.search}>
@@ -122,9 +123,7 @@ const styles = StyleSheet.create({
   page: { gap: 13 },
   tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
-  activeTab: { backgroundColor: colors.darkElevated },
   tabLabel: { color: colors.inkMuted, fontWeight: '700', fontSize: 14 },
-  activeLabel: { color: colors.white },
   search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.surface },
   input: { flex: 1, minWidth: 0, minHeight: 45, fontSize: 15, color: colors.ink },
   clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },

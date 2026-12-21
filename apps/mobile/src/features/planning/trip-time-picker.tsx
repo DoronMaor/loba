@@ -1,3 +1,4 @@
+import { SelectionOption } from '@/components/selection-option';
 import { colors, radii, typography } from '@/theme';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -88,10 +89,10 @@ const TimeForm = memo(function TimeForm({ schedule, stage, dismiss }: {
       <Text accessibilityRole="header" style={styles.heading}>Trip time</Text>
       <View style={styles.row}>
         {(['depart', 'arrive'] as const).map((value) => (
-          <FeedbackPressable key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }}
-            onPress={() => setMode(value)} style={[styles.choice, mode === value && styles.active]}>
-            <Text style={[styles.label, mode === value && styles.light]}>{value === 'depart' ? 'Depart at' : 'Arrive by'}</Text>
-          </FeedbackPressable>
+          <SelectionOption key={value} selected={mode === value}
+            onPress={() => setMode(value)} style={styles.choice}>
+            {(color) => <Text style={[styles.label, { color }]}>{value === 'depart' ? 'Depart at' : 'Arrive by'}</Text>}
+          </SelectionOption>
         ))}
       </View>
       <View style={styles.days}>
@@ -99,10 +100,10 @@ const TimeForm = memo(function TimeForm({ schedule, stage, dismiss }: {
           const date = addDays(now, index);
           const selected = new Date(day).toDateString() === new Date(date).toDateString();
           return (
-            <FeedbackPressable key={date} accessibilityRole="button" accessibilityState={{ selected }}
-              onPress={() => { setDay(date); setError(''); }} style={[styles.day, selected && styles.active]}>
-              <Text style={[styles.date, selected && styles.light]}>{dayLabel(date, now)}</Text>
-            </FeedbackPressable>
+            <SelectionOption key={date} selected={selected}
+              onPress={() => { setDay(date); setError(''); }} style={styles.day}>
+              {(color) => <Text style={[styles.date, { color }]}>{dayLabel(date, now)}</Text>}
+            </SelectionOption>
           );
         })}
       </View>
@@ -131,8 +132,6 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   day: { flexBasis: '22%', flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: radii.sm, backgroundColor: colors.surface },
   date: { fontSize: 13, fontWeight: '600', color: colors.ink },
-  active: { backgroundColor: colors.darkElevated },
-  light: { color: colors.white },
   clock: { flexDirection: 'row', direction: 'ltr', alignItems: 'center', justifyContent: 'center', gap: 10 },
   selection: { position: 'absolute', top: wheelRowHeight, height: wheelRowHeight, width: 216, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
   error: { color: colors.danger, textAlign: 'center' },

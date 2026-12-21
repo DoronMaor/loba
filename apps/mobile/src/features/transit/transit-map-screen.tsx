@@ -1,3 +1,4 @@
+import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import type { ReactNode } from 'react';
 import { router } from 'expo-router';
@@ -36,9 +37,9 @@ export function TransitTabs<T extends string>({ labels, value, select }: { label
   return (
     <View accessibilityRole="tablist" style={styles.tabs}>
       {labels.map((label) => (
-        <FeedbackPressable key={label} accessibilityRole="tab" accessibilityState={{ selected: value === label }} onPress={() => select(label)} style={[styles.tab, value === label && styles.selected]}>
-          <Text style={styles.tabText}>{label}</Text>
-        </FeedbackPressable>
+        <SelectionOption key={label} accessibilityRole="tab" selected={value === label} onPress={() => select(label)} style={styles.tab}>
+          {(color) => <Text style={[styles.tabText, { color }]}>{label}</Text>}
+        </SelectionOption>
       ))}
     </View>
   );
@@ -56,5 +57,4 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', padding: 3, gap: 4, borderRadius: 14, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   tabText: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
-  selected: { backgroundColor: colors.accentSoft },
 });

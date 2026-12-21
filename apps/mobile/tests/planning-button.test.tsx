@@ -1,3 +1,4 @@
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { processColor } from 'react-native';
 import { PlanningButton } from '../src/features/planning/planning-ui';
