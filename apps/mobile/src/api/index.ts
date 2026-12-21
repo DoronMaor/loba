@@ -1,3 +1,6 @@
+import { createSavedPlaceStore } from './saved-place-store';
+import { savedPlaceStorage } from './saved-place-storage';
+
 export interface Place { id: string; name: string; detail: string }
 export interface Trip { id: string; destination: Place; minutes: number; line: string; origin: string; stops: string[] }
 
@@ -9,10 +12,15 @@ const places: readonly Place[] = [
   { id: 'savidor', name: 'Rehovot Train Station', detail: 'Yitzhak Rabin Blvd., Rehovot' },
   { id: 'dizengoff', name: 'Lev HaMoshava', detail: 'Herzl St. 158, Rehovot' },
   { id: 'rothschild', name: 'Herzl St.', detail: 'Rehovot Center' },
-  { id: 'home', name: 'Home', detail: 'Saved place' },
-  { id: 'work', name: 'Work', detail: 'Saved place' },
   { id: 'haarbaa', name: 'Mada St. 10', detail: 'Science Park, Rehovot' },
 ];
+
+// Legacy sample journey IDs are not available in the place picker.
+const sampleDestinations: readonly Place[] = [
+  { id: 'home', name: 'Home', detail: 'Sample destination' },
+  { id: 'work', name: 'Work', detail: 'Sample destination' },
+];
+const savedPlaces = createSavedPlaceStore(places, savedPlaceStorage);
 
 let learning = false;
 const completed: Trip[] = [];
@@ -34,11 +42,10 @@ export const mockApi = {
       { id: 'geha', name: 'Bilu Junction', x: '36%', y: '66%', coordinates: [34.8185, 31.8695] as [number, number] },
     ] as const;
   },
-  async getSavedPlaces(): Promise<Place[]> {
-    return places.filter((place) => place.id === 'home' || place.id === 'work').map((place) => ({ ...place }));
-  },
+  getSavedPlaces: savedPlaces.get,
+  setSavedPlace: savedPlaces.set,
   async getSelectableMapPlaces(): Promise<Place[]> {
-    return places.filter((place) => place.id !== 'home' && place.id !== 'work')
+    return [...places]
       .sort((left, right) => Number(right.id === 'haarbaa') - Number(left.id === 'haarbaa'))
       .map((place) => ({ ...place }));
   },
@@ -47,7 +54,7 @@ export const mockApi = {
     return places.filter((place) => [place.name, place.detail].join(' ').toLocaleLowerCase().includes(filter)).map((place) => ({ ...place }));
   },
   async planTrip(destinationId = 'rothschild'): Promise<Trip> {
-    const destination = destinationId === currentLocation.id ? currentLocation : places.find((place) => place.id === destinationId) ?? places[4];
+    const destination = destinationId === currentLocation.id ? currentLocation : [...places, ...sampleDestinations].find((place) => place.id === destinationId) ?? places[4];
     const stops = [...new Set(['Herzl St.', 'Weizmann Institute', destination.name])];
     return { id: 'demo-' + destination.id, destination: { ...destination }, minutes: 24, line: '51', origin: currentLocation.name, stops };
   },

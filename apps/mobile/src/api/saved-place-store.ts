@@ -1,0 +1,47 @@
+import type { Place } from './index';
+
+export const savedPlaceLabels = { home: 'Home', work: 'Work' } as const;
+export type SavedPlaceSlot = keyof typeof savedPlaceLabels;
+export const savedPlaceSlots: readonly SavedPlaceSlot[] = ['home', 'work'];
+export type SavedPlaces = Partial<Record<SavedPlaceSlot, Place>>;
+
+export function createSavedPlaceStore(places: readonly Place[], storage: {
+  read: () => Promise<string | null>;
+  write: (value: string) => Promise<void>;
+}) {
+  const placeFor = (id: unknown) => places.find(place => place.id === id);
+  let ids: Partial<Record<SavedPlaceSlot, string>> = {};
+  let ready: Promise<void> | undefined;
+  let pendingWrite = Promise.resolve();
+  function load() {
+    return ready ??= storage.read().then((data) => {
+      const parsed: unknown = data ? JSON.parse(data) : null;
+      if (!parsed || typeof parsed !== 'object') return;
+      for (const slot of savedPlaceSlots) {
+        const place = placeFor((parsed as Record<string, unknown>)[slot]);
+        if (place) ids[slot] = place.id;
+      }
+    }).catch(() => { /* Invalid or unavailable local storage: keep session state. */ });
+  }
+  async function get(): Promise<SavedPlaces> {
+    await load();
+    const result: SavedPlaces = {};
+    for (const slot of savedPlaceSlots) {
+      const place = placeFor(ids[slot]);
+      if (place) result[slot] = { ...place };
+    }
+    return result;
+  }
+  async function set(slot: SavedPlaceSlot, id: string) {
+    const place = placeFor(id);
+    if (!place) return;
+    await load();
+    ids = { ...ids, [slot]: place.id };
+    const content = JSON.stringify(ids);
+    // Serialize rapid saves; persist IDs only, never names or addresses.
+    pendingWrite = pendingWrite.then(() => storage.write(content)).catch(() => {});
+    await pendingWrite;
+    return { ...place };
+  }
+  return { get, set };
+}

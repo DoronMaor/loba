@@ -1,0 +1,97 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { mockApi } from '@/api';
+import { createSavedPlaceStore } from '@/api/saved-place-store';
+import { PlanningScreen } from '@/features/planning/planning-screen';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]),
+}));
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
+jest.mock('@/features/planning/planning-sheet-controls', () =>
+  jest.requireActual('../src/features/planning/planning-sheet-controls.ts'));
+jest.mock('@/features/planning/route-map-preview', () => ({ RouteMapPreview: () => null }));
+jest.mock('@/components/selection-feedback', () => ({ confirmSelection: () => {} }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+
+async function setup(children = <PlanningScreen />) {
+  const places = await mockApi.searchPlaces('');
+  const store = createSavedPlaceStore(places, { read: async () => null, write: async () => {} });
+  jest.spyOn(mockApi, 'getSavedPlaces').mockImplementation(store.get);
+  jest.spyOn(mockApi, 'setSavedPlace').mockImplementation(store.set);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+}
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const press = (name: string | RegExp) => fireEvent.press(button(name));
+
+afterEach(() => { jest.restoreAllMocks(); jest.clearAllMocks(); });
+
+test('unset shortcuts are absent from New Ride; From search saves the actual Home and To map saves Work', async () => {
+  await setup();
+  expect(screen.queryByTestId('origin-home')).toBeNull();
+  expect(screen.queryByTestId('destination-work')).toBeNull();
+  expect(button('Find routes')).toBeDisabled();
+  await fireEvent.press(screen.getByTestId('new-ride-origin'));
+  expect(button('Current location')).toBeVisible();
+  expect(button('Set Work')).toBeVisible();
+  await press('Set Home');
+  expect(screen.getByRole('header', { name: 'Set Home' })).toBeVisible();
+  await fireEvent.changeText(screen.getByLabelText('Search for a place to save as Home'), 'Weizmann');
+  await fireEvent.press(await screen.findByText('Weizmann Institute'));
+  expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
+  expect(screen.getByTestId('origin-home')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
+  expect(screen.getByTestId('origin-home')).not.toHaveTextContent('Home');
+  expect(button('Find routes')).toBeDisabled();
+
+  await fireEvent.press(screen.getByTestId('new-ride-destination'));
+  expect(button(/Use Home for destination/)).toBeVisible();
+  await press('Set Work');
+  await press('Choose on map');
+  expect(button('Save Work')).toBeEnabled();
+  await press('Save Work');
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Mada St. 10$/);
+  expect(screen.getByTestId('destination-work')).not.toHaveTextContent('Work');
+  await press('Find routes');
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/plan/results',
+    params: expect.objectContaining({ origin: 'Weizmann Institute', originId: 'sarona', destinationId: 'haarbaa' }),
+  });
+  await press(/Use Work for starting point/);
+  expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Mada St. 10$/);
+  await press(/Use Home for destination/);
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Weizmann Institute$/);
+});
+
+test('backing out of setup from a To picker does not save or clear the selected trip', async () => {
+  await setup();
+  await fireEvent.press(screen.getByTestId('new-ride-destination'));
+  await fireEvent.press(await screen.findByText('Rehovot Mall'));
+  await fireEvent.press(screen.getByTestId('new-ride-destination'));
+  await press('Set Work');
+  await press('Choose on map');
+  await press('Back');
+  expect(screen.getByRole('header', { name: 'Set Work' })).toBeVisible();
+  await press('Back');
+  expect(button('Set Work')).toBeVisible();
+  await press('Back');
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Rehovot Mall$/);
+  expect(screen.queryByTestId('destination-work')).toBeNull();
+  expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
+  expect(button('Find routes')).toBeEnabled();
+});
+
+test('results’ external picker cancels setup first, then navigates back without selecting', async () => {
+  const onBack = jest.fn();
+  const onChoose = jest.fn();
+  await setup(<PlanningScreen picker={{ field: 'origin', selectedId: 'azrieli', onBack, onChoose }} />);
+  await press('Set Home');
+  await press('Back');
+  expect(onBack).not.toHaveBeenCalled();
+  await press('Back');
+  expect(onBack).toHaveBeenCalledTimes(1);
+  expect(onChoose).not.toHaveBeenCalled();
+  expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
+});

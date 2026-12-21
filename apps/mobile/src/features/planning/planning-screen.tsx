@@ -1,3 +1,4 @@
+import { savedPlaceLabels, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import { RouteMapPreview } from './route-map-preview';
@@ -17,7 +18,7 @@ import { mockApi } from '@/api';
 import { Icon } from '@/components/icon';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { PrivateRideControl } from './private-ride-control';
-import { PlanningButton, PlanningTop, PlanningViewport, SavedPlaceShortcuts, type SavedPlaceLabel } from './planning-ui';
+import { PlanningButton, PlanningTop, PlanningViewport, SavedPlaceShortcuts } from './planning-ui';
 
 type Place = Awaited<ReturnType<typeof mockApi.searchPlaces>>[number];
 type Mode = 'form' | 'search' | 'map';
@@ -31,16 +32,25 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
   const { top, bottom } = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
+  const [setupSlot, setSetupSlot] = useState<SavedPlaceSlot>();
+  const [saving, setSaving] = useState(false);
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
+    if (saving) return true;
     Keyboard.dismiss();
+    if (mode === 'search' && setupSlot) {
+      setSetupSlot(undefined);
+      setQuery('');
+      setFilter('All');
+      return true;
+    }
     if (picker && mode === 'search') {
       picker.onBack();
       return true;
     }
     setMode(mode === 'map' ? 'search' : 'form');
     return true;
-  }, [mode, picker]);
+  }, [mode, picker, saving, setupSlot]);
   useImperativeHandle(backActionRef, () => stepBack, [stepBack]);
   useFocusEffect(useCallback(() => {
     if (inSheet) return;
@@ -52,7 +62,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [origin, setOrigin] = useState<Place>(currentLocation);
   const [destination, setDestination] = useState<Place>();
   const [query, setQuery] = useState('');
-  const [saved, setSaved] = useState<Place[]>([]);
+  const [saved, setSaved] = useState<SavedPlaces>({});
   const [mapChoices, setMapChoices] = useState<Place[]>([]);
   const [filter, setFilter] = useState<Filter>('All');
   const [pickup, setPickup] = useState(false);
@@ -65,9 +75,14 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     onPanResponderRelease: () => setMapIndex((value) => value + 1),
   }), []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
     void mockApi.getSavedPlaces().then((value) => { if (active) setSaved(value); }, () => {});
+    return () => { active = false; };
+  }, []));
+
+  useEffect(() => {
+    let active = true;
     void mockApi.getSelectableMapPlaces().then((value) => { if (active) setMapChoices(value); }, () => {});
     return () => { active = false; };
   }, []);
@@ -85,9 +100,10 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     onExpandedChange?.(mode !== 'form');
   }, [mode, onExpandedChange]);
 
-  function search(nextField: typeof field, nextQuery = '') {
+  function search(nextField: typeof field) {
     setField(nextField);
-    setQuery(nextQuery);
+    setSetupSlot(undefined);
+    setQuery('');
     setFilter('All');
     setMode('search');
   }
@@ -101,15 +117,35 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     setMode('form');
   }
 
-  function shortcut(label: SavedPlaceLabel, target: typeof field) {
-    const place = saved.find((item) => item.id === label.toLowerCase());
+  function shortcut(slot: SavedPlaceSlot, target: typeof field) {
+    const place = saved[slot];
     if (place) choose(place, target);
-    else search(target, label);
+  }
+
+  function beginSetup(slot: SavedPlaceSlot) {
+    setSetupSlot(slot);
+    setQuery('');
+    setFilter('All');
+  }
+
+  async function chooseResult(place: Place) {
+    if (saving) return;
+    if (setupSlot) {
+      setSaving(true);
+      const value = await mockApi.setSavedPlace(setupSlot, place.id);
+      setSaving(false);
+      if (!value) return;
+      setSaved(previous => ({ ...previous, [setupSlot]: value }));
+      setSetupSlot(undefined);
+      choose(value);
+      return;
+    }
+    choose(place);
   }
 
   const mapPlace = mapChoices[mapIndex % Math.max(1, mapChoices.length)];
   const matching = places.filter((place) => {
-    if (!query.trim()) return place.id !== 'home' && place.id !== 'work';
+    if (!query.trim()) return true;
     if (filter === 'Stations') return stationPattern.test(place.name);
     if (filter === 'Addresses') return /\d/.test(place.name);
     if (filter === 'Places') return !stationPattern.test(place.name) && !/\d/.test(place.name);
@@ -122,6 +158,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const mapMode = mode === 'map';
   const from = field === 'origin';
   const fieldName = from ? 'starting point' : 'destination';
+  const setupLabel = setupSlot ? savedPlaceLabels[setupSlot] : undefined;
   const hasQuery = Boolean(query.trim());
   const selectedId = picker ? picker.selectedId : from ? origin.id : destination?.id;
 
@@ -140,7 +177,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
           <BackButton floating={false} onPress={stepBack} />
           <View style={styles.resultBody}>
             <Text style={styles.direction}>{from ? 'FROM' : 'TO'}</Text>
-            <Text accessibilityRole="header" style={styles.title}>{from ? 'Starting point' : 'Destination'}</Text>
+            <Text accessibilityRole="header" style={styles.title}>{setupLabel ? `Set ${setupLabel}` : from ? 'Starting point' : 'Destination'}</Text>
           </View>
         </View>
       )}
@@ -162,7 +199,9 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
           <View style={styles.searchField}>
             <Icon name="search" size={24} color={colors.inkMuted} />
             <SearchInput
-              accessibilityLabel={`Search for a ${fieldName}`}
+              key={setupSlot ?? field}
+              autoFocus={!!setupSlot}
+              accessibilityLabel={setupLabel ? `Search for a place to save as ${setupLabel}` : `Search for a ${fieldName}`}
               placeholder="Place, address or stop"
               placeholderTextColor={colors.inkMuted}
               returnKeyType="search"
@@ -188,11 +227,11 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               </View>
             </FeedbackPressable>
             <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
-              <SavedPlaceShortcuts field="origin" selectedId={origin.id} onSelect={(label) => shortcut(label, 'origin')} />
+              <SavedPlaceShortcuts field="origin" saved={saved} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')} />
             </PrivateRideControl>
             <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>TO</Text><Text style={styles.value}>{destination?.name ?? 'Where to?'}</Text></FeedbackPressable>
             <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
-              <SavedPlaceShortcuts field="destination" selectedId={destination?.id} onSelect={(label) => shortcut(label, 'destination')} />
+              <SavedPlaceShortcuts field="destination" saved={saved} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')} />
             </PrivateRideControl>
             <PlanningButton
               label="Find routes"
@@ -205,7 +244,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             />
           </> : null}
           {mode === 'search' ? <>
-            {!hasQuery && (
+            {setupLabel && <Text style={styles.muted}>Choose a place to save as {setupLabel}.</Text>}
+            {!hasQuery && !setupLabel && (
               <View style={styles.shortcuts}>
                 {from && (
                   <FeedbackPressable accessibilityRole="button" onPress={() => choose(currentLocation)} style={styles.action}>
@@ -213,22 +253,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                     <Text style={styles.actionText}>Current location</Text>
                   </FeedbackPressable>
                 )}
-                <View style={styles.row}>
-                  {(['Home', 'Work'] as const).map((label) => {
-                    const id = label === 'Home' ? 'home' : 'work';
-                    const selected = selectedId === id;
-                    return (
-                      <SelectionOption key={id} testID={field + '-' + id}
-                        accessibilityLabel={`Set ${fieldName} to ${label}`} selected={selected}
-                        style={styles.saved} onPress={() => shortcut(label, field)}>
-                        {(color) => <>
-                          <Icon name={id} size={21} color={color} />
-                          <Text style={[styles.value, { color }]}>{label}</Text>
-                        </>}
-                      </SelectionOption>
-                    );
-                  })}
-                </View>
+                <SavedPlaceShortcuts field={field} saved={saved} selectedId={selectedId}
+                  choose={(slot) => shortcut(slot, field)} setup={beginSetup} />
               </View>
             )}
             <FeedbackPressable accessibilityRole="button" onPress={openMap} style={styles.action}>
@@ -251,7 +277,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             {error ? <Text style={styles.muted}>Change your search to try again.</Text> : null}
             {!loading && !error && !matching.length ? <Text style={styles.muted}>Try another search or choose on the map.</Text> : null}
             {!loading && !error && matching.map((place) => (
-              <FeedbackPressable key={place.id} accessibilityRole="button" onPress={() => choose(place)} style={styles.result}>
+              <FeedbackPressable key={place.id} accessibilityRole="button" disabled={saving} onPress={() => void chooseResult(place)} style={styles.result}>
                 <View style={styles.marker}>
                   <Icon name={stationPattern.test(place.name) ? 'bus' : 'pin'} size={21} color={colors.inkMuted} />
                 </View>
@@ -266,7 +292,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             <Text style={styles.label}>{from ? 'STARTING POINT' : 'DESTINATION'}</Text>
             <Text style={styles.heading}>{mapPlace?.name ?? 'Select a location'}</Text>
             <Text style={styles.muted}>{mapPlace?.detail ?? 'Preview locations are unavailable.'}</Text>
-            <PlanningButton label={`Set ${fieldName}`} disabled={!mapPlace} onPress={() => { if (mapPlace) choose(mapPlace); }} />
+            <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!mapPlace || saving}
+              onPress={() => { if (mapPlace) void chooseResult(mapPlace); }} />
           </> : null}
         </FormScroll>
       </View>
@@ -282,7 +309,6 @@ const styles = StyleSheet.create({
   shortcuts: { gap: 10 },
   action: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
   actionText: { fontSize: 15, fontWeight: '600', color: colors.accent },
-  saved: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 9, paddingHorizontal: 14, minHeight: 52, borderRadius: 14, backgroundColor: colors.surfaceMuted },
   sheet: { marginTop: 'auto', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bgNeutral, paddingTop: 10 },
   fillSheet: { paddingTop: 0, flex: 1, marginTop: 0, minHeight: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   standaloneForm: { maxHeight: '75%' },

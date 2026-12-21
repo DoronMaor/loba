@@ -1,3 +1,5 @@
+import { savedPlaceLabels, savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
+import { Icon } from '@/components/icon';
 import { SelectionOption } from '@/components/selection-option';
 import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
@@ -44,38 +46,38 @@ export function PlanningButton({ label, onPress, disabled, showNavigationMark }:
   );
 }
 
-const savedPlaceLabels = ['Home', 'Work'] as const;
-export type SavedPlaceLabel = (typeof savedPlaceLabels)[number];
-
-export function SavedPlaceShortcuts({ field, selectedId, onSelect, onCurrentLocation }: {
+export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup }: {
   field: 'origin' | 'destination';
+  saved: SavedPlaces;
   selectedId?: string;
-  onSelect: (label: SavedPlaceLabel) => void;
-  onCurrentLocation?: () => void;
+  choose: (slot: SavedPlaceSlot) => void;
+  setup?: (slot: SavedPlaceSlot) => void;
 }) {
+  const fieldName = field === 'origin' ? 'starting point' : 'destination';
+  const iconOnly = !setup;
+  const visible = savedPlaceSlots.filter(slot => saved[slot] || setup);
+  if (visible.length === 0) return null;
+
   return (
-    <View style={styles.savedPlaces}>
-      {onCurrentLocation && (
-        <SelectionOption
-          selected={selectedId === 'current-location'}
-          style={styles.savedChip}
-          onPress={onCurrentLocation}
-        >
-          {(color) => <Text style={[styles.savedLabel, { color }]}>Current location</Text>}
-        </SelectionOption>
-      )}
-      {savedPlaceLabels.map((label) => {
-        const selected = selectedId === label.toLowerCase();
+    <View style={iconOnly ? styles.iconChoices : styles.pickerChoices}>
+      {visible.map((slot) => {
+        const label = savedPlaceLabels[slot];
+        const place = saved[slot];
+        if (!place) return (
+          <FeedbackPressable key={slot} accessibilityRole="button" accessibilityLabel={`Set ${label}`}
+            onPress={() => setup?.(slot)} style={styles.unset}>
+            <Icon name={slot} size={21} color={colors.inkMuted} />
+            <Text style={styles.unsetLabel}>{label}</Text>
+          </FeedbackPressable>
+        );
         return (
-          <SelectionOption
-            key={label}
-            testID={field + '-' + label.toLowerCase()}
-            accessibilityLabel={`Set ${field === 'origin' ? 'starting point' : 'destination'} to ${label}`}
-            selected={selected}
-            style={styles.savedChip}
-            onPress={() => onSelect(label)}
-          >
-            {(color) => <Text style={[styles.savedLabel, { color }]}>{label}</Text>}
+          <SelectionOption key={slot} testID={field + '-' + slot} selected={selectedId === place.id}
+            accessibilityLabel={`Use ${label} for ${fieldName}: ${place.name}`}
+            style={iconOnly ? styles.iconChoice : styles.pickerChoice} onPress={() => choose(slot)}>
+            {(color) => <>
+              <Icon name={slot} size={21} color={color} />
+              {!iconOnly && <Text numberOfLines={1} style={[styles.savedLabel, { color }]}>{label}</Text>}
+            </>}
           </SelectionOption>
         );
       })}
@@ -84,8 +86,13 @@ export function SavedPlaceShortcuts({ field, selectedId, onSelect, onCurrentLoca
 }
 
 const styles = StyleSheet.create({
-  savedPlaces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  savedChip: { minHeight: 44, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  iconChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  iconChoice: { width: 44, height: 44, borderRadius: 14 },
+  pickerChoices: { flexDirection: 'row', gap: 10 },
+  pickerChoice: { flex: 1, flexDirection: 'row', justifyContent: 'flex-start', gap: 9, paddingHorizontal: 12, minHeight: 52, borderRadius: 14 },
+  unset: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, minHeight: 52,
+    borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.controlBorder },
+  unsetLabel: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
   savedLabel: { color: colors.ink, fontWeight: '700', fontSize: 13 },
   viewport: { flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
   top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: radii.lg, backgroundColor: colors.surface, minHeight: 50, paddingHorizontal: 14, gap: 10 },
