@@ -65,12 +65,9 @@ test('Home retains the whole route while focusing a preview without a live vehic
   const segments = preview.route.sources.itinerary.data.features;
   expect(segments.some(({ properties }) => properties.muted && properties.kind === 'rail')).toBe(true);
   const active = segments.at(-1)!.properties;
-  expect(active).toMatchObject({ muted: false, kind: 'bus', color: colors.bus });
-  expect(active.outlineWidth).toBeGreaterThan(active.width);
+  expect(active).toMatchObject({ muted: false, kind: 'bus', color: colors.bus, width: 13, outlineWidth: 19 });
   for (const { properties } of segments.filter(({ properties }) => properties.muted)) {
-    expect(properties.color).toBe(colors.routeMuted);
-    expect(properties.width).toBeLessThan(active.width);
-    expect(properties.outlineWidth).toBeGreaterThan(properties.width);
+    expect(properties).toMatchObject({ color: colors.routeMuted, width: 7, outlineWidth: 11 });
   }
   expect(preview.zoom).toBeGreaterThanOrEqual(map(0).zoom);
   expect(preview.markers.some(({ id }) => id === 'vehicle')).toBe(false);

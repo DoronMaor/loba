@@ -66,8 +66,8 @@ export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] 
             properties: {
               kind: leg.kind, muted, ...(busIndex === undefined ? {} : { busIndex }),
               color: muted ? colors.routeMuted : routeColors[leg.kind],
-              width: muted ? 6 : 11,
-              outlineWidth: muted ? 10 : 17,
+              width: muted ? 7 : 13,
+              outlineWidth: muted ? 11 : 19,
             },
             geometry: { type: 'LineString' as const, coordinates },
           };
