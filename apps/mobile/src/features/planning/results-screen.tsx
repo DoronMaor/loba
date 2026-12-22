@@ -8,6 +8,7 @@ import { useMorph } from '@/animations/use-morph';
 import { TripTimePicker } from './trip-time-picker';
 import { RouteHeader } from './route-header';
 import { PlanningScreen } from './planning-screen';
+import { placesClient } from '@/api/places-client';
 import { readFix } from './planning-location-handoff';
 import { RouteOption } from './route-option';
 import { colors, spacing, typography } from '@/theme';
@@ -23,8 +24,8 @@ const itineraryEnter = FadeInUp.duration(190).easing(Easing.out(Easing.cubic))
 export function ResultsScreen() {
   const { destinationId, origin, originId, fixKey, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; originId?: string; fixKey?: string; origin?: string; pickup?: string; dropoff?: string }>();
   const locationInputs = useMemo(() => ({
-    originCoordinates: originId === 'current-location' ? readFix(fixKey) : undefined,
-    destinationCoordinates: destinationId === 'current-location' ? readFix(fixKey) : undefined,
+    originCoordinates: originId === 'current-location' ? readFix(fixKey) : placesClient.getMapPlace(originId)?.coordinates,
+    destinationCoordinates: destinationId === 'current-location' ? readFix(fixKey) : placesClient.getMapPlace(destinationId)?.coordinates,
   }), [originId, destinationId, fixKey]);
   const morph = useMorph();
   const [completedSearch, setCompletedSearch] = useState<string>();
@@ -110,7 +111,7 @@ export function ResultsScreen() {
             <Text style={styles.muted}>Sample routes · Simulated times</Text>
             {completedSearch !== searchKey && <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />}
             {completedSearch === searchKey && !first && (
-              <Text accessibilityRole="alert" style={styles.muted}>No routes can arrive by this time. Choose a later arrival.</Text>
+              <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? 'No sample routes cover this pin. Choose another point or search for a stop.' : 'No routes can arrive by this time. Choose a later arrival.'}</Text>
             )}
             {completedSearch === searchKey && (
               <Animated.View key={completedSearch} entering={morph.entering} style={styles.cards}>

@@ -1,3 +1,4 @@
+import { findPin, restorePin } from './map-pins';
 import type { Place } from './index';
 
 export const savedPlaceLabels = { home: 'Home', work: 'Work' } as const;
@@ -9,7 +10,7 @@ export function createSavedPlaceStore(places: readonly Place[], storage: {
   read: () => Promise<string | null>;
   write: (value: string) => Promise<void>;
 }) {
-  const placeFor = (id: unknown) => places.find(place => place.id === id);
+  const placeFor = (id: unknown) => places.find(place => place.id === id) ?? findPin(id);
   let ids: Partial<Record<SavedPlaceSlot, string>> = {};
   let ready: Promise<void> | undefined;
   let pendingWrite = Promise.resolve();
@@ -18,7 +19,9 @@ export function createSavedPlaceStore(places: readonly Place[], storage: {
       const parsed: unknown = data ? JSON.parse(data) : null;
       if (!parsed || typeof parsed !== 'object') return;
       for (const slot of savedPlaceSlots) {
-        const place = placeFor((parsed as Record<string, unknown>)[slot]);
+        const entry = (parsed as Record<string, unknown>)[slot];
+        const place = entry && typeof entry === 'object' && 'id' in entry && 'coordinates' in entry
+          ? restorePin(entry.id, entry.coordinates) : placeFor(entry);
         if (place) ids[slot] = place.id;
       }
     }).catch(() => { /* Invalid or unavailable local storage: keep session state. */ });
@@ -37,8 +40,10 @@ export function createSavedPlaceStore(places: readonly Place[], storage: {
     if (!place) return;
     await load();
     ids = { ...ids, [slot]: place.id };
-    const content = JSON.stringify(ids);
-    // Serialize rapid saves; persist IDs only, never names or addresses.
+    const content = JSON.stringify(Object.fromEntries(Object.entries(ids).map(([slot, id]) => {
+      const pin = findPin(id); return [slot, pin ? { id, coordinates: pin.coordinates } : id];
+    })));
+    // Serialize rapid saves; only explicitly saved pins retain coordinates. Never save a browsing trail.
     pendingWrite = pendingWrite.then(() => storage.write(content)).catch(() => {});
     await pendingWrite;
     return { ...place };

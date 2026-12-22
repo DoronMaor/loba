@@ -27,7 +27,7 @@ export function OpenFreeMap({
   cameraMode,
   animateCamera,
   recenterKey,
-  onExplore,
+  onExplore, onPickerCenter,
 }: OpenFreeMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import('maplibre-gl').Map | undefined>(undefined);
@@ -40,6 +40,7 @@ export function OpenFreeMap({
   onPressRef.current = onPress;
   const onSelectStopRef = useRef(onSelectStop);
   onSelectStopRef.current = onSelectStop;
+  const picker = useRef(onPickerCenter); picker.current = onPickerCenter;
   const camera = useRef({ center, zoom });
   const [stationHosts, setStationHosts] = useState<{ id: string; mode: NonNullable<MapStop['stationMode']>; element: HTMLElement }[]>([]);
   const [markerZoom, setMarkerZoom] = useState(zoom);
@@ -218,6 +219,9 @@ export function OpenFreeMap({
         ...(attribution ? {} : { attributionControl: false as const }),
       });
       mapRef.current = map;
+      const publishCenter = () => { if (active && loaded && map) { const p = map.getCenter().wrap(); picker.current?.([p.lng,p.lat]); } };
+      map.on('movestart', () => picker.current?.());
+      map.on('moveend', publishCenter);
       map.on('movestart', event => { if (event.originalEvent) exploreRef.current?.(); });
       map.on('zoomend', () => { if (active && map) setMarkerZoom(map.getZoom()); });
       map.on('click', () => {
@@ -225,7 +229,7 @@ export function OpenFreeMap({
       });
       map.on('error', () => { if (!loaded && !map?.isStyleLoaded()) fail(); });
       map.once('load', () => {
-        loaded = true;
+        loaded = true; publishCenter();
         if (active) setStatus('');
       });
     }).catch(fail);

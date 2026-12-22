@@ -1,3 +1,6 @@
+import { OpenFreeMap } from '../home/open-free-map';
+import { israelCenter } from '../home/initial-camera';
+import { validPoint, type Point } from '@/api/map-pins';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { savedPlaceLabels, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
@@ -10,16 +13,16 @@ import { SheetScroll, SheetInput } from './planning-sheet-controls';
 import { savedPlacesQuery } from '@/api/saved-places-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/selection-feedback';
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useLayoutEffect, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, BackHandler, Keyboard, PanResponder, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
 
 import { placesClient } from '@/api/places-client';
-import { useDeviceLocation } from '../home/use-device-location';
+import { useDeviceLocation, useLocationStatus } from '../home/use-device-location';
 import { rememberFix } from './planning-location-handoff';
 import { Icon } from '@/components/icon';
 import { BrandBadge } from '@/components/brand/wordmark';
@@ -66,6 +69,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     return () => subscription.remove();
   }, [inSheet, stepBack]));
   const [field, setField] = useState<'origin' | 'destination'>(picker?.field ?? 'destination');
+  const { cameraHint } = useLocationStatus();
   const deviceFix = useDeviceLocation(true);
   const [currentLocation] = useState(placesClient.getCurrentLocation);
   const [origin, setOrigin] = useState<Place>(currentLocation);
@@ -74,23 +78,13 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const inputFace = useInputTypeface(query, styles.input);
   const client = useQueryClient();
   const { data: saved, isError: savedError, refetch: retrySaved } = useQuery(savedPlacesQuery);
-  const [mapChoices, setMapChoices] = useState<Place[]>([]);
+  const [mapStart, setMapStart] = useState<Point>(israelCenter);
+  const [mapPoint, setMapPoint] = useState<Point>();
   const [filter, setFilter] = useState<Filter>('All');
   const [pickup, setPickup] = useState(false);
   const [dropoff, setDropoff] = useState(false);
   const [minutes, setMinutes] = useState(15);
-  const [mapIndex, setMapIndex] = useState(0);
   const morph = useMorph();
-  const mapGesture = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) + Math.abs(gesture.dy) > 12,
-    onPanResponderRelease: () => setMapIndex((value) => value + 1),
-  }), []);
-
-  useEffect(() => {
-    let active = true;
-    void placesClient.getSelectableMapPlaces().then((value) => { if (active) setMapChoices(value); }, () => {});
-    return () => { active = false; };
-  }, []);
 
   const searchResults = useQuery({
     queryKey: ['planning-places', query.trim()],
@@ -150,7 +144,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     choose(place);
   }
 
-  const mapPlace = mapChoices[mapIndex % Math.max(1, mapChoices.length)];
+
   const matching = places.filter((place) => {
     if (!query.trim()) return true;
     if (filter === 'Stations') return stationPattern.test(place.name);
@@ -171,7 +165,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
   function openMap() {
     Keyboard.dismiss();
-    setMapIndex(0);
+    setMapPoint(undefined);
+    setMapStart(placesClient.getMapPlace(selectedId)?.coordinates ?? deviceFix ?? cameraHint ?? israelCenter);
     setMode('map');
   }
 
@@ -189,9 +184,11 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         </View>
       )}
       {mapMode && (
-        <Animated.View entering={morph.entering} style={styles.mapCanvas} {...mapGesture.panHandlers}>
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview pin /></View>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Select next preview location" style={styles.mapTarget} onPress={() => setMapIndex((value) => value + 1)}><Text style={styles.value}>⌖</Text></FeedbackPressable>
+        <Animated.View entering={morph.entering} style={styles.mapCanvas}>
+          <OpenFreeMap center={mapStart} zoom={mapStart === israelCenter ? 6 : 16} cameraMode="explore" onPickerCenter={p => setMapPoint(validPoint(p) ? p : undefined)} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={{ color: colors.dark, fontSize: 30 }}>⊕</Text>
+          </View>
         </Animated.View>
       )}
       <View style={[
@@ -303,10 +300,10 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
           </> : null}
           {mode === 'map' ? <>
             <Text style={styles.label}>{from ? 'STARTING POINT' : 'DESTINATION'}</Text>
-            <Text style={styles.heading}>{mapPlace?.name ?? 'Select a location'}</Text>
-            <Text style={styles.muted}>{mapPlace?.detail ?? 'Preview locations are unavailable.'}</Text>
-            <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!mapPlace || saving}
-              onPress={() => { if (mapPlace) void chooseResult(mapPlace); }} />
+            <Text style={styles.heading}>Move the map under the crosshair</Text>
+            <Text style={styles.muted}>{mapPoint ? mapPoint[1].toFixed(5) + ', ' + mapPoint[0].toFixed(5) : 'Waiting for the map…'}</Text>
+            <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!mapPoint || saving}
+              onPress={() => { if (mapPoint) void placesClient.resolveMapPoint(mapPoint).then(place => place && chooseResult(place)); }} />
           </> : null}
         </FormScroll>
       </View>

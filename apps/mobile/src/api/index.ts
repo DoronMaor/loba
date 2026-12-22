@@ -1,12 +1,14 @@
 import { createSavedPlaceStore } from './saved-place-store';
 import { savedPlaceStorage } from './saved-place-storage';
 
+import { findPin, makePin, validPoint, type Point } from './map-pins';
+import { rehovotStopCoords } from './mock-stop-coordinates';
 export interface Place { id: string; name: string; detail: string; coordinates?: [number, number] }
 export interface Trip { id: string; destination: Place; minutes: number; line: string; origin: string; originPlace?: Place; stops: string[] }
 
 const currentLocation: Readonly<Place> = { id: 'current-location', name: 'Current location', detail: '' };
 
-const places: readonly Place[] = [
+const catalog: readonly Place[] = [
   { id: 'azrieli', name: 'Rehovot Mall', detail: 'Bilu St. 2, Rehovot' },
   { id: 'sarona', name: 'Weizmann Institute', detail: 'Herzl St. 234, Rehovot' },
   { id: 'savidor', name: 'Rehovot Train Station', detail: 'Yitzhak Rabin Blvd., Rehovot' },
@@ -15,6 +17,7 @@ const places: readonly Place[] = [
   { id: 'haarbaa', name: 'Mada St. 10', detail: 'Science Park, Rehovot' },
 ];
 
+const places = catalog.map(place => ({...place, coordinates: rehovotStopCoords[place.name]}));
 // Legacy sample journey IDs are not available in the place picker.
 const sampleDestinations: readonly Place[] = [
   { id: 'home', name: 'Home', detail: 'Sample destination' },
@@ -37,10 +40,11 @@ export const mockApi = {
   },
   getSavedPlaces: savedPlaces.get,
   setSavedPlace: savedPlaces.set,
-  async getSelectableMapPlaces(): Promise<Place[]> {
-    return [...places]
-      .sort((left, right) => Number(right.id === 'haarbaa') - Number(left.id === 'haarbaa'))
-      .map((place) => ({ ...place }));
+  getMapPlace(id?: string): Place | undefined { return places.find(place => place.id === id) ?? findPin(id); },
+  async resolveMapPoint(point: Point): Promise<Place | undefined> {
+    if (!validPoint(point)) return;
+    return places.find(place => place.coordinates && Math.abs(point[0]-place.coordinates[0]) < 1e-7 &&
+      Math.abs(point[1]-place.coordinates[1]) < 1e-7) ?? makePin(point);
   },
   async searchPlaces(query: string): Promise<Place[]> {
     const filter = query.trim().toLocaleLowerCase();
@@ -51,6 +55,7 @@ export const mockApi = {
   } = {}): Promise<Trip> {
     function resolve(id: string, point?: [number, number]): Place {
       const match = id === currentLocation.id ? currentLocation : [...places, ...sampleDestinations].find(place => place.id === id);
+      if (!match && findPin(id)) return { ...findPin(id)! };
       if (!match) throw new Error('Unknown place: ' + id);
       return { ...match, ...(point ? { coordinates: point } : {}) };
     }

@@ -173,6 +173,7 @@ export const planningClient: PlanningClient = {
   async getLineContext(params) { return resolveLineContext(params); },
   async listPreviewRoutes(destinationId, request) {
     const trip = await mockApi.planTrip(destinationId, request);
+    if ([trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-'))) return { trip, headlineGeometry: [], routes: [] };
     if (!request.originId && request.origin?.trim()) trip.origin = request.origin.trim();
     const routes = buildRoutes(request).map(route => {
       route.id = 'it-' + session + '-' + (++serial).toString(36);

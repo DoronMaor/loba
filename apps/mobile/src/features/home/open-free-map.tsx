@@ -181,7 +181,7 @@ function NativeMap({
   cameraMode,
   animateCamera,
   recenterKey,
-  onExplore,
+  onExplore, onPickerCenter,
 }: OpenFreeMapProps & { library: MapLibre }) {
   const { Map, Camera, GeoJSONSource, Layer, Marker } = library;
   const [status, setStatus] = useState('Loading OpenFreeMapâ€¦');
@@ -189,6 +189,8 @@ function NativeMap({
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
   const camera = useRef<CameraRef>(null);
+  const pickerReady = useRef(false);
+  const pickerPoint = useRef(center);
   const lastMarkerPress = useRef(0);
   const handleStopSelect = useCallback((id: string) => {
     lastMarkerPress.current = Date.now();
@@ -228,10 +230,10 @@ function NativeMap({
         touchZoom={interactive}
         touchRotate={interactive}
         touchPitch={interactive}
-        onRegionWillChange={event => { if (event.nativeEvent.userInteraction) onExplore?.(); }}
-        onRegionDidChange={event => setMarkerZoom(event.nativeEvent.zoom)}
-        onDidFinishLoadingMap={() => setStatus('')}
-        onDidFailLoadingMap={() => setFailed(true)}
+        onRegionWillChange={event => { onPickerCenter?.(); if (event.nativeEvent.userInteraction) onExplore?.(); }}
+        onRegionDidChange={event => { setMarkerZoom(event.nativeEvent.zoom); pickerPoint.current = event.nativeEvent.center; if (pickerReady.current) onPickerCenter?.(pickerPoint.current); }}
+        onDidFinishLoadingMap={() => { setStatus(''); pickerReady.current = true; onPickerCenter?.(pickerPoint.current); }}
+        onDidFailLoadingMap={() => { pickerReady.current = false; onPickerCenter?.(); setFailed(true); }}
         onPress={() => {
           if (Date.now() - lastMarkerPress.current < 150) return;
           onPress?.();

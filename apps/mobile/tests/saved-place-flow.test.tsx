@@ -6,6 +6,9 @@ import { colors } from '@/theme';
 import { createSavedPlaceStore } from '@/api/saved-place-store';
 import { PlanningScreen } from '@/features/planning/planning-screen';
 
+jest.mock('@/features/home/open-free-map', () => ({
+  OpenFreeMap: (props: any) => require('react').createElement(require('react-native').View, { testID: 'map-camera', ...props }),
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]),
@@ -69,6 +72,8 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   expect(button(/Use Home for destination/)).toBeVisible();
   await press('Set Work for destination');
   await press('Choose on map');
+  expect(button('Save Work')).toBeDisabled();
+  await fireEvent(screen.getByTestId('map-camera'), 'pickerCenter', [34.8081,31.9114]);
   expect(button('Save Work')).toBeEnabled();
   await press('Save Work');
   expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Mada St. 10$/);
@@ -143,4 +148,31 @@ test('cold hydration never announces unset, and reopening paints cached shortcut
   await mount();
   expect(screen.getByTestId('origin-home')).toBeVisible();
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+test.each(['origin', 'destination'] as const)('confirms only the settled coordinate for %s', async field => {
+  const onChoose = jest.fn();
+  await setup(<PlanningScreen picker={{field, onChoose, onBack: jest.fn()}} />);
+  await press('Choose on map');
+  const map = screen.getByTestId('map-camera');
+  const label = field === 'origin' ? 'Set starting point' : 'Set destination';
+  expect(button(label)).toBeDisabled();
+  await fireEvent(map, 'pickerCenter', [35, 32]);
+  await fireEvent(map, 'pickerCenter', undefined);
+  expect(button(label)).toBeDisabled();
+  await fireEvent(map, 'pickerCenter', [35.02, 32.05]);
+  await press(label);
+  expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({coordinates:[35.02,32.05]}));
+  const pin = onChoose.mock.calls[0][0];
+  expect((await mockApi.planTrip(pin.id)).destination.coordinates).toEqual([35.02,32.05]);
+});
+
+test('an explicitly saved arbitrary pin survives store hydration with its exact point', async () => {
+  let data: string | null = null;
+  const storage = {read: async () => data, write: async (next: string) => { data = next; }};
+  const point: [number, number] = [35.21345,31.77354];
+  const pin = (await mockApi.resolveMapPoint(point))!;
+  await createSavedPlaceStore([], storage).set('home', pin.id);
+  expect((await createSavedPlaceStore([], storage).get()).home).toEqual(pin);
+  expect(await mockApi.resolveMapPoint([35,91])).toBeUndefined();
 });

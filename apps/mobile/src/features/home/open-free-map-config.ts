@@ -31,6 +31,7 @@ export type OpenFreeMapProps = {
   userLocation?: [number, number];
   showHeading?: boolean;
   onPress?: () => void;
+  onPickerCenter?: (point?: [number, number]) => void;
   onExplore?: () => void;
   cameraMode?: import('./location-motion').FollowMode;
   animateCamera?: boolean;

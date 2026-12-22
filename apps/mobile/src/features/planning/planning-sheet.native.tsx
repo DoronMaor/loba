@@ -44,7 +44,7 @@ export function PlanningSheet({ open = true, height, dismissLabel, onDismiss, ch
         animationConfigs={animationConfigs}
         enableDynamicSizing={false}
         enablePanDownToClose
-        enableContentPanningGesture
+        enableContentPanningGesture={!expanded}
         keyboardBehavior="extend"
         keyboardBlurBehavior="none"
         backdropComponent={renderBackdrop}
