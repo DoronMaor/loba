@@ -1,3 +1,4 @@
+import { createWriteQueue } from './write-queue';
 import { readRecord, record, type RecordStorage } from './local-record';
 import { profileStorage } from './profile-storage';
 
@@ -18,7 +19,7 @@ const ids = (value: unknown): string[] => Array.isArray(value) ? [...new Set(val
 
 // Local mock transport. Serialize read-modify-write so simultaneous line and station saves cannot clobber each other.
 export function createProfileRepository(storage: RecordStorage): ProfileRepository {
-  let queue: Promise<void> = Promise.resolve();
+  const writes = createWriteQueue();
   function read() {
     const initial: RiderProfile = { favoriteLines: [], favoriteStations: [], learning: false, walkingPace: null };
     return readRecord(storage, initial, input => {
@@ -31,18 +32,16 @@ export function createProfileRepository(storage: RecordStorage): ProfileReposito
     });
   }
   function mutate(change: (p: RiderProfile) => void) {
-    const operation = queue.then(async () => {
+    return writes.run(async () => {
       const { value: p, preserve } = await read();
       await preserve();
       change(p);
       await storage.write(JSON.stringify({version: 1, profile: p}));
       return p;
     });
-    queue = operation.then(() => {}, () => {});
-    return operation;
   }
   return {
-    getProfile: () => queue.then(read).then(r => r.value),
+    getProfile: () => writes.settled().then(read).then(r => r.value),
     setFavorite: (kind, id, saved) => mutate(p => {
       if (!id.trim()) throw new Error('Favorite ID is required');
       const key = kind === 'line' ? 'favoriteLines' : 'favoriteStations';

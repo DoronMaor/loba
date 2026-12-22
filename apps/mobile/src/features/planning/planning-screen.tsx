@@ -70,6 +70,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [openFailed, setOpenFailed] = useState(false);
   useFocusEffect(useCallback(() => { submitting.current = false; setOpeningResults(false); }, []));
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
     if (saving) return true;
@@ -192,6 +193,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
   function beginSetup(slot: SavedPlaceSlot, target = field) {
     setSessionOnly(undefined);
+    setSaveFailed(false);
+    setConflictingChoice(false);
     setSetup({ slot, fromForm: mode === 'form' });
     setField(target);
     setQuery('');
@@ -203,10 +206,13 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     if (saving) return;
     if (setupSlot) {
       setSaving(true);
+      setSaveFailed(false);
+      setSessionOnly(undefined);
       let value;
       try { value = await placesClient.setSavedPlace(setupSlot, place.id); }
+      catch { setSaveFailed(true); return; }
       finally { setSaving(false); }
-      if (!value) return;
+      if (!value) { setSaveFailed(true); return; }
       client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous => ({ ...previous, [setupSlot]: value.place }));
       if (!value.persisted) { setSessionOnly(value.place); return; }
       setSessionOnly(undefined);
@@ -236,6 +242,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const selectedId = picker ? picker.selectedId : from ? origin.id : destination?.id;
 
   function openMap() {
+    setConflictingChoice(false);
     Keyboard.dismiss();
     setMapPoint(undefined);
     const selected = placesClient.getMapPlace(selectedId)?.coordinates;
@@ -277,6 +284,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         mapMode && styles.mapSheet,
       ]}>
         {picker && conflictingChoice && <Text accessibilityRole="alert" style={styles.label}>{t('Choose a different starting point or destination.','בחרו מוצא או יעד אחרים.')}</Text>}
+        {saveFailed && setupSlot && <Text accessibilityRole="alert" style={styles.muted}>{t('Couldn’t save this place. Select it again or choose another.', 'לא ניתן לשמור את המקום. נסו לבחור בו שוב או בחרו מקום אחר.')}</Text>}
         {sessionOnly && setupSlot && <View style={styles.saveNotice}>
           <Text accessibilityRole="alert">{t(`${savedLabel(setupSlot)} is saved for this session only.`,`${savedLabel(setupSlot)} נשמר לשימוש זמני בלבד.`)}</Text>
           <View style={styles.noticeActions}>
@@ -301,7 +309,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               placeholderTextColor={colors.inkMuted}
               returnKeyType="search"
               value={query}
-              onChangeText={(text: string) => { setQuery(text); if (!text.trim()) setFilter('All'); }}
+              onChangeText={(text: string) => { setConflictingChoice(false); setQuery(text); if (!text.trim()) setFilter('All'); }}
               style={[styles.input, inputFace]}
             />
             {query.length > 0 && (

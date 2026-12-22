@@ -1,3 +1,4 @@
+import { createWriteQueue } from './write-queue';
 import { readRecord, record, type RecordStorage } from './local-record';
 import type { Place, Trip } from './index';
 import { getJourneyPreview } from './journey';
@@ -24,7 +25,7 @@ function trip(v: unknown): v is Trip {
 export function createGeneratedJourneySessions(storage: RecordStorage): JourneySessions {
   const sessions = new Map<string, JourneySession>();
   let rows: Trip[] | undefined;
-  let queue: Promise<unknown> = Promise.resolve();
+  const writes = createWriteQueue();
   let preserve = async () => {};
   let sequence = 0;
   async function history(): Promise<Trip[]> {
@@ -54,7 +55,7 @@ export function createGeneratedJourneySessions(storage: RecordStorage): JourneyS
       return () => clearInterval(timer);
     },
     end(id, reason, line) {
-      const result = queue.then(async () => {
+      return writes.run(async () => {
         const session = sessions.get(id);
         if (!session) return; // repeated acknowledgement
         if (reason === 'completed') {
@@ -73,11 +74,9 @@ export function createGeneratedJourneySessions(storage: RecordStorage): JourneyS
         }
         sessions.delete(id);
       });
-      queue = result.catch(() => undefined);
-      return result;
     },
     async listHistory() {
-      await queue;
+      await writes.settled();
       return (await history()).map(row => ({ ...row, destination: { ...row.destination }, stops: [...row.stops] }));
     },
   };

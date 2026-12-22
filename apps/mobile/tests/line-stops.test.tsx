@@ -1,3 +1,4 @@
+import { stopIndexById } from '../src/features/transit/stop-index';
 import { planningClient } from '../src/api/planning';
 import { transitReader } from '../src/api/transit-reader';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -273,4 +274,17 @@ test('station arrivals give both sample times without guessing whether a rider c
   expect(screen.queryByText(/likely missed|minutes? spare|min spare/i)).toBeNull();
   await fireEvent.press(arrival);
   expect(router.push).toHaveBeenCalledWith({ pathname: '/lines/[id]', params: { id: '51' } });
+});
+
+test('default line overview does not scan for absent departure or vehicle targets', () => {
+  let comparisons = 0;
+  const stops = Array.from({length: 40}, (_, i) => ({
+    get id() { comparisons++; return String(i); },
+  }));
+  expect(stopIndexById(stops, undefined)).toBe(-1);
+  expect(stopIndexById(stops, undefined)).toBe(-1);
+  expect(comparisons).toBe(0);
+  expect(stopIndexById(stops, '2')).toBe(2);
+  expect(comparisons).toBe(3);
+  expect(stopIndexById(stops, 'missing')).toBe(-1);
 });

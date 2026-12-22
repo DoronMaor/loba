@@ -1,3 +1,4 @@
+import { stopIndexById } from './stop-index';
 import { atlasCopy as t } from '@/components/fold-atlas';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { transportColors } from '@/api/transport-mode';
@@ -67,7 +68,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
   const [menu, setMenu] = useState(false);
   const morph = useMorph();
   const color = transportColors[line.mode];
-  const nextIndex = stops.findIndex((stop) => stop.id === next);
+  const nextIndex = stopIndexById(stops, next);
   return (
     <View style={styles.list}>
       {stops.map((stop, index) => {

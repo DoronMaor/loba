@@ -364,3 +364,24 @@ test('map selection defers reverse lookup while backgrounded and does not repeat
     jest.useRealTimers();
   }
 });
+
+test.each(['unavailable', 'rejected'])('an %s saved-place write keeps the picker usable and allows retry', async failure => {
+  await setup();
+  await fireEvent.press(screen.getByTestId('destination-unset-home'));
+  const result = await screen.findByText('Weizmann Institute');
+  if (failure === 'rejected') jest.mocked(mockApi.setSavedPlace).mockRejectedValueOnce(new Error('offline'));
+  else jest.mocked(mockApi.setSavedPlace).mockResolvedValueOnce(undefined);
+  await fireEvent.press(result);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t save this place/);
+  await fireEvent.press(screen.getByText('Weizmann Institute'));
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Weizmann Institute$/);
+});
+
+test('starting a new endpoint search clears the previous choice warning', async () => {
+  await setup(<PlanningScreen picker={{field:'origin',otherEndpoint:{id:'azrieli'},onChoose:jest.fn(),onBack:jest.fn()}}/>);
+  await fireEvent.press(await screen.findByText('Rehovot Mall'));
+  expect(screen.getByRole('alert')).toBeVisible();
+  await fireEvent.changeText(screen.getByLabelText('Search for a starting point'), 'Weizmann');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(await screen.findByText('Weizmann Institute')).toBeVisible();
+});

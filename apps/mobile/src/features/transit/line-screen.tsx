@@ -1,3 +1,4 @@
+import { stopIndexById } from './stop-index';
 import { AtlasHeading, AtlasNote, AtlasRule, atlasCopy as t } from '@/components/fold-atlas';
 import { useFavorite } from '@/features/profile/use-rider-profile';
 import { typeSize } from '@/theme/typography';
@@ -54,7 +55,9 @@ export function LineScreen() {
 
   const stops = line.stops;
   const highlight = service?.highlight;
-  const selected = stops.find(s => s.id === selectedStopId) ?? (highlight && stops[highlight.board]) ?? stops[0];
+  const selected = tab === 'Departures'
+    ? stops[stopIndexById(stops, selectedStopId)] ?? (highlight && stops[highlight.board]) ?? stops[0]
+    : undefined;
   const focusedStop = tab === 'Departures' ? selected?.id : tab === 'Stops' ? selectedStopId : undefined;
   const vehicles = line.vehicles;
   const destination = line.to;
