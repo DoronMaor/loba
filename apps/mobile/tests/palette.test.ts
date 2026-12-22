@@ -51,3 +51,13 @@ test('service badges keep distinct fills and readable white labels', () => {
   expect(luminance(train)).toBeLessThan(luminance(bus));
   checkContrast([colors.white], [bus, train, lightRail, colors.dark]);
 });
+
+test('private ride slider and thumb remain visible on the neutral New Ride surface', () => {
+  const contrast = (fg: string, bg: string) => {
+    const [high, low] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  };
+  expect(contrast(colors.controlBorder, colors.surfaceMuted)).toBeGreaterThanOrEqual(3);
+  expect(contrast(colors.dark, colors.controlBorder)).toBeGreaterThanOrEqual(3);
+  expect(contrast(colors.dark, colors.surface)).toBeGreaterThanOrEqual(3);
+});

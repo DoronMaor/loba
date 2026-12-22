@@ -176,3 +176,18 @@ test('an explicitly saved arbitrary pin survives store hydration with its exact 
   expect((await createSavedPlaceStore([], storage).get()).home).toEqual(pin);
   expect(await mockApi.resolveMapPoint([35,91])).toBeUndefined();
 });
+
+test('New Ride private pickup reveals an adjustable duration and keeps it on reopen', async () => {
+  await setup();
+  const toggle = () => fireEvent.press(screen.getByRole('switch', { name: 'Private ride to transit' }));
+  expect(screen.queryByRole('adjustable')).toBeNull();
+  await toggle();
+  const slider = () => screen.getByRole('adjustable', { name: 'Time to reach transit' });
+  const initial = slider().props.accessibilityValue.now;
+  await fireEvent(slider(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+  expect(screen.getByText(`${initial + 5} min`)).toBeVisible();
+  await toggle();
+  expect(screen.queryByRole('adjustable')).toBeNull();
+  await toggle();
+  expect(slider().props.accessibilityValue.now).toBe(initial + 5);
+});

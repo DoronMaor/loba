@@ -1,7 +1,6 @@
-import { typeSize, typeWeight } from '@/theme/typography';
-import { colors } from '@/theme';
+import { colors, radii, spacing, typography } from '@/theme';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import { I18nManager, PanResponder, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -75,7 +74,8 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
   const responder = useMemo(() => {
     function choose(x: number) {
       if (width.current <= trackInset * 2) return;
-      const fraction = (x - trackInset) / (width.current - trackInset * 2);
+      const distance = I18nManager.isRTL ? width.current - x : x;
+      const fraction = (distance - trackInset) / (width.current - trackInset * 2);
       onChange(clamp(min + Math.round(fraction * (max - min) / step) * step));
     }
     return PanResponder.create({
@@ -92,9 +92,11 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
   const keyboard = {
     onKeyDown(event: { key?: string; nativeEvent?: { key: string }; preventDefault: () => void }) {
       const key = event.nativeEvent?.key ?? event.key;
+      const decrease = I18nManager.isRTL ? 'ArrowRight' : 'ArrowLeft';
+      const increase = I18nManager.isRTL ? 'ArrowLeft' : 'ArrowRight';
       const next = key === 'Home' ? min : key === 'End' ? max
-        : key === 'ArrowLeft' || key === 'ArrowDown' ? minutes - step
-        : key === 'ArrowRight' || key === 'ArrowUp' ? minutes + step : undefined;
+        : key === decrease || key === 'ArrowDown' ? minutes - step
+        : key === increase || key === 'ArrowUp' ? minutes + step : undefined;
       if (next === undefined) return;
       event.preventDefault();
       onChange(clamp(next));
@@ -121,7 +123,7 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
       >
         <View pointerEvents="none" style={styles.track}>
           <View style={[styles.fill, { width: fill }]} />
-          <View style={[styles.knob, { left: fill }]} />
+          <View style={[styles.knob, { start: fill }]} />
         </View>
       </View>
     </View>
@@ -132,13 +134,13 @@ const styles = StyleSheet.create({
   group: { gap: 0 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
   clip: { overflow: 'hidden' },
-  revealBody: { flexShrink: 0, width: '100%', maxWidth: 330, paddingTop: 7 },
-  sliderArea: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.ink },
-  sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  caption: { color: colors.borderSoft, fontSize: typeSize.label, fontWeight: typeWeight.semibold },
-  value: { color: colors.white, fontSize: typeSize.cardTitle, fontWeight: typeWeight.extrabold, fontVariant: ['tabular-nums'] },
-  touchTrack: { height: 44, paddingHorizontal: trackInset, justifyContent: 'center' },
-  track: { height: 4, backgroundColor: colors.inkMuted, borderRadius: 4 },
-  fill: { height: 4, backgroundColor: colors.accentBright, borderRadius: 4 },
-  knob: { position: 'absolute', top: -8, marginLeft: -10, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white, borderWidth: 2, borderColor: colors.accentBright },
+  revealBody: { flexShrink: 0, width: '100%', paddingBottom: spacing.xs },
+  sliderArea: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
+  sliderHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'baseline' },
+  caption: { ...typography.description, flexShrink: 1 },
+  value: { ...typography.body, fontVariant: ['tabular-nums'] },
+  touchTrack: { minHeight: 44, paddingHorizontal: trackInset, justifyContent: 'center' },
+  track: { height: 4, backgroundColor: colors.controlBorder, borderRadius: radii.pill },
+  fill: { height: 4, backgroundColor: colors.dark, borderRadius: radii.pill },
+  knob: { position: 'absolute', top: -7, marginStart: -9, width: 18, height: 18, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.dark },
 });
