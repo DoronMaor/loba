@@ -40,13 +40,14 @@ export function StopPreview({ stop, onOpen }: {
           <Text style={styles.openText}>View stop</Text>
         </FeedbackPressable>
       </View>
+      {!!stop.servingLines?.length && <Text style={styles.meta}>Lines: {stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
       {stop.departures.length ? stop.departures.map((departure) => (
         <View key={departure.id} style={styles.departure}>
           <Text style={[styles.line, { color: departure.color }]}>{departure.line}</Text>
           <Text numberOfLines={1} style={styles.destination}>{departure.destination}</Text>
           <Text style={styles.minutes}>{departure.minutes} min</Text>
         </View>
-      )) : <Text style={styles.meta}>No upcoming departures</Text>}
+      )) : <Text style={styles.meta}>{stop.boardState==='loading'?'Loading departures…':stop.boardState==='unavailable'?'Departures unavailable':'No upcoming departures'}</Text>}
     </Animated.View>
   );
 }

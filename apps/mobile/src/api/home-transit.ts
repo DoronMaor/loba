@@ -1,11 +1,13 @@
-import { transitApi } from './transit';
+import { stationCatalog, transitApi } from './transit';
 import type { TransportMode } from './transport-mode';
 
 export type HomeStation = { id: string; name: string; coordinates: [number, number]; stationMode: TransportMode };
 export type HomeSource = 'sample' | 'scheduled' | 'realtime';
-type Nearby = { source: HomeSource; stations: HomeStation[] };
+type Nearby = { source: HomeSource; expiresAt: number; stations: HomeStation[] };
 export type HomeStopPreview = {
   source: HomeSource; id: string; name: string; number: string; mode: TransportMode;
+  servingLines?: {id:string; from:string; to:string}[];
+  boardState?: 'loading'|'unavailable';
   departures: { id: string; line: string; destination: string; minutes: number; color: string }[];
 };
 
@@ -14,12 +16,21 @@ export type HomeStopPreview = {
 // A production adapter needs viewport bounds and canonical stop/departure IDs.
 export interface HomeTransitRepository {
   nearby(area: 'sample-area'): Promise<Nearby>;
+  cachedPreview(stationId:string): HomeStopPreview | undefined;
   preview(stationId: string): Promise<HomeStopPreview | null>;
 }
 
 export const homeTransit: HomeTransitRepository = {
   async nearby(_area) {
-    return { source: 'sample', stations: transitApi.getHomeStations().map(({id, name, coordinates, stationMode}) => ({id, name, coordinates, stationMode})) };
+    const catalog=await stationCatalog.load();
+    return {source:'sample', expiresAt:catalog.expiresAt, stations:catalog.data.markers};
+  },
+  cachedPreview(stationId) {
+    const snapshot=stationCatalog.peek();
+    const s=snapshot?.byStop.get(stationId);
+    if(!snapshot || !s)return;
+    return {source:'sample',id:s.id,name:s.name,number:s.number,mode:s.mode,departures:[],
+      servingLines:s.lineIds.flatMap(id=>{const line=snapshot.byLine.get(id);return line?[{id,from:line.from,to:line.to}]:[];})};
   },
   async preview(stationId) {
     const stop = transitApi.getStationPreview(stationId);

@@ -96,7 +96,8 @@ test('line map uses the journey renderer and moves its pin with the expanded sto
 
 test('station number is a static label, not an expandable control', async () => {
   mockParams = { id: 'central' };
-  await render(<StationScreen />);
+  await render(<StationScreen />, {wrapper:ApiQueryProvider});
+  await screen.findByRole('header', {name:'Central Station'});
   const number = '#' + transitApi.getStation('central')!.number;
   expect(screen.queryByRole('button', {name:number})).toBeNull();
   const label = screen.getByText(number);
@@ -107,7 +108,8 @@ test('station number is a static label, not an expandable control', async () => 
 
 test('station tabs, line filters and dates expose the shared selected styling', async () => {
   mockParams = { id: 'central' };
-  await render(<StationScreen />);
+  await render(<StationScreen />, {wrapper:ApiQueryProvider});
+  await screen.findByRole('header', {name:'Central Station'});
   expect(screen.getByRole('tab', { name: 'Arrivals', selected: true })).toBeVisible();
   await fireEvent.press(screen.getByRole('tab', { name: 'Timetable' }));
   expect(screen.getByRole('tab', { name: 'Timetable', selected: true })).toBeVisible();
@@ -144,11 +146,13 @@ test('line and station favorites use the same profile source after returning to 
     expect(screen.getByRole('button', {name:'Remove favorite line',selected:true})).toBeTruthy();
     await line.unmount();
     mockParams = {id:'central'};
-    const station = await render(<StationScreen />);
+    const station = await render(<StationScreen />, {wrapper:ApiQueryProvider});
+  await screen.findByRole('header', {name:'Central Station'});
     await press('Favorite stop');
     await station.unmount();
     expect(await profileApi.getProfile()).toMatchObject({favoriteLines:['51'],favoriteStations:['central']});
-    const again = await render(<StationScreen />);
+    const again = await render(<StationScreen />, {wrapper:ApiQueryProvider});
+  await screen.findByRole('header', {name:'Central Station'});
     expect(screen.getByRole('button', {name:'Remove favorite stop',selected:true})).toBeTruthy();
     await again.unmount();
   } finally { read.mockRestore(); write.mockRestore(); }

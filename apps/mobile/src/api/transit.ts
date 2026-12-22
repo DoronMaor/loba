@@ -1,3 +1,5 @@
+import {createStationCatalog, sampleCatalogKey} from './station-catalog-cache';
+import {stationCacheStorage} from './station-cache-storage';
 import { createCatalogIndex } from './catalog-index';
 import { modeSearchTerms, transportColors, type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
@@ -166,8 +168,7 @@ function displayTime(minutes: number) {
   return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
 }
 
-export const transitApi = {
-  getHomeStations() {
+function sampleMarkers() {
     return [
       ...mockApi.getHomeMap().flatMap((pin) => {
         const station = stops.find(({ id }) => id === pin.id);
@@ -175,7 +176,17 @@ export const transitApi = {
       }),
       ...homeRailStops.map(({ id, name, coordinates, mode }) => ({ id, name, coordinates, stationMode: mode })),
     ];
-  },
+  }
+// This partition contains only the published sample Home markers and their catalog.
+export const stationCatalog=createStationCatalog(sampleCatalogKey,stationCacheStorage,async()=>({
+  markers:sampleMarkers().map(({id,name,coordinates,stationMode})=>({id,name,coordinates:[coordinates[0],coordinates[1]],stationMode})),
+  stations:[...stops,...homeRailStops],
+  lines:lines.map(l=>({id:l.id,from:l.from,to:l.to,color:l.color,mode:l.mode??'bus',operator:l.operator??'Dan',
+    stopIds:stops.filter(s=>s.lineIds.includes(l.id)).map(s=>s.id)})),
+}));
+
+export const transitApi = {
+  getHomeStations: sampleMarkers,
   getLinePassages(lineId: string, stopId: string, reverse = false, now = new Date()): TransitDeparture[] {
     const line = transitApi.getLine(lineId);
     const stop = line?.stops.find((item) => item.id === stopId);
@@ -257,20 +268,20 @@ export const transitApi = {
     return query.trim() ? index.search(query) : Array.from(index.byId.values());
   },
   getLine(id: string) {
-    const line = lines.find((entry) => entry.id === id);
-    const lineStops = stops.filter((stop) => stop.lineIds.includes(id));
-    return line ? {
-      ...lineResult(line),
-      stops: lineStops,
-      vehicles: line.mode ? [] : vehicles,
-      schedule: line.mode ? sampleRailSchedule(id) : schedule,
-    } : undefined;
+    const cache=stationCatalog.peek();
+    const line=cache ? cache.byLine.get(id) : linesById.get(id);
+    if(!line)return;
+    const linked=cache?.byLine.get(id);
+    const lineStops=linked && cache ? linked.stopIds.map(stop=>cache.byStop.get(stop)!) : stops.filter(stop=>stop.lineIds.includes(id));
+    const rail=!!line.mode && line.mode!=='bus';
+    return {...lineResult(line),stops:lineStops,vehicles:rail?[]:vehicles,schedule:rail?sampleRailSchedule(id):schedule};
   },
   getStation(id: string, opposite = false) {
-    const station = stops.find((entry) => entry.id === id) ?? homeRailStops.find((entry) => entry.id === id);
+    const cache=stationCatalog.peek();
+    const station = cache ? cache.byStop.get(id) : stops.find((entry) => entry.id === id) ?? homeRailStops.find((entry) => entry.id === id);
     if (!station) return undefined;
     const number = String(Number(station.number) + (opposite ? 1 : 0));
-    const stationLines = station.lineIds.flatMap((lineId) => lines.filter((line) => line.id === lineId));
+    const stationLines = station.lineIds.flatMap((lineId) => {const line=cache?cache.byLine.get(lineId):linesById.get(lineId);return line?[line]:[];});
     const stationArrivals = station.mode === 'bus'
       ? (opposite ? oppositeArrivals : arrivals).filter((entry) => station.lineIds.includes(entry.line))
       : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, catchability: 'Scheduled', next: 21 }));

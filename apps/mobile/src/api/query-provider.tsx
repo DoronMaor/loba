@@ -1,3 +1,4 @@
+import {stationCatalog} from './transit';
 import { useEffect, useState, type ReactNode } from 'react';
 import { savedPlacesQuery } from './saved-places-query';
 import { AppState, Platform } from 'react-native';
@@ -7,7 +8,7 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 // Combined service/vehicle/arrivals responses keep the shorter operational window.
 export function createApiQueryClient() {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
-  for (const prefix of [['planning-places'], ['transit-search'], ['home-transit', 'nearby']]) {
+  for (const prefix of [['planning-places'], ['transit-search']]) {
     client.setQueryDefaults(prefix, { staleTime: 30 * 60_000 });
   }
   return client;
@@ -17,6 +18,7 @@ export function ApiQueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(createApiQueryClient);
 
   useEffect(() => {
+    void stationCatalog.hydrate(); // disk only; no GPS or provider call at app startup
     void client.prefetchQuery(savedPlacesQuery);
     if (Platform.OS === 'web') return;
     if (AppState.currentState != null) focusManager.setFocused(AppState.currentState === 'active');

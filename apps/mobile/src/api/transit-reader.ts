@@ -1,4 +1,4 @@
-import { transitApi } from './transit';
+import { stationCatalog, transitApi } from './transit';
 
 export type Direction = 'forward' | 'reverse';
 type CatalogLine = NonNullable<ReturnType<typeof transitApi.getLine>>;
@@ -26,6 +26,7 @@ export interface TransitReader {
 // Generated catalog adapter. A server can return asymmetric direction stop sequences.
 export const transitReader: TransitReader = {
   async getLineDirection(id, direction) {
+    await stationCatalog.load();
     const line = transitApi.getLine(id);
     if (!line) return null;
     const reverse = direction === 'reverse';

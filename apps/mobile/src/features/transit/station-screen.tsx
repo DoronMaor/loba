@@ -9,7 +9,8 @@ import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
-import { getTransitServiceDay, stationTimetable, transitApi } from '@/api/transit';
+import {useQuery} from '@tanstack/react-query';
+import { stationCatalog, getTransitServiceDay, stationTimetable, transitApi } from '@/api/transit';
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
@@ -61,7 +62,9 @@ export function StationScreen() {
   const [opposite, setOpposite] = useState(direction === '1');
   const [saved, toggleFavorite] = useFavorite('station', id);
   const morph = useMorph();
-  const station = useMemo(() => transitApi.getStation(id, opposite), [id, opposite]);
+  const query=useQuery({queryKey:['transit','station-board',id,opposite],staleTime:30_000,
+    queryFn:async()=>{await stationCatalog.load();return transitApi.getStation(id,opposite) ?? null;}});
+  const station=query.data ?? undefined;
   const today = getTransitServiceDay();
   const serviceDay = dateAt(today, dayOffset).toISOString().slice(0, 10);
   const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
@@ -72,7 +75,7 @@ export function StationScreen() {
     else router.replace('/search');
   }
 
-  if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><FeedbackPressable accessibilityRole="button" onPress={back}><Text style={styles.title}>‹  Back</Text></FeedbackPressable><Text style={styles.title}>Stop not found</Text></View>;
+  if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><FeedbackPressable accessibilityRole="button" onPress={back}><Text style={styles.title}>‹  Back</Text></FeedbackPressable><Text style={styles.title}>{query.isPending ? 'Loading station…' : query.isError ? 'Station unavailable' : 'Stop not found'}</Text></View>;
 
   return (
     <TransitMapScreen center={station.coordinates} kind="stop" favorite={saved} onFavorite={toggleFavorite} map={
