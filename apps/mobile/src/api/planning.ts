@@ -6,7 +6,15 @@ export type RouteLeg =
   | { kind: 'walk' | 'transfer' | 'private'; label: string; duration: number }
   | { kind: TransportMode; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops: number };
 
+// Whole transit itinerary; minor units are agorot. Null/omitted is not a free trip.
+export interface RouteFare {
+  currency: 'ILS';
+  amountMinor: number;
+  basis: 'sample' | 'estimate' | 'quoted';
+}
+
 export interface PreviewRoute {
+  fare?: RouteFare | null;
   id: 'recommended' | 'fastest' | 'direct';
   name: string;
   minutes: number;
@@ -33,9 +41,9 @@ export interface RouteRequest {
 }
 
 const candidates = [
-  { id: 'recommended', name: 'Recommended', duration: 34, line: '51', departure: 6, missed: 8, rail: { kind: 'lightRail', line: 'R1' }, busMinutes: 11, railMinutes: 8 },
-  { id: 'fastest', name: 'Fastest', duration: 29, line: '66', departure: 3, missed: 11, rail: { kind: 'train', line: 'RE1' }, busMinutes: 9, railMinutes: 8 },
-  { id: 'direct', name: 'Direct', duration: 42, line: '51', departure: 9, missed: 8, rail: undefined, busMinutes: 30, railMinutes: 0 },
+  { id: 'recommended', name: 'Recommended', fareAgorot: 850, duration: 34, line: '51', departure: 6, missed: 8, rail: { kind: 'lightRail', line: 'R1' }, busMinutes: 11, railMinutes: 8 },
+  { id: 'fastest', name: 'Fastest', fareAgorot: 1350, duration: 29, line: '66', departure: 3, missed: 11, rail: { kind: 'train', line: 'RE1' }, busMinutes: 9, railMinutes: 8 },
+  { id: 'direct', name: 'Direct', fareAgorot: 600, duration: 42, line: '51', departure: 9, missed: 8, rail: undefined, busMinutes: 30, railMinutes: 0 },
 ] as const;
 
 function buildRoutes(request: RouteRequest): PreviewRoute[] {
@@ -67,6 +75,7 @@ function buildRoutes(request: RouteRequest): PreviewRoute[] {
     legs.push({ kind: 'walk', duration: 3, label: 'Walk · 3 min · 210 m' });
     return {
       departure, arrival: departure + minutes * minute, departuresAt: time(0),
+      fare: { currency: 'ILS', amountMinor: candidate.fareAgorot, basis: 'sample' },
       id: candidate.id, name: candidate.name, minutes, line: candidate.line,
       nextBusMinutes: board, missedBusDelayMinutes: candidate.missed,
       transferLine: candidate.rail?.line, walkMinutes: 4, pickupMinutes, dropoffMinutes, arrivalAt: time(minutes), legs,

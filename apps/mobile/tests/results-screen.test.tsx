@@ -68,3 +68,17 @@ test('route comparison distinguishes bus, train and light rail in the rider-faci
   expect(screen.getByRole('button', { name: /^Direct.*Bus 51.*No transfers/ })).toBeVisible();
   expect(screen.getByText('Sample routes · Simulated times')).toBeVisible();
 });
+
+test('selection cards show the API fare, distinguish zero from unavailable, and keep service badges', async () => {
+  const preview = await loadPreview('home', { pickupMinutes: 0, dropoff: false });
+  expect(preview.routes.map(route => route.fare?.basis)).toEqual(['sample', 'sample', 'sample']);
+  preview.routes[0].fare = { currency: 'ILS', amountMinor: 1234, basis: 'estimate' };
+  preview.routes[1].fare = null;
+  preview.routes[2].fare = { currency: 'ILS', amountMinor: 0, basis: 'quoted' };
+  mockList.mockResolvedValue(preview);
+  await render(<ResultsScreen />);
+  expect(await screen.findByRole('button', { name: /^Recommended.*Light rail R1.*Est\. fare ₪12\.34/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Fastest.*Train RE1.*Fare unavailable/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Direct.*₪0/ })).toBeVisible();
+  expect(screen.getByText('Est. fare ₪12.34')).toBeVisible();
+});

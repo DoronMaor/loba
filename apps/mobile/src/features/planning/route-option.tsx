@@ -1,12 +1,28 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
-import { isRail, transportLabels } from '@/api/transport-mode';
+import { transportLabels } from '@/api/transport-mode';
 import { I18nManager, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import type { PreviewRoute } from '@/api/planning';
+import type { PreviewRoute, RouteFare } from '@/api/planning';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
 import { colors, radii, spacing, typography } from '@/theme';
+
+const shekels = new Intl.NumberFormat(undefined, {
+  style: 'currency', currency: 'ILS', currencyDisplay: 'narrowSymbol',
+  minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+
+function fareLabel(fare: RouteFare | null | undefined) {
+  if (!fare || fare.currency !== 'ILS' || !Number.isSafeInteger(fare.amountMinor) || fare.amountMinor < 0) return 'Fare unavailable';
+  const amount = shekels.format(fare.amountMinor / 100);
+  switch (fare.basis) {
+    case 'sample': return 'Sample fare ' + amount;
+    case 'estimate': return 'Est. fare ' + amount;
+    case 'quoted': return amount;
+    default: return 'Fare unavailable';
+  }
+}
 
 export function RouteOption({ route, baseline, arriveBy, onSelect }: {
   route: PreviewRoute;
@@ -23,7 +39,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
   const tight = route.nextBusMinutes < access;
   const bus = route.legs.find((leg) => leg.kind === 'bus');
   const boarding = bus && 'boardAt' in bus ? 'Bus at ' + bus.boardAt : 'Bus in ' + route.nextBusMinutes + ' min';
-  const connection = route.legs.find(leg => isRail(leg.kind))?.kind;
+  const price = fareLabel(route.fare);
   const transfers = route.transferLine ? '1 transfer' : 'No transfers';
   const steps = route.legs.filter((leg) => leg.kind !== 'transfer');
   const warning = tight
@@ -65,7 +81,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
       </View>
       <View style={styles.row}>
         <Text style={[styles.note, tight && styles.caution]}>{boarding}</Text>
-        <Text style={styles.note}>{transfers}{connection && isRail(connection) ? ' · ' + transportLabels[connection] : ''}</Text>
+        <Text style={styles.note}>{transfers} · <Text style={styles.fare}>{price}</Text></Text>
       </View>
       {!!warning && <Text style={[styles.warning, tight && styles.caution]}>{warning}</Text>}
     </>
@@ -74,7 +90,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
   const label = [
     route.name, route.minutes + ' minutes', 'Depart ' + departuresAt + (overnight && arriveBy ? ' previous day' : ''), 'Arrive ' + route.arrivalAt + (overnight && !arriveBy ? ' next day' : ''),
     ...steps.map((leg) => 'line' in leg ? transportLabels[leg.kind] + ' ' + leg.line : leg.label),
-    transfers, boarding, comparison, warning,
+    transfers, price, boarding, comparison, warning,
   ].filter(Boolean).join('. ');
   return onSelect ? (
     <FeedbackPressable testID={'route-' + route.id} accessibilityRole="button"
@@ -98,6 +114,7 @@ const styles = StyleSheet.create({
   steps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   separator: { color: colors.inkSubtle, fontSize: typeSize.lead, marginEnd: 3 },
+  fare: { color: colors.ink, fontWeight: typeWeight.semibold, fontVariant: ['tabular-nums'] },
   note: { ...typography.description, fontSize: typeSize.label },
   warning: { ...typography.description, fontSize: typeSize.label, lineHeight: 18 },
   caution: { color: colors.warning, fontWeight: typeWeight.semibold },

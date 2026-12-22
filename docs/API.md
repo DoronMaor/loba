@@ -16,3 +16,10 @@ Open decisions include guest and account authentication, polling versus streamin
 ## Frontend fixtures
 
 Put data that will come from a service behind an adapter under `apps/mobile/src/api/`. Keep fixture records and calculations there, including place and station identities, route geometry, stop names, boarding and arrival times, transfer legs, and journey scenarios. Screens call those adapters and render their returned values. Route navigation passes the selected identifier and search inputs so later screens can load the same itinerary. Static interface copy, styling, and decorative artwork belong in the frontend.
+
+### Route fare
+
+Each itinerary returned by the planner may carry `fare: { currency: "ILS", amountMinor: 850, basis: "sample" }`.
+`amountMinor` is a nonnegative integer in agorot for the itinerary's public transit legs, not a per-leg price.
+`basis` is `sample` (synthetic preview), `estimate`, or `quoted`. Only an explicit zero denotes a free fare.
+An omitted or null fare is unavailable. The app formats this response without applying tariff tables or inferring a price from the service mode.
