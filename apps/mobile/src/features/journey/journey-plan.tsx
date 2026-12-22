@@ -18,11 +18,12 @@ const revealItinerary = FadeIn.duration(190).easing(Easing.out(Easing.cubic));
 const hideItinerary = FadeOut.duration(120).easing(Easing.in(Easing.cubic));
 const highlightStep = FadeIn.duration(150).easing(Easing.out(Easing.cubic)).withInitialValues({ opacity: 0.65 });
 
-export function JourneyPlan({ steps, currentStepIndex, preview = false, recenterKey, onBrowse, remainingMinutes, onHeight, busLine }: {
+export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKey, recenterKey, onBrowse, remainingMinutes, onHeight, busLine }: {
   steps: JourneyStep[];
   currentStepIndex: number;
   preview?: boolean;
   recenterKey?: number;
+  returnKey?: number;
   onBrowse?: (index: number) => void;
   remainingMinutes?: number;
   onHeight?: (height: number) => void;
@@ -34,6 +35,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, recenter
   const visibleIndex = useRef(currentStepIndex);
   // Animated scrollTo emits offsets for the page we just left.
   const scrollTarget = useRef<number | null>(null);
+  const previousReturn = useRef(returnKey);
   const previousRecenter = useRef(recenterKey);
   const previousStep = useRef(currentStepIndex);
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -88,7 +90,10 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, recenter
   }, [pageWidth, reduceMotion, steps.length, updateIndex]);
 
   useLayoutEffect(() => {
-    const recentered = previousRecenter.current !== recenterKey;
+    const returned = previousReturn.current !== returnKey;
+    previousReturn.current = returnKey;
+    if (returned) setExpanded(false);
+    const recentered = returned || previousRecenter.current !== recenterKey;
     previousRecenter.current = recenterKey;
     const following = visibleIndex.current === previousStep.current;
     previousStep.current = currentStepIndex;
@@ -96,7 +101,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, recenter
     scrollTarget.current = visibleIndex.current === currentStepIndex ? null : currentStepIndex;
     updateIndex(currentStepIndex);
     pager.current?.scrollTo({ x: currentStepIndex * pageWidth, animated: false });
-  }, [currentStepIndex, pageWidth, recenterKey, updateIndex]);
+  }, [currentStepIndex, pageWidth, recenterKey, returnKey, updateIndex]);
 
   if (!step) return null;
   return (

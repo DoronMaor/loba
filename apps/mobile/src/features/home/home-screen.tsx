@@ -2,8 +2,8 @@ import { typeSize, typeWeight } from '@/theme/typography';
 import { colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection, playHaptic } from '@/components/selection-feedback';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
@@ -85,7 +85,16 @@ export function HomeScreen() {
 
   const reducedMotion = useReducedMotion();
   const [preview, setPreview] = useState<number>();
-  const [planKey, setPlanKey] = useState(0);
+  const resumedFromMap = useRef(false);
+  const [returnKey, setReturnKey] = useState(0);
+  // Leave the measured, visible pager alone throughout the outgoing stack transition.
+  useFocusEffect(useCallback(() => {
+    if (!resumedFromMap.current) return;
+    resumedFromMap.current = false;
+    setConfirmEndRide(false);
+    setPreview(undefined);
+    setReturnKey(value => value + 1);
+  }, []));
   const browse = useCallback((index: number) => {
     setConfirmEndRide(false);
     setPreview(index);
@@ -128,9 +137,7 @@ export function HomeScreen() {
 
   function resumeRide() {
     playHaptic('light');
-    setConfirmEndRide(false);
-    setPreview(undefined);
-    setPlanKey((key) => key + 1);
+    resumedFromMap.current = true;
     activeJourney.setMode(status === 'disrupted' ? 'updates' : 'zen');
     router.push('/journey');
   }
@@ -206,7 +213,7 @@ export function HomeScreen() {
                 <Text style={styles.activeRideChevron}>›</Text>
               </FeedbackPressable>
             ) : (
-              <JourneyPlan key={planKey} recenterKey={recenterKey} steps={journey.steps} currentStepIndex={activeJourney.currentStepIndex}
+              <JourneyPlan returnKey={returnKey} recenterKey={recenterKey} steps={journey.steps} currentStepIndex={activeJourney.currentStepIndex}
                 busLine={routeLine} remainingMinutes={activeJourney.remainingMinutes} onHeight={setCardHeight} onBrowse={browse} />
             )}
           </Animated.View>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { router } from 'expo-router';
@@ -6,9 +6,13 @@ import { HomeScreen } from '../src/features/home/home-screen';
 import { ProfileScreen } from '../src/features/profile/profile-screen';
 import RideHistory from '../src/app/rides';
 
+const mockRefocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn() },
-  useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]),
+  useFocusEffect: (fn: () => void | (() => void)) => require('react').useEffect(() => {
+    mockRefocus.add(fn); const cleanup = fn();
+    return () => { mockRefocus.delete(fn); cleanup?.(); };
+  }, [fn]),
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }) }));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
@@ -18,7 +22,8 @@ let mockStatus: 'locating' | 'denied' | 'unavailable' = 'locating';
 const mockMap = jest.fn((_props: {center?: [number,number]; stops?: unknown; userLocation?:unknown; zoom?:number}) => null);
 jest.mock('../src/features/home/home-map', () => ({ HomeMap: (props: Parameters<typeof mockMap>[0]) => mockMap(props), IllustratedMap: () => null }));
 jest.mock('../src/features/home/use-device-location', () => ({ useDeviceLocation: () => mockPoint, useLocationStatus: () => ({status:mockStatus, cameraHint:mockCamera, retry:jest.fn()}) }));
-jest.mock('../src/features/journey/active-journey-context', () => ({ useActiveJourney: () => ({ status: 'idle' }) }));
+let mockRide: object = { status: 'idle' };
+jest.mock('../src/features/journey/active-journey-context', () => ({ useActiveJourney: () => mockRide }));
 jest.mock('../src/features/planning/new-ride-sheet', () => ({ NewRideSheet: () => null }));
 jest.mock('../src/components/brand/wordmark', () => ({ BrandBadge: () => null, Wordmark: () => null }));
 jest.mock('../src/animations/splash/splash', () => ({ Splash: ({ onFinish }: { onFinish: () => void }) => {
@@ -85,4 +90,33 @@ test('privacy stays disabled until initial load and does not report failed opt-i
   expect(screen.getByText('Disabled')).toBeTruthy();
   expect(screen.getByText(/Could not save changes/)).toBeTruthy();
   read.mockRestore(); write.mockRestore();
+});
+
+test('opening Active ride leaves the measured, expanded Home panel intact until returning', async () => {
+  const { getJourneyPreview } = require('../src/api/journey');
+  const journey = await getJourneyPreview('home', 'recommended');
+  const setMode = jest.fn();
+  mockRide = { status: 'active', journey, currentStepIndex: 0, remainingMinutes: 18, feedStatus: 'live', setMode };
+  try {
+    const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+    await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: {layout: {width: 360, height: 96}} });
+    await fireEvent.press(screen.getByRole('button', {name: 'Next'}));
+    await fireEvent.press(screen.getByRole('button', {name: 'All steps'}));
+    const pager = screen.getByTestId('journey-pager');
+    const itinerary = screen.getByText('All steps');
+    await fireEvent.press(screen.getByTestId('home-active-ride'));
+    expect(router.push).toHaveBeenLastCalledWith('/journey');
+    expect(setMode).toHaveBeenCalledWith('zen');
+    // Navigation hasn't committed yet. No new layout event or empty-width frame is needed.
+    expect(screen.getByTestId('journey-pager')).toBe(pager);
+    expect(screen.getByText('All steps')).toBe(itinerary);
+    await act(async () => { mockRefocus.forEach(fn => fn()); });
+    expect(screen.getByTestId('journey-pager')).toBe(pager);
+    expect(screen.queryByText('All steps')).toBeNull();
+    expect(screen.getByText('1/' + journey.steps.length + ' ▾')).toBeVisible();
+    mockRide = { status: 'idle' };
+    await home.rerender(<HomeScreen />);
+    expect(screen.queryByTestId('journey-step-panel')).toBeNull();
+    await home.unmount();
+  } finally { mockRide = { status: 'idle' }; }
 });
