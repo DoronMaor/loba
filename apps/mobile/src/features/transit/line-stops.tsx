@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
-import { transitApi } from '@/api/transit';
+import { transitApi, type TransitDeparture } from '@/api/transit';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { colors, radii, typography } from '@/theme';
 import type { Line } from './line-map';
@@ -22,6 +22,10 @@ export function usePassages(lineId: string, stopId: string, reverse: boolean) {
 
 function PassingTimes({ lineId, stopId, reverse }: { lineId: string; stopId: string; reverse: boolean }) {
   const rows = usePassages(lineId, stopId, reverse);
+  return <PassingRows rows={rows} />;
+}
+
+function PassingRows({rows}: {rows: TransitDeparture[]}) {
   return (
     <View style={styles.times}>
       <Text style={styles.caption}>Next times · Simulated</Text>
@@ -46,10 +50,11 @@ function PassingTimes({ lineId, stopId, reverse }: { lineId: string; stopId: str
 type StopRow = { id: string; name: string; number?: string; minutes?: number; stationId?: string | null };
 export type RideHighlight = { board: number; exit: number; boardAt: string; alightAt: string };
 
-export function LineStops({ line, stops, selectedId, onSelect, reverse = false, next, onTimetable, highlight }: {
+export function LineStops({ line, stops, selectedId, onSelect, reverse = false, next, onTimetable, highlight, passages }: {
   line: Line;
   stops: StopRow[];
   highlight?: RideHighlight;
+  passages?: Record<string,TransitDeparture[]>;
   selectedId?: string;
   onSelect: (id?: string) => void;
   reverse?: boolean;
@@ -101,7 +106,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
                 </FeedbackPressable>}
               </View>
               {expanded && <Animated.View entering={morph.entering}>
-                {stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>No station details available for this planned stop.</Text>}
+                {passages ? <PassingRows rows={passages[stop.id] ?? []} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>No station details available for this planned stop.</Text>}
                 {menu && <View style={styles.wrap}>
                   <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(false)}>
                     <Text style={styles.action}>Station details</Text>

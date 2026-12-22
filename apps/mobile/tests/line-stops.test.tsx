@@ -160,10 +160,12 @@ test('a selected line opens the normal tabs with the precise ride highlighted', 
   expect(screen.getByText('Departure stop')).toBeVisible();
   await fireEvent.press(screen.getByRole('tab',{name:'Vehicles'}));
   await fireEvent.press(screen.getByRole('tab',{name:'Stops'}));
-  await press('Catalog service');
-  expect(screen.queryByRole('button',{name:board})).toBeNull();
-  await press('Planned service'); await press('Reverse direction');
-  expect(await screen.findByText(/Showing the other direction/)).toBeVisible();
+  expect(screen.queryByText('Planned service')).toBeNull();
+  expect(screen.queryByText('Catalog service')).toBeNull();
+  expect(screen.getByRole('button',{name:/Kiryat Moshe,/})).toBeVisible();
+  expect(screen.getByRole('button',{name:/South Terminal,/})).toBeVisible();
+  await press('Reverse direction');
+  expect(await screen.findByRole('header',{name:'Kiryat Moshe'})).toBeVisible();
   expect(screen.queryByRole('button',{name:board})).toBeNull();
   await press('Reverse direction');
   expect(await screen.findByRole('button',{name:board})).toBeVisible();

@@ -21,17 +21,21 @@ export function LineMap({ line, highlight, selectedId }: {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const reduced = useReducedMotion();
   const map = useMemo(() => {
-    // The planned ride DTO currently has stop names but no authoritative geometry.
     // Never guess coordinates from a display name or draw an unrelated line.
     if (!line.stops.length) return null;
     const stops = line.stops;
-    const points = line.shape?.length ? line.shape : stops.map(s => s.coordinates);
+    const points = line.shape?.length ? line.shape : stops.flatMap(s => s.coordinates ? [s.coordinates] : []);
+    if (!points.length) return null;
     const kind = line.mode;
     const color = transportColors[kind];
     const start = highlight?.board ?? 0;
     const end = highlight?.exit ?? stops.length - 1;
-    const route = createRouteMapStyle(line.shape ? [{ kind, coordinates: line.shape }] : []);
-    const markers: MapStop[] = stops.map(({ id, name, coordinates }, i) => {
+    const route = createRouteMapStyle(line.shape ? [
+      {kind, coordinates: line.shape, muted: !!line.rideShape},
+      ...(line.rideShape ? [{kind, coordinates: line.rideShape}] : []),
+    ] : []);
+    const markers: MapStop[] = stops.flatMap(({ id, name, coordinates }, i) => {
+      if (!coordinates) return [];
       const focus = id === selectedId;
       const icon = focus ? 'pin' : i === end ? 'flag' : i === start ? kind : 'dot';
       return { id, coordinates, name, guidance: { icon, label: highlight && i === start ? 'Board: ' + name : highlight && i === end ? 'Get off: ' + name : name,

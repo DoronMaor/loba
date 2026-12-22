@@ -2,9 +2,13 @@ import { transitApi } from './transit';
 
 export type Direction = 'forward' | 'reverse';
 type CatalogLine = NonNullable<ReturnType<typeof transitApi.getLine>>;
-export type DirectionDetail = CatalogLine & {
+type DisplayStop = Pick<CatalogLine['stops'][number], 'id'|'name'|'mode'|'lineIds'> &
+  Partial<Pick<CatalogLine['stops'][number], 'number'|'minutes'|'coordinates'|'detail'>> & { stationId?: string | null };
+export type DirectionDetail = Omit<CatalogLine, 'stops'> & {
+  stops: DisplayStop[];
   direction: Direction;
   patternId?: string;
+  rideShape?: [number, number][];
   /** Optional line shape in lng/lat; absent rather than fabricated by a view. */
   shape: [number, number][] | null;
 };

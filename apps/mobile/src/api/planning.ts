@@ -1,3 +1,4 @@
+import { rehovotStopCoords } from './mock-stop-coordinates';
 import { type TransportMode } from '@/api/transport-mode';
 import { clock, currentMinute, minute, type TripTime } from './trip-time';
 import { mockApi } from './index';
@@ -138,7 +139,7 @@ function resolveLineContext({ id, routeId, legId, departure, pickup }: LineParam
   // lists or geometry with the similarly numbered line in another service area.
   const stops = names.map((name, sequence) => ({
     occurrenceId: leg.patternId + ':' + sequence, stopId: 'demo-stop-' + id + '-' + sequence,
-    sequence, name,
+    sequence, name, coordinates: rehovotStopCoords[name],
   }));
   const board = leg.boardSequence, exit = leg.exitSequence;
   if (!stops[board] || !stops[exit] || exit <= board) return;
