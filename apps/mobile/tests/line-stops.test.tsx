@@ -154,6 +154,7 @@ test('a selected line opens the normal tabs with the precise ride highlighted', 
   await render(<LineScreen />, { wrapper: ApiQueryProvider });
   const board = new RegExp('Board here'); const exit = new RegExp('Get off here');
   expect(await screen.findByRole('button', {name: board})).toBeVisible();
+  expect(screen.queryByText("Your ride")).toBeNull();
   expect(screen.getByRole('button', {name:exit})).toBeVisible();
   await fireEvent.press(screen.getByRole('tab',{name:'Departures'}));
   expect(screen.getByText('Departure stop')).toBeVisible();

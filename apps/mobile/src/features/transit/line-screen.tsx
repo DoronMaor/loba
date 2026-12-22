@@ -14,14 +14,13 @@ import { Icon } from '@/components/icon';
 import { colors, radii, spacing, typography, buttons } from '@/theme';
 import { LineMap } from './line-map';
 import { LineStops, usePassages } from './line-stops';
-import { LineRide } from './line-ride';
 import { useMorph } from '@/animations/use-morph';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { transitReader } from '@/api/transit-reader';
 import { useQuery } from '@tanstack/react-query';
 import { TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { transportColors, transportLabels } from '@/api/transport-mode';
+import { transportLabels } from '@/api/transport-mode';
 
 const tabs = ['Stops', 'Departures', 'Vehicles'] as const;
 type Tab = (typeof tabs)[number];
@@ -66,7 +65,6 @@ export function LineScreen() {
   const selected = stops.find((stop) => stop.id === selectedStopId) ?? (matches ? stops[ride.board] : undefined) ?? stops[0];
   const focusedStop = tab === 'Departures' ? selected?.id : tab === 'Stops' ? selectedStopId : undefined;
   const vehicles = line.vehicles;
-  const color = transportColors[line.mode];
   const destination = line.to;
 
   return (
@@ -88,7 +86,6 @@ export function LineScreen() {
         </FeedbackPressable>
       </View>
       <Text style={styles.muted}>Sample service · Simulated times</Text>
-      {ride && <LineRide ride={ride} color={color} />}
       {routeId && !ride && !context.isPending && <Text style={styles.muted}>Your planned ride is unavailable. Showing the line.</Text>}
       {ride && !matches && <Text style={styles.muted}>{sameDirection
         ? 'Map, departures and vehicles show the catalog service. Your planned service uses a different stop pattern.'
