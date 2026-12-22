@@ -3,8 +3,8 @@ import { colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection, playHaptic } from '@/components/selection-feedback';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Linking, Platform, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -110,7 +110,7 @@ export function HomeScreen() {
 
 
   const savedCenter = locationStatus === 'denied' ? null : cameraHint;
-  const cameraCenter = guidance?.center ?? (location ? exploredFrom ?? location :
+  const resolvedCenter = guidance?.center ?? (location ? exploredFrom ?? location :
     savedCenter === undefined ? undefined : savedCenter ?? israelCenter);
   const overview = !guidance && !location && !savedCenter;
   const rideMeta = feedStatus === 'scheduled' ? 'Scheduled only' : feedStatus === 'stale' ? 'Stale feed' : 'Simulated tracking';
@@ -128,6 +128,23 @@ export function HomeScreen() {
   const [focused, setFocused] = useState(true);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const showRideSheet = rideSheetOpen && !hasActiveRide && !arrival;
+  const resolvedZoom = guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : undefined);
+  // The Home route owns the renderer, not the location subscription. Keep the
+  // mounted map through Results even though off-route GPS releases its fix.
+  const [backdrop, setBackdrop] = useState<{center:[number, number]; zoom?:number}>();
+  useLayoutEffect(() => {
+    if (locationStatus === 'denied' || hasActiveRide || (!showRideSheet && resolvedCenter)) {
+      if (backdrop) setBackdrop(undefined);
+    } else if (showRideSheet && !backdrop && resolvedCenter && (!AppState.currentState || AppState.currentState === 'active')) {
+      setBackdrop({center:resolvedCenter, zoom:resolvedZoom});
+    }
+  }, [locationStatus, hasActiveRide, showRideSheet, backdrop, resolvedCenter, resolvedZoom]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state !== 'active') setBackdrop(undefined); });
+    return () => sub.remove();
+  }, []);
+  const held = locationStatus !== 'denied' && !hasActiveRide ? backdrop : undefined;
+  const cameraCenter = resolvedCenter ?? held?.center;
 
   useEffect(() => {
     if (hasActiveRide || arrival) {
@@ -174,10 +191,11 @@ export function HomeScreen() {
         <View style={StyleSheet.absoluteFill}>
           <View style={[styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             {cameraCenter ? <HomeMap
+              key={locationStatus === 'denied' ? 'public' : 'home'}
               paused={showRideSheet || !focused}
               center={cameraCenter}
               onExplore={explore}
-              zoom={guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : undefined)}
+              zoom={resolvedCenter ? resolvedZoom : held?.zoom}
               plainFallback={!guidance}
               cameraMode={guidance ? undefined : exploredFrom ? 'explore' : location ? 'follow' : undefined}
               animateCamera={!!guidance && reducedMotion === false}

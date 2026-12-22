@@ -9,6 +9,7 @@ jest.mock('@/features/planning/trip-time-picker', () => ({
   TripTimePicker: () => { throw Error('Trip-time wheels must not mount during Find routes'); },
 }));
 let mockRouteParams: Record<string, string> = {};
+import { HomeScreen } from '@/features/home/home-screen';
 import { NewRideSheet } from '@/features/planning/new-ride-sheet';
 jest.mock('@/features/planning/planning-sheet', () => jest.requireActual('../src/features/planning/planning-sheet.native'));
 jest.mock('@/features/planning/planning-sheet-controls', () => jest.requireActual('../src/features/planning/planning-sheet-controls.native'));
@@ -22,10 +23,10 @@ jest.mock('@gorhom/bottom-sheet', () => {
     BottomSheetScrollView: RN.ScrollView, BottomSheetTextInput: RN.TextInput,
     BottomSheetBackdrop: RN.View, useBottomSheetTimingConfigs: () => ({})};
 });
-jest.mock('expo-router', () => ({router: {push:jest.fn()}, useLocalSearchParams:()=>mockRouteParams, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
+jest.mock('expo-router', () => ({router: {push:jest.fn(), back:jest.fn(), canGoBack:()=>true}, useLocalSearchParams:()=>mockRouteParams, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top:32,bottom:0})}));
-jest.mock('@/components/selection-feedback', () => ({confirmSelection: () => {}}));
+jest.mock('@/components/selection-feedback', () => ({confirmSelection: () => {},playHaptic:()=>{}}));
 jest.mock('@/features/home/open-free-map', () => ({
   OpenFreeMap: (props: any) => require('react').createElement(require('react-native').View,{testID:'picker-map', ...props}),
 }));
@@ -112,4 +113,47 @@ test('Find routes transitions immediately, requests one real quote and does not 
     expect(screen.getByRole('button',{name:/^Recommended.*Sample fare/})).toBeVisible();
     expect(quote).toHaveBeenCalledTimes(1);
   } finally { quote.mockRestore(); jest.mocked(router.push).mockReset(); }
+});
+
+let mockLive: [number, number] | undefined;
+jest.mock('@/features/home/use-device-location',()=>({
+  useDeviceLocation:()=>mockLive, useLocationStatus:()=>({status:'locating',cameraHint:undefined,retry:()=>{}}),
+  useLocationIntent:()=>()=>{},
+}));
+jest.mock('@/features/journey/active-journey-context',()=>({ useActiveJourney:()=>({status:'idle'}) }));
+jest.mock('@/animations/splash/splash',()=>({Splash:({onFinish}:{onFinish:()=>void})=>{require('react').useEffect(onFinish,[onFinish]);return null;}}));
+jest.mock('@/features/home/home-map',()=>({HomeMap:(props:any)=>require('react').createElement(require('react-native').View,{testID:'rendered-home-frame',...props})}));
+
+test('native Find routes and Back retain the same Home map surface while GPS and camera hints are unavailable', async()=>{
+  const appState = require('react-native').AppState;
+  const originalState = appState.currentState;
+  appState.currentState = 'active';
+  mockLive=[34.781,32.09];
+  function Stack() {
+    const [results,setResults]=useState(false);
+    jest.mocked(router.push).mockImplementation(url=>{
+      mockRouteParams=(url as {params:Record<string,string>}).params;
+      mockLive=undefined; setResults(true);
+    });
+    jest.mocked(router.back).mockImplementation(()=>setResults(false));
+    return <><HomeScreen/>{results && <ResultsScreen/>}</>;
+  }
+  const client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
+  try {
+    const view=await render(<QueryClientProvider client={client}><Stack/></QueryClientProvider>);
+    const frame=screen.getByTestId('rendered-home-frame');
+    await fireEvent.press(screen.getByTestId('home-new-ride'));
+    await fireEvent.press(screen.getByTestId('new-ride-destination'));
+    await fireEvent.press(await screen.findByText('Rehovot Mall'));
+    await fireEvent.press(screen.getByRole('button',{name:'Find routes'}));
+    expect(router.push).toHaveBeenCalledWith(expect.objectContaining({pathname:'/plan/results'}));
+    expect(screen.getByTestId('rendered-home-frame',{includeHiddenElements:true})).toBe(frame);
+    await fireEvent.press(screen.getByRole('button',{name:'Back'}));
+    expect(router.back).toHaveBeenCalled();
+    const restored=screen.getByTestId('rendered-home-frame',{includeHiddenElements:true});
+    expect(restored).toBe(frame);
+    expect(restored.props).toMatchObject({paused:true,center:[34.781,32.09]});
+    expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Rehovot Mall/);
+    await view.unmount();
+  } finally {appState.currentState=originalState; mockLive=undefined; jest.mocked(router.push).mockReset(); jest.mocked(router.back).mockReset();}
 });

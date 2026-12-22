@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { useEffect } from 'react';
 import { getThemedMapStyle } from '@/features/home/open-free-map-config';
 import { HomeLocationProvider } from '@/features/home/use-device-location';
@@ -22,6 +23,11 @@ function Navigation() {
     <Stack screenOptions={{ headerShown: false, freezeOnBlur: true }}>
       {/* Home must clear the planning sheet and update its map before Zen fades out. */}
       <Stack.Screen name="index" options={{ freezeOnBlur: false }} />
+      {/* Keep Android's previous native texture attached behind the opaque Results screen. */}
+      <Stack.Screen name="plan/results" options={Platform.OS === 'android' ? {
+        presentation: 'transparentModal', contentStyle: {backgroundColor: colors.surface},
+        animation: reduced === true ? 'none' : 'slide_from_right',
+      } : {}} />
       <Stack.Screen name="journey" options={{
         animation: reduced === false ? 'fade' : 'none',
         animationDuration: 240,
