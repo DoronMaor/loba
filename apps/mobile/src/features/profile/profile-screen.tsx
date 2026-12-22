@@ -1,6 +1,6 @@
 import { forwardChevron, interfaceIsRTL } from '@/theme/interface-locale';
-import { useCallback, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { useState } from 'react';
+import { router } from 'expo-router';
 import { StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { AtlasAction, AtlasFact, AtlasHeading, AtlasNote, AtlasRule, atlasCopy as t } from '@/components/fold-atlas';
@@ -9,30 +9,21 @@ import { FeedbackPressable } from '@/components/feedback-pressable';
 import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { atlas } from '@/theme';
-import { mockApi } from '@/api';
+import { useQuery } from '@tanstack/react-query';
+import { savedPlacesQuery } from '@/api/saved-places-query';
 import { profileApi } from '@/api/profile';
 import { transitApi } from '@/api/transit';
-import type { SavedPlaces } from '@/api/saved-place-store';
 import { useRiderProfile } from './use-rider-profile';
 
 export function ProfileScreen() {
   const { profile, error, reload } = useRiderProfile();
-  const [places, setPlaces] = useState<SavedPlaces>();
-  const [placeError, setPlaceError] = useState(false);
-  const [attempt, retry] = useState(0);
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setPlaceError(false);
-    void mockApi.getSavedPlaces().then(data => { if (active) setPlaces(data); },
-      () => { if (active) setPlaceError(true); });
-    return () => { active = false; };
-  }, [attempt]));
+  const { data: places, isError: placeError, refetch } = useQuery(savedPlacesQuery);
   return <Screen contentStyle={styles.container}>
     <AtlasHeading eyebrow={t('Rider notebook','פנקס הנסיעות')} title={t('Your places','המקומות שלך')} />
     {(['home','work'] as const).map(key => <AtlasFact key={key}
       label={key === 'home' ? t('Home','בית') : t('Work','עבודה')}
       value={places?.[key]?.name ?? (placeError ? t('Unavailable','לא זמין') : places ? t('Not set','לא הוגדר') : t('Loading…','בטעינה…'))} />)}
-    {placeError && <AtlasAction secondary label={t('Retry saved places','טעינה מחדש של המקומות')} onPress={() => retry(n => n + 1)} />}
+    {placeError && <AtlasAction secondary label={t('Retry saved places','טעינה מחדש של המקומות')} onPress={() => void refetch()} />}
     <Preference label={t('My rides','הנסיעות שלי')} onPress={() => router.push('/rides')} />
     <AtlasHeading compact title={t('Favorites','מועדפים')} />
     {error && <AtlasAction secondary label={error + t(' Retry',' ניסיון חוזר')} onPress={reload} />}

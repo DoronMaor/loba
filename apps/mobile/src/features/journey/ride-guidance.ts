@@ -87,9 +87,7 @@ function guidanceParts(steps: JourneyStep[], index: number, origin: string, rero
   const dx = Math.abs(start[0] - end[0]);
   const dy = Math.abs(start[1] - end[1]);
   const center = between(start, end, 0.5);
-  const scale = Math.min(Math.max(80, width - 148) / Math.max(dx, 0.00001),
-    Math.max(90, height - 90) * Math.cos(center[1] * Math.PI / 180) / Math.max(dy, 0.00001));
-  const zoom = Math.min(17.5, Math.log2(scale * 360 / 512));
+  const zoom = fittedZoom(dx, dy, center[1], width, height, 17.5);
   const coordinates = walking ? [start, [start[0], end[1]] as Point, end] : [start, end];
   const kind = transit ?? 'footpath';
   const segment = dx + dy > 0 ? { kind, coordinates } as const : undefined;
@@ -154,7 +152,11 @@ export function fitRoute(points: Point[], width: number, height: number) {
   const min: Point = [Math.min(...x), Math.min(...y)];
   const max: Point = [Math.max(...x), Math.max(...y)];
   const center = between(min, max, 0.5);
-  const scale = Math.min(Math.max(80, width - 148) / Math.max(0.00001, max[0] - min[0]),
-    Math.max(90, height - 90) * Math.cos(center[1] * Math.PI / 180) / Math.max(0.00001, max[1] - min[1]));
-  return { center, zoom: Math.min(16, Math.log2(scale * 360 / 512)) };
+  return { center, zoom: fittedZoom(max[0] - min[0], max[1] - min[1], center[1], width, height, 16) };
+}
+
+function fittedZoom(dx: number, dy: number, latitude: number, width: number, height: number, maxZoom: number) {
+  const scale = Math.min(Math.max(80, width - 148) / Math.max(dx, 0.00001),
+    Math.max(90, height - 90) * Math.cos(latitude * Math.PI / 180) / Math.max(dy, 0.00001));
+  return Math.min(maxZoom, Math.log2(scale * 360 / 512));
 }

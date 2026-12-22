@@ -61,6 +61,7 @@ test('Zen warns within the ride and keeps the transfer as the next step', async 
   mockRide = { ...mockRide, journey: { ...journey, steps } };
   await rerender(<JourneyScreen />);
   expect(screen.getByText('Check the stop sign')).toBeVisible();
+  expect(screen.getByRole('header', {name: steps[index].stopName})).toBeVisible();
   expect(screen.queryByText(/1 stop remaining/)).toBeNull();
   expect(screen.getByText(next)).toBeVisible();
 });
@@ -121,6 +122,7 @@ test('zero-buffer transfer and missed connection use both exact stops, never pro
   const i = journey.steps.findIndex(step => step.kind === 'transfer');
   mockRide = {...mockRide, journey, currentStepIndex:i, feedStatus:'stale'};
   await render(<JourneyScreen/>);
+  expect(screen.getByText(/signed destination is not supplied/)).toBeVisible();
   expect(screen.getByText(/No spare time/)).toBeVisible();
   expect(screen.getByText('Weizmann Institute')).toBeVisible();
   expect(screen.getByText('Rehovot Train Station')).toBeVisible();

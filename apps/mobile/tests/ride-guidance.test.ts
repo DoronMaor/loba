@@ -1,6 +1,6 @@
 import { exitGuidance, getJourneyPreview, type JourneyFeedStatus } from '../src/api/journey';
 import { colors } from '../src/theme';
-import { journeyMap, rideGuidance, rideIcon } from '../src/features/journey/ride-guidance';
+import { fitRoute, journeyMap, rideGuidance, rideIcon } from '../src/features/journey/ride-guidance';
 
 async function sample(pickupMinutes = 0) {
   const trip = await getJourneyPreview('home', 'recommended', {
@@ -100,4 +100,10 @@ test.each(['bus', 'lightRail'])('the %s exit cue keeps the same highlighted rout
   expect(after.center).toEqual(before.center);
   expect(after.zoom).toBe(before.zoom);
   expect(after.detail).toContain('Planned alighting');
+});
+
+test('single-stop overview and close boarding focus keep their distinct zoom limits', async () => {
+  const point: [number, number] = [34.8, 31.9];
+  expect(fitRoute([point], 390, 380)).toEqual({ center: point, zoom: 16 });
+  expect((await sample())('board-bus', 'scheduled').zoom).toBe(17.5);
 });

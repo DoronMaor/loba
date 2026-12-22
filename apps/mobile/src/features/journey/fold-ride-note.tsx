@@ -11,6 +11,11 @@ function service(leg: TransitLeg) {
   const mode = leg.kind === 'bus' ? t('bus','אוטובוס') : leg.kind === 'train' ? t('train','רכבת') : t('light rail','רכבת קלה');
   return mode + ' ' + iso(leg.line);
 }
+function BoardingDirection({ leg, changed = false }: { leg: TransitLeg; changed?: boolean }) {
+  const sign = !changed && 'headsign' in leg && typeof leg.headsign === 'string' ? leg.headsign.trim() : '';
+  return <AtlasNote>{sign ? t('Look for this destination: ', 'היעד שצריך לחפש בשלט: ') + sign
+    : t('The signed destination is not supplied. Check the direction on the vehicle before boarding.', 'יעד השילוט אינו זמין. בדקו את הכיוון על הרכב לפני העלייה.')}</AtlasNote>;
+}
 export function bufferLabel(buffer?: number) {
   if (buffer === undefined) return t('Connection margin unknown. Check the station board.', 'זמן ההחלפה לא ידוע. כדאי לבדוק בלוח התחנה.');
   if (buffer === 0) return t('No spare time. The planned walk uses the whole connection.', 'אין מרווח זמן. ההליכה המתוכננת מנצלת את כל זמן ההחלפה.');
@@ -39,6 +44,7 @@ export function FoldRideNote({ route, step, next, busLine }: { route: PreviewRou
       <AtlasFact label={t('Walk to', 'הליכה אל')} value={onward.from} detail={Number.isFinite(walkMinutes) ? t(`${walkMinutes} min on foot`, `${walkMinutes} דק׳ הליכה`) : undefined}/>
       <AtlasRule/>
       <View style={styles.badge}><ServiceBadge mode={onward.kind} line={onward.line} variant="heading"/></View>
+      <BoardingDirection leg={onward}/>
       <AtlasFact label={t('Scheduled departure', 'יציאה מתוכננת')} value={iso(onward.boardAt)}/>
       <AtlasNote tone={bufferMinutes === undefined || bufferMinutes <= 0 ? 'warning' : 'neutral'}>{bufferLabel(bufferMinutes)}</AtlasNote>
       <ConnectionHelp key={step.id} stop={onward.from}/>
@@ -48,19 +54,17 @@ export function FoldRideNote({ route, step, next, busLine }: { route: PreviewRou
     const boarding = step.action === 'Wait here', exiting = step.action === 'Get off next';
     const changed = leg.kind === 'bus' && !!busLine && busLine !== leg.line;
     const display = changed ? { ...leg, line: busLine! } : leg;
-    const headsign = !changed && 'headsign' in leg && typeof leg.headsign === 'string' ? leg.headsign.trim() : '';
     return <>
       <AtlasHeading eyebrow={boarding ? t('Field note / Boarding','הנחיה / עלייה') : exiting ? t('Field note / Exit','הנחיה / ירידה') : t('Field note / On board','הנחיה / בנסיעה')}
-        title={boarding ? t('Find ', 'חפשו ') + service(display) : exiting ? t('Check the stop sign', 'בדקו את שלט התחנה') : leg.to}
-        detail={!boarding && !exiting ? t('Your planned exit', 'תחנת הירידה המתוכננת') : undefined}/>
+        title={boarding ? t('Find ', 'חפשו ') + service(display) : leg.to}
+        detail={exiting ? t('Check the stop sign', 'בדקו את שלט התחנה') : !boarding ? t('Your planned exit', 'תחנת הירידה המתוכננת') : undefined}/>
       <View style={styles.badge}><ServiceBadge mode={leg.kind} line={display.line} variant="heading"/></View>
       {changed && <AtlasNote tone="warning">{t('The sample service changed. The stops and times below are the original plan; confirm them on the vehicle.', 'הקו בדוגמה השתנה. התחנות והשעות הן מהתכנון המקורי; בדקו אותן ברכב.')}</AtlasNote>}
       {boarding && <>
-        <AtlasNote>{headsign ? t('Look for this destination: ', 'היעד שצריך לחפש בשלט: ') + headsign : t('The signed destination is not supplied. Check the direction on the vehicle before boarding.', 'יעד השילוט אינו זמין. בדקו את הכיוון על הרכב לפני העלייה.')}</AtlasNote>
+        <BoardingDirection leg={leg} changed={changed}/>
         <AtlasFact label={t('Board at','תחנת עלייה')} value={leg.from}/>
         <AtlasFact label={t('Scheduled departure','יציאה מתוכננת')} value={iso(leg.boardAt)}/>
       </>}
-      {exiting && <AtlasFact label={t('Planned exit', 'תחנת ירידה מתוכננת')} value={leg.to}/>}
       {!boarding && <><AtlasFact label={t('Scheduled alighting', 'ירידה מתוכננת')} value={iso(leg.alightAt)}/>
         <AtlasNote>{t('A timetable cannot confirm your position. Match the stop sign before getting off.', 'לוח הזמנים לא מאשר את המיקום שלכם. בדקו את שלט התחנה לפני הירידה.')}</AtlasNote></>}
     </>;

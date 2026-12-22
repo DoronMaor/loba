@@ -41,7 +41,7 @@ test('Home has one Profile action; Profile opens history and Back falls back to 
   await fireEvent.press(screen.getByRole('button', { name: 'Profile' }));
   expect(router.push).toHaveBeenLastCalledWith('/profile');
   await home.unmount();
-  const profile = await render(<ProfileScreen />);
+  const profile = await render(<ProfileScreen />, {wrapper: ApiQueryProvider});
   await fireEvent.press(screen.getByText('My rides'));
   expect(router.push).toHaveBeenLastCalledWith('/rides');
   await profile.unmount();
@@ -159,7 +159,7 @@ test('Profile pushes each child, including the selected favorite line', async ()
     favoriteLines: ['51'], favoriteStations: [], learning: false, walkingPace: null,
   });
   try {
-    await render(<ProfileScreen />);
+    await render(<ProfileScreen />, {wrapper: ApiQueryProvider});
     for (const [label, path] of [
       ['My rides', '/rides'], ['Privacy & data', '/profile/privacy'], ['Font licenses', '/profile/font-licenses'],
     ]) {
@@ -169,4 +169,23 @@ test('Profile pushes each child, including the selected favorite line', async ()
     await fireEvent.press(await screen.findByText('51'));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/lines/[id]', params: { id: '51' } });
   } finally { read.mockRestore(); }
+});
+
+
+test('opening Profile and returning from a child reuse the startup saved-place read', async () => {
+  const { savedPlacesQuery } = require('../src/api/saved-places-query');
+  const { placesClient } = require('../src/api/places-client');
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
+  const reads = jest.spyOn(placesClient, 'getSavedPlaces').mockResolvedValue({home:{id:'h',name:'Saved home'}});
+  try {
+    await client.prefetchQuery(savedPlacesQuery);
+    const view = await render(<QueryClientProvider client={client}><ProfileScreen /></QueryClientProvider>);
+    expect(screen.getByText('Saved home')).toBeTruthy();
+    await act(async () => { for (const focus of mockRefocus) focus(); });
+    expect(reads).toHaveBeenCalledTimes(1);
+    // The planner publishes a new place to this same query before returning.
+    await act(async () => { client.setQueryData(savedPlacesQuery.queryKey, {home:{id:'h2',name:'Updated home'}}); });
+    expect(await screen.findByText('Updated home')).toBeTruthy();
+    await view.unmount();
+  } finally { reads.mockRestore(); client.clear(); }
 });
