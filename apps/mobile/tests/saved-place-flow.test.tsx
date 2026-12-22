@@ -1,7 +1,7 @@
 import { AccessibilityInfo } from 'react-native';
 import { MotionPreferences } from '@/animations/motion-preferences';
 jest.mock('@/api/reverse-address', () => ({ reverseAddress: jest.fn(async () => '10 Example Street, Jerusalem') }));
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { mockApi } from '@/api';
@@ -340,4 +340,27 @@ test('current-location selection uses an actual fix and rejects an equivalent ad
   await fireEvent.changeText(screen.getByLabelText(/Search/),'');
   await press('Current location');
   expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({id:'current-location',coordinates:[35.02,32.06]}));
+});
+
+test('map selection defers reverse lookup while backgrounded and does not repeat it on resume', async () => {
+  const geocoder = jest.spyOn(mockApi, 'resolveMapPoint');
+  jest.useFakeTimers();
+  try {
+    await setup(<PlanningScreen picker={{field:'destination', onChoose:jest.fn(), onBack:jest.fn()}} />);
+    await press('Choose on map');
+    await fireEvent(screen.getByTestId('map-camera'), 'pickerCenter', [35,32]);
+    await act(() => focusManager.setFocused(false));
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(geocoder).not.toHaveBeenCalled();
+    await act(() => focusManager.setFocused(true));
+    await act(async () => { jest.advanceTimersByTime(350); });
+    expect(geocoder).toHaveBeenCalledTimes(1);
+    await act(() => focusManager.setFocused(false));
+    await act(() => focusManager.setFocused(true));
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(geocoder).toHaveBeenCalledTimes(1);
+  } finally {
+    focusManager.setFocused(undefined);
+    jest.useRealTimers();
+  }
 });

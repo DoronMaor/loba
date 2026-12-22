@@ -1,15 +1,10 @@
+import { validPoint } from '@/api/geo-point';
 import type { MapStop } from './open-free-map-config';
 
 type Properties = { stationId: string; sprite: string; iconScale: number };
 type Stations = GeoJSON.FeatureCollection<GeoJSON.Point, Properties>;
 export const STATION_CLUSTER_MAX_ZOOM = 10;
 const empty: readonly MapStop[] = [];
-
-function valid(stop: MapStop) {
-  const p = stop.coordinates;
-  return Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])
-    && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
-}
 
 /** One bounded entry per mounted map, not a global cache of riders' locations. */
 export function createStationPartition() {
@@ -20,7 +15,7 @@ export function createStationPartition() {
     const markers: MapStop[] = [];
     const stations: MapStop[] = [];
     for (const stop of stops) {
-      if (!valid(stop)) continue;
+      if (!validPoint(stop.coordinates)) continue;
       // Journey/boarding/endpoints/vehicles never disappear inside a cluster.
       if (stop.guidance || stop.busLine) markers.push(stop);
       else if (stop.id === selected) chosen=stop;

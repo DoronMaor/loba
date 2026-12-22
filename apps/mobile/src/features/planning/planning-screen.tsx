@@ -25,6 +25,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
 
+import { runWhileForeground } from '@/api/foreground-work';
 import { placesClient } from '@/api/places-client';
 import { useDeviceLocation, useLocationStatus } from '../home/use-device-location';
 import { rememberFix } from './planning-location-handoff';
@@ -122,11 +123,18 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   useEffect(() => {
     if (mode !== 'map' || !mapPoint) return;
     let active = true;
-    const timer = setTimeout(() => {
-      void placesClient.resolveMapPoint(mapPoint).then(place => { if (active) setAddressLookup({point:mapPoint,place}); },
-        () => { if (active) setAddressLookup({point:mapPoint}); });
-    }, 350);
-    return () => { active = false; clearTimeout(timer); };
+    let started = false;
+    const release = runWhileForeground(() => {
+      // A lookup already dispatched for this point survives a brief interruption.
+      if (started) return () => {};
+      const timer = setTimeout(() => {
+        started = true;
+        void placesClient.resolveMapPoint(mapPoint).then(place => { if (active) setAddressLookup({point:mapPoint,place}); },
+          () => { if (active) setAddressLookup({point:mapPoint}); });
+      }, 350);
+      return () => clearTimeout(timer);
+    });
+    return () => { active = false; release(); };
   }, [mode, mapPoint, attempt]);
   const settled = addressLookup?.point === mapPoint ? addressLookup : undefined;
   const [filter, setFilter] = useState<Filter>('All');

@@ -72,3 +72,14 @@ test('equivalent station searches share one catalog operation without rewriting 
     search.mockRestore();
   }
 });
+
+test.each([
+  ['Lines','Line number or destination','יצחק נבון', /RE1.*From Herzliya.*To Jerusalem Yitzhak Navon/, '/lines/[id]','RE1'],
+  ['Stations','Station name, stop number, or line','סבידור', /Tel Aviv Savidor Center.*Stop 3700.*Lines RE1/, '/station/[id]','savidor-rail'],
+] as const)('finds %s by Hebrew place name and announces a complete result', async (kind,input,query,name,pathname,id) => {
+  await render(<TransitSearchScreen/>,{wrapper:ApiQueryProvider});
+  await fireEvent.press(screen.getByRole('tab',{name:kind}));
+  await fireEvent.changeText(screen.getByLabelText(input),query);
+  await fireEvent.press(await screen.findByRole('button',{name}));
+  expect(router.push).toHaveBeenCalledWith({pathname,params:{id}});
+});

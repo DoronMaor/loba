@@ -142,11 +142,24 @@ function once<T>(build: () => T) {
   let result: T | undefined;
   return () => result ??= build();
 }
+// Search-only aliases for the generated catalog, not replacements for the signed names.
+const sampleLineTerms: Record<string, string> = {
+  '51': 'פתח תקווה תל אביב דן', '66': 'פתח תקווה מסוף כרמלית דן',
+  '82': 'פתח תקווה אוניברסיטת תל אביב דן', '164': 'בני ברק ראשון לציון דן',
+  '25': 'בני ברק תל אביב דן', R1: 'פתח תקווה בת ים דנקל',
+  RE1: 'הרצליה ירושלים יצחק נבון רכבת ישראל',
+};
+const sampleStationTerms: Record<string, string> = {
+  central: 'תחנה מרכזית', rothschild: 'פינסקר רוטשילד', jabotinsky: 'ז׳בוטינסקי זבוטינסקי רוטשילד',
+  beilinson: 'בית חולים בילינסון', geha: 'צומת גהה', azrieli: 'מרכז עזריאלי',
+  'savidor-rail': 'תל אביב סבידור מרכז', 'hashalom-rail': 'תל אביב השלום',
+  'geha-light-rail': 'גהה רכבת קלה', 'shaul-light-rail': 'שאול המלך',
+};
 const catalog = {
   lines: once(() => createCatalogIndex(lines.map(lineResult), entry =>
-    [entry.id, entry.from, entry.to, entry.operator, modeSearchTerms[entry.mode]])),
+    [entry.id, entry.from, entry.to, entry.operator, sampleLineTerms[entry.id] ?? '', modeSearchTerms[entry.mode]])),
   stations: once(() => createCatalogIndex(stops.map(stationResult), entry =>
-    [entry.name, entry.number, modeSearchTerms[entry.mode], ...entry.lines.map(line => line.id)])),
+    [entry.name, entry.number, sampleStationTerms[entry.id] ?? '', modeSearchTerms[entry.mode], ...entry.lines.map(line => line.id)])),
 };
 
 const serviceDayFormatter = new Intl.DateTimeFormat('en-GB', {

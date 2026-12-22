@@ -30,10 +30,15 @@ const tabs = [
 const entryKey = (entry: TransitSearchResult) => entry.id;
 
 const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: (entry: TransitSearchResult) => void }) {
+  const mode = modeName(entry.mode);
+  const spokenLabel = entry.kind === 'lines'
+    ? [mode + ' ' + entry.id, t('From ', 'מוצא: ') + entry.from, t('To ', 'יעד: ') + entry.to, entry.operator]
+    : [entry.name, mode, t('Stop ', 'תחנה ') + entry.number,
+       ...(entry.lines.length ? [t('Lines ', 'קווים ') + entry.lines.map(line => line.id).join(', ')] : [])];
   return (
-    <FeedbackPressable accessibilityRole="button" onPress={() => onOpen(entry)} style={styles.card}>
+    <FeedbackPressable accessibilityRole="button" accessibilityLabel={spokenLabel.join('. ')} onPress={() => onOpen(entry)} style={styles.card}>
       {entry.kind === 'lines'
-        ? <ServiceBadge mode={entry.mode} line={entry.id} />
+        ? <ServiceBadge decorative mode={entry.mode} line={entry.id} />
         : <View style={styles.stationIcon}><StationSign mode={entry.mode} size={25} /></View>}
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>{entry.kind === 'lines' ? entry.from + (interfaceIsRTL() ? ' ← ' : ' → ') + entry.to : entry.name}</Text>

@@ -1,3 +1,4 @@
+import { validPoint } from './geo-point';
 // One bounded public feed partition per repository; no rider position or query history.
 import { record, type RecordStorage } from './local-record';
 import type { TransportMode } from './transport-mode';
@@ -11,7 +12,6 @@ export type CatalogMarker = {id:string; name:string; coordinates:[number,number]
 export type RegionCatalog = {markers:CatalogMarker[]; stations:CatalogStation[]; lines:CatalogLine[]};
 const text=(s:unknown):s is string => typeof s==='string' && s.length>0 && s.length<=256;
 const mode=(x:unknown)=>x==='bus'||x==='train'||x==='lightRail';
-const point=(p:unknown)=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90;
 const list=(x:unknown):x is unknown[]=>Array.isArray(x)&&x.length<=512;
 const ids=(x:unknown)=>list(x)&&x.every(text);
 function valid(x:unknown):x is RegionCatalog {
@@ -19,7 +19,7 @@ function valid(x:unknown):x is RegionCatalog {
   if(!x.stations.length||!x.markers.length||!x.lines.length)return false;
   const stations=new Set<string>(), lines=new Set<string>(), pins=new Set<string>();
   for(const s of x.stations) {
-    if(!record(s)||!text(s.id)||stations.has(s.id)||!text(s.name)||!text(s.number)||!text(s.detail)||!point(s.coordinates)||!mode(s.mode)||
+    if(!record(s)||!text(s.id)||stations.has(s.id)||!text(s.name)||!text(s.number)||!text(s.detail)||!validPoint(s.coordinates)||!mode(s.mode)||
       typeof s.minutes!=='number'||!Number.isFinite(s.minutes)||!ids(s.lineIds)) return false;
     stations.add(s.id);
   }
@@ -30,7 +30,7 @@ function valid(x:unknown):x is RegionCatalog {
   }
   for(const s of x.stations as CatalogStation[]) if(!s.lineIds.every(id=>lines.has(id)))return false;
   for(const p of x.markers) {
-    if(!record(p)||!text(p.id)||pins.has(p.id)||!stations.has(p.id)||!text(p.name)||!point(p.coordinates)||!mode(p.stationMode))return false;
+    if(!record(p)||!text(p.id)||pins.has(p.id)||!stations.has(p.id)||!text(p.name)||!validPoint(p.coordinates)||!mode(p.stationMode))return false;
     pins.add(p.id);
   }
   return true;

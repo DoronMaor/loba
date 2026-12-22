@@ -1,8 +1,7 @@
 import type { Place } from './index';
 
-export type Point = [number, number];
-export const validPoint = (p: unknown): p is Point => Array.isArray(p) && p.length === 2 &&
-  p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
+import { validPoint, type Point } from './geo-point';
+export { validPoint, type Point } from './geo-point';
 const pins = new Map<string, Place>();
 // Only visible plans and the two explicit shortcuts retain pins outside this small browsing cache.
 const retained = new Map<string, number>();
