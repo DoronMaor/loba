@@ -20,11 +20,10 @@ import { transitApi, type ApproachingBus } from '@/api/transit';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { Icon } from '@/components/icon';
 import { NewRideSheet } from '@/features/planning/new-ride-sheet';
-import { HomeMap } from './home-map';
+import { HomeMap, IllustratedMap } from './home-map';
 import { openFreeMapCenter, openFreeMapZoom } from './open-free-map-config';
 import { StopPreview } from './stop-preview';
-import { HomeLocationPending } from './home-location-pending';
-import { useDeviceLocation } from './use-device-location';
+import { useDeviceLocation, useLocationStatus } from './use-device-location';
 import { useActiveJourney } from '@/features/journey/active-journey-context';
 
 
@@ -59,6 +58,7 @@ export function HomeScreen() {
   const activeStep = journey?.steps[activeJourney.currentStepIndex];
   const alert = status === 'disrupted' ? journey?.scenario.disruptions[activeJourney.disruptionIndex] : undefined;
   const location = useDeviceLocation(true);
+  const {status: locationStatus, retry: retryLocation} = useLocationStatus();
   // Keep feeding the live marker after a pan, without moving the rider's camera.
   const [exploredFrom, setExploredFrom] = useState<[number, number]>();
   const explore = useCallback(() => {
@@ -69,7 +69,7 @@ export function HomeScreen() {
   const mapPoint = location && projectMapPoint(location);
   const sampleOffsetX = mapPoint ? sampleMapPoint.x - mapPoint.x : Infinity;
   const sampleOffsetY = mapPoint ? sampleMapPoint.y - mapPoint.y : Infinity;
-  const sampleAreaVisible = __DEV__ && process.env.EXPO_PUBLIC_HOME_STATION_SAMPLES === '1' && Math.abs(sampleOffsetX) < width && Math.abs(sampleOffsetY) < height;
+  const sampleAreaVisible = Math.abs(sampleOffsetX) < width && Math.abs(sampleOffsetY) < height;
   const closeRideSheet = useCallback(() => setRideSheetOpen(false), []);
   const [stops] = useState(transitApi.getHomeStations);
   const [selectedStopId, setSelectedStopId] = useState<string>();
@@ -135,6 +135,11 @@ export function HomeScreen() {
   }
 
   function recenter() {
+    if (!journey && !location) {
+      if (locationStatus === 'denied' && Platform.OS !== 'web') void Linking.openSettings().catch(retryLocation);
+      else retryLocation();
+      return;
+    }
     setExploredFrom(undefined);
     setConfirmEndRide(false);
     setPreview(browsing ? activeJourney.currentStepIndex : undefined);
@@ -159,7 +164,6 @@ export function HomeScreen() {
         <View style={StyleSheet.absoluteFill}>
           <View style={[styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             {cameraCenter ? <HomeMap
-              neutralFallback={!guidance}
               center={cameraCenter}
               onExplore={explore}
               zoom={guidance?.zoom}
@@ -174,7 +178,7 @@ export function HomeScreen() {
               showHeading
               onPress={handleMapPress}
               recenterKey={recenterKey}
-            /> : <HomeLocationPending />}
+            /> : <IllustratedMap />}
           </View>
         </View>
 
@@ -219,9 +223,9 @@ export function HomeScreen() {
             <Text style={styles.feedText}>Sample stations</Text>
           </View>
         )}
-        {cameraCenter && !selectedStop && (
+        {!selectedStop && (
           <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { right: 15 + insets.right, bottom: hasActiveRide ? mapBottom - 38 : insets.bottom + (height < 600 ? 132 : 206) }]}>
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? 'Back to current step' : hasActiveRide ? 'Show whole route' : location ? 'Center on your location' : 'Center map'} onPress={recenter} style={[styles.round, browsing && styles.follow]}>
+            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? 'Back to current step' : hasActiveRide ? 'Show whole route' : location ? 'Center on your location' : locationStatus === 'denied' ? 'Enable location' : 'Center map'} onPress={recenter} style={[styles.round, browsing && styles.follow]}>
               <Icon name="locate" size={28} color={browsing ? colors.white : colors.ink} />
             </FeedbackPressable>
           </Animated.View>
