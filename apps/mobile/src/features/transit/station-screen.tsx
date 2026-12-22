@@ -1,5 +1,4 @@
 import { useFavorite } from '@/features/profile/use-rider-profile';
-import { AnimatedAppText } from '@/components/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
@@ -61,7 +60,6 @@ export function StationScreen() {
   const [dayOffset, setDayOffset] = useState(0);
   const [opposite, setOpposite] = useState(direction === '1');
   const [saved, toggleFavorite] = useFavorite('station', id);
-  const [showNumber, setShowNumber] = useState(false);
   const morph = useMorph();
   const station = transitApi.getStation(id, opposite);
   const today = getTransitServiceDay();
@@ -83,7 +81,7 @@ export function StationScreen() {
       }>
           <View style={styles.headingRow}>
             <Text accessibilityRole="header" style={styles.title}>{station.name}</Text>
-            <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded: showNumber }} onPress={() => setShowNumber(!showNumber)} style={styles.number}><Text style={styles.numberText}>#{station.number}</Text></FeedbackPressable>
+            <Text style={styles.muted}>#{station.number}</Text>
           </View>
           <View style={styles.headingRow}>
             <Text style={styles.muted}>{transportLabels[station.mode]} · {station.lineIds.join(' · ')}</Text>
@@ -92,7 +90,6 @@ export function StationScreen() {
             </FeedbackPressable>
           </View>
           <Text style={styles.muted}>Sample station · Simulated times</Text>
-          {showNumber && <AnimatedAppText entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.stopInfo}>Stop number {station.number}</AnimatedAppText>}
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
           {tab === 'Arrivals' ? <Animated.View key="arrivals" entering={morph.entering} style={styles.section}>
@@ -133,10 +130,8 @@ const styles = StyleSheet.create({
   stopMarker: { width: 49, height: 49, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: `0px 4px 16px ${colors.shadow}` },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1, color: colors.ink, fontSize: typeSize.displaySmall, fontWeight: typeWeight.extrabold },
-  number: { minHeight: 35, paddingHorizontal: 10, borderRadius: 14, justifyContent: 'center', backgroundColor: colors.surfaceMuted },
   numberText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.hint },
   direction: { minHeight: 36, justifyContent: 'center' },
-  stopInfo: { color: colors.inkMuted, backgroundColor: colors.surfaceMuted, padding: 8, borderRadius: 8 },
   muted: { fontSize: typeSize.hint, color: colors.inkSubtle, flexShrink: 1 },
   tabText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
   section: { gap: 9 },

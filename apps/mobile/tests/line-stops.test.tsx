@@ -94,6 +94,17 @@ test('line map uses the journey renderer and moves its pin with the expanded sto
   );
 });
 
+test('station number is a static label, not an expandable control', async () => {
+  mockParams = { id: 'central' };
+  await render(<StationScreen />);
+  const number = '#' + transitApi.getStation('central')!.number;
+  expect(screen.queryByRole('button', {name:number})).toBeNull();
+  const label = screen.getByText(number);
+  expect(label).toBeVisible();
+  await fireEvent.press(label);
+  expect(screen.queryByText(/^Stop number /)).toBeNull();
+});
+
 test('station tabs, line filters and dates expose the shared selected styling', async () => {
   mockParams = { id: 'central' };
   await render(<StationScreen />);
