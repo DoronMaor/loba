@@ -4,6 +4,7 @@ export type Direction = 'forward' | 'reverse';
 type CatalogLine = NonNullable<ReturnType<typeof transitApi.getLine>>;
 export type DirectionDetail = CatalogLine & {
   direction: Direction;
+  patternId?: string;
   /** Optional line shape in lng/lat; absent rather than fabricated by a view. */
   shape: [number, number][] | null;
 };
@@ -28,7 +29,7 @@ export const transitReader: TransitReader = {
       ...stop, number: String(Number(stop.number) + 1),
     })) : line.stops;
     const vehicles = reverse ? [] : line.vehicles.filter(v => stops.some(s => s.id === v.nextStopId));
-    return { ...line, direction, from: reverse ? line.to : line.from,
+    return { ...line, direction, patternId: 'catalog-' + id + '-' + direction, from: reverse ? line.to : line.from,
       to: reverse ? line.from : line.to, stops, vehicles,
       shape: stops.length >= 2 ? stops.map(s => s.coordinates) : null };
   },

@@ -1,3 +1,4 @@
+import { planningClient } from '../src/api/planning';
 import { transitReader } from '../src/api/transit-reader';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -8,7 +9,7 @@ import { LineScreen } from '../src/features/transit/line-screen';
 import { StationScreen } from '../src/features/transit/station-screen';
 import { JourneyScreen } from '../src/features/transit/transit-screens';
 
-let mockParams: { id: string; vehicle?: string };
+let mockParams: { id: string; vehicle?: string; routeId?: string;legId?:string; departure?:string };
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -140,4 +141,35 @@ test('line and station favorites use the same profile source after returning to 
     expect(screen.getByRole('button', {name:'Remove favorite stop',selected:true})).toBeTruthy();
     await again.unmount();
   } finally { read.mockRestore(); write.mockRestore(); }
+});
+
+test('a selected line opens the normal tabs with the precise ride highlighted', async () => {
+  const { routes } = await planningClient.listPreviewRoutes('home', {
+    pickupMinutes: 15, dropoff: true, schedule: { mode: 'depart', at: new Date(2026,6,1,9,30).getTime() },
+  });
+  const route = routes[0];
+  const leg = route.legs.find(l => 'line' in l)!;
+  if (!('line' in leg)) throw Error('fixture missing ride');
+  mockParams = {id: leg.line, routeId: route.id, legId: leg.legId};
+  await render(<LineScreen />, { wrapper: ApiQueryProvider });
+  const board = new RegExp('Board here'); const exit = new RegExp('Get off here');
+  expect(await screen.findByRole('button', {name: board})).toBeVisible();
+  expect(screen.getByRole('button', {name:exit})).toBeVisible();
+  await fireEvent.press(screen.getByRole('tab',{name:'Departures'}));
+  expect(screen.getByText('Departure stop')).toBeVisible();
+  await fireEvent.press(screen.getByRole('tab',{name:'Vehicles'}));
+  await fireEvent.press(screen.getByRole('tab',{name:'Stops'}));
+  await press('Catalog service');
+  expect(screen.queryByRole('button',{name:board})).toBeNull();
+  await press('Planned service'); await press('Reverse direction');
+  expect(await screen.findByText(/Showing the other direction/)).toBeVisible();
+  expect(screen.queryByRole('button',{name:board})).toBeNull();
+  await press('Reverse direction');
+  expect(await screen.findByRole('button',{name:board})).toBeVisible();
+});
+test('expired context leaves the regular line screen usable', async () => {
+  mockParams = {id:'51',routeId:'expired',legId:'expired'};
+  await render(<LineScreen />, {wrapper: ApiQueryProvider});
+  expect(await screen.findByText('Your planned ride is unavailable. Showing the line.')).toBeVisible();
+  expect(screen.getByRole('tab',{name:'Vehicles'})).toBeVisible();
 });

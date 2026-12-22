@@ -1,10 +1,10 @@
-import { isRail, type TransportMode } from '@/api/transport-mode';
+import { type TransportMode } from '@/api/transport-mode';
 import { clock, currentMinute, minute, type TripTime } from './trip-time';
 import { mockApi } from './index';
 
 export type RouteLeg =
   | { kind: 'walk' | 'transfer' | 'private'; label: string; duration: number }
-  | { kind: TransportMode; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops: number };
+  | { kind: TransportMode; legId: string; patternId: string; directionId: string; boardSequence: number; exitSequence: number; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops: number };
 
 // Whole transit itinerary; minor units are agorot. Null/omitted is not a free trip.
 export interface RouteFare {
@@ -64,13 +64,13 @@ function buildRoutes(request: RouteRequest): PreviewRoute[] {
     const legs: RouteLeg[] = [];
     if (pickupMinutes) legs.push({ kind: 'private', duration: pickupMinutes, label: `Private ride to transit · ${pickupMinutes} min` });
     legs.push({ kind: 'walk', duration: 4, label: 'Walk · 4 min · 280 m' }, {
-      kind: 'bus', line: candidate.line, minutes: candidate.busMinutes, stops: candidate.rail ? 6 : 12,
+      kind: 'bus', legId: 'transit-1', patternId: patternKey(candidate.line), directionId: 'forward', boardSequence: 2, exitSequence: candidate.rail ? 8 : 14, line: candidate.line, minutes: candidate.busMinutes, stops: candidate.rail ? 6 : 12,
       from: 'Herzl / Menucha VeNachala', to: candidate.rail ? 'Weizmann Institute' : 'Rehovot Mall',
       boardTime: departure + board * minute, boardAt: time(board), alightAt: time(alight),
     });
     if (candidate.rail) {
       legs.push({ kind: 'transfer', duration: transfer, label: `${transfer} min transfer · Walk to platform` }, {
-        kind: candidate.rail.kind, line: candidate.rail.line, minutes: candidate.railMinutes, stops: 3,
+        kind: candidate.rail.kind, legId: 'transit-2', patternId: patternKey(candidate.rail.line), directionId: 'forward', boardSequence: 1, exitSequence: 4, line: candidate.rail.line, minutes: candidate.railMinutes, stops: 3,
         from: 'Rehovot Train Station', to: 'Science Park',
         boardTime: departure + (alight + transfer) * minute, boardAt: time(alight + transfer), alightAt: time(alight + transfer + candidate.railMinutes),
       });
@@ -104,27 +104,54 @@ const plannedStops: Record<string, string[]> = {
   R1: ['Rehovot Center', 'Rehovot Train Station', 'North Campus', 'Mada Street', 'Science Park', 'East Terminal'],
 };
 
-export type LineParams = { id: string; routeId?: string; departure?: string; pickup?: string };
+function patternKey(line: string) { return 'preview-' + line + '-outbound'; }
 
-export function getLineRide({ id, routeId, departure, pickup }: LineParams) {
-  if (!routeId || !departure) return;
-  const at = Number(departure);
-  const pickupMinutes = Number(pickup ?? 0);
-  if (!Number.isSafeInteger(at) || at <= 0 || at > 8e15 || !Number.isInteger(pickupMinutes) || pickupMinutes < 0 || pickupMinutes > 35) return;
-  const route = snapshots.get(routeId)?.route ?? buildRoutes({ schedule: { mode: 'depart', at }, pickupMinutes, dropoff: false })
-    .find((candidate) => candidate.id === routeId);
+export interface PlannedStopOccurrence {
+  occurrenceId: string; stopId: string; sequence: number; name: string;
+  catalogStationId?: string; coordinates?: [number, number];
+}
+export interface PlannedLineContext {
+  lineId: string; patternId: string; directionId: string;
+  leg: Extract<RouteLeg, { line: string }>;
+  stops: PlannedStopOccurrence[]; board: number; exit: number;
+  connection?: { line: string; from: string; minutes: number; at: string };
+  geometry?: [number, number][];
+}
+export type LineParams = { id: string; routeId?: string; legId?: string; departure?: string; pickup?: string };
+
+function resolveLineContext({ id, routeId, legId, departure, pickup }: LineParams): PlannedLineContext | undefined {
+  if (!routeId) return;
+  let route = snapshots.get(routeId)?.route;
+  // Old demo links only. Never rebuild an expired or unknown quote.
+  if (!route) {
+    if (legId || !departure || !candidates.some(candidate => candidate.id === routeId)) return;
+    const at = Number(departure), pickupMinutes = Number(pickup ?? 0);
+    if (!Number.isSafeInteger(at) || at <= 0 || at > 8e15 || !Number.isInteger(pickupMinutes) || pickupMinutes < 0 || pickupMinutes > 35) return;
+    route = buildRoutes({ schedule: { mode: 'depart', at }, pickupMinutes, dropoff: false }).find(candidate => candidate.id === routeId);
+  }
   if (!route) return;
-  const leg = route.legs.find((item) => 'line' in item && item.line === id);
-  if (!leg || !('line' in leg)) return;
-  const rail = route.legs.find((item) => isRail(item.kind));
-  const transfer = route.legs.find((item) => item.kind === 'transfer');
-  const connection = leg.kind === 'bus' && rail && 'line' in rail && transfer && 'duration' in transfer
-    ? { line: rail.line, from: rail.from, minutes: transfer.duration, at: rail.boardAt } : undefined;
-  const stops = plannedStops[leg.line];
-  const board = stops?.indexOf(leg.from) ?? -1;
-  const exit = stops?.indexOf(leg.to) ?? -1;
-  if (board < 0 || exit - board !== leg.stops) return;
-  return { leg, stops, board, exit, connection };
+  const matches = route.legs.filter((l): l is PlannedLineContext['leg'] => 'line' in l && l.line === id && (legId === undefined || l.legId === legId));
+  if (matches.length !== 1) return;
+  const leg = matches[0], names = plannedStops[id];
+  if (!names || leg.patternId !== patternKey(id) || leg.directionId !== 'forward') return;
+  // These are provider-local identities, not catalog station IDs. Never mix stop
+  // lists or geometry with the similarly numbered line in another service area.
+  const stops = names.map((name, sequence) => ({
+    occurrenceId: leg.patternId + ':' + sequence, stopId: 'demo-stop-' + id + '-' + sequence,
+    sequence, name,
+  }));
+  const board = leg.boardSequence, exit = leg.exitSequence;
+  if (!stops[board] || !stops[exit] || exit <= board) return;
+  const index = route.legs.indexOf(leg), transfer = route.legs[index + 1], onward = route.legs[index + 2];
+  const connection = transfer?.kind === 'transfer' && onward && 'line' in onward
+    ? { line: onward.line, from: onward.from, minutes: transfer.duration, at: onward.boardAt } : undefined;
+  return { lineId: id, patternId: leg.patternId, directionId: leg.directionId, stops, leg, board, exit, connection };
+}
+
+// Compatibility adapter for consumers of the old string-only stop list.
+export function getLineRide(params: LineParams) {
+  const context = resolveLineContext(params);
+  return context && { ...context, stops: context.stops.map(stop => stop.name) };
 }
 
 type Trip = Awaited<ReturnType<typeof mockApi.planTrip>>;
@@ -134,6 +161,7 @@ let serial = 0;
 const session = Date.now().toString(36);
 
 export interface PlanningClient {
+  getLineContext(params: LineParams): Promise<PlannedLineContext | undefined>;
   listPreviewRoutes(destinationId: string, request: RouteRequest): Promise<{
     trip: Trip; headlineGeometry: {kind: 'bus'; path: string}[]; routes: PreviewRoute[];
   }>;
@@ -141,6 +169,7 @@ export interface PlanningClient {
 }
 
 export const planningClient: PlanningClient = {
+  async getLineContext(params) { return resolveLineContext(params); },
   async listPreviewRoutes(destinationId, request) {
     const trip = await mockApi.planTrip(destinationId, request);
     if (!request.originId && request.origin?.trim()) trip.origin = request.origin.trim();

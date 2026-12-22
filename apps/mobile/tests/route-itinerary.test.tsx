@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { listPreviewRoutes } from '../src/api/planning';
+import { ApiQueryProvider } from '../src/api/query-provider';
+import { LineScreen } from '../src/features/transit/line-screen';
 import { RouteItinerary } from '../src/features/planning/route-itinerary';
 
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+let mockLineParams: Record<string,string> = {};
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockLineParams, useFocusEffect: (fn: () => void) => require('react').useEffect(fn,[fn]) }));
 jest.mock('../src/features/home/home-map', () => ({ HomeMap: jest.fn(() => null) }));
 jest.mock('../src/features/home/open-free-map', () => ({ OpenFreeMap: () => null }));
 jest.mock('../src/components/selection-feedback', () => ({ confirmSelection: jest.fn() }));
@@ -16,14 +19,21 @@ test('the timeline shows both services, transfer guidance and the scheduled star
   const { routes } = await listPreviewRoutes('work', {
     pickupMinutes: 0, dropoff: false, schedule: { mode: 'depart', at: new Date(2026, 4, 1, 9, 41).getTime() },
   });
-  await render(<RouteItinerary origin="Home" destination="Work" route={routes[0]} />);
+  const view = await render(<RouteItinerary origin="Home" destination="Work" route={routes[0]} />);
   expect(screen.getByText('9:41')).toBeVisible();
   expect(screen.getByText('Arrive 10:15')).toBeVisible();
   expect(screen.getAllByText('Board at')).toHaveLength(2);
   expect(screen.getAllByText('Get off at')).toHaveLength(2);
   expect(screen.getByText(/6 min transfer/)).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: /Light rail R1/ }));
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/lines/[id]', params: { id: 'R1', routeId: routes[0].id, departure: String(routes[0].departure), pickup: '0' } });
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/lines/[id]', params: { id: 'R1', routeId: routes[0].id, legId: 'transit-2' } });
+  mockLineParams = (jest.mocked(router.push).mock.calls.at(-1)![0] as {params: Record<string,string>}).params;
+  await view.rerender(<ApiQueryProvider><LineScreen /></ApiQueryProvider>);
+  expect(await screen.findByRole('button', {name: /Board here/})).toBeVisible();
+  expect(screen.getByRole('tab', {name:'Vehicles'})).toBeVisible();
+  await fireEvent.press(screen.getByRole('button', {name:'Back'}));
+  expect(router.back).toHaveBeenCalledTimes(1);
+
 });
 
 test('direct trips retain private rides and identify overnight arrivals without a transfer', async () => {

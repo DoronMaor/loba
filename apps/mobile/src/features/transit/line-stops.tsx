@@ -43,9 +43,13 @@ function PassingTimes({ lineId, stopId, reverse }: { lineId: string; stopId: str
   );
 }
 
-export function LineStops({ line, stops, selectedId, onSelect, reverse = false, next, onTimetable }: {
+type StopRow = { id: string; name: string; number?: string; minutes?: number; stationId?: string | null };
+export type RideHighlight = { board: number; exit: number; boardAt: string; alightAt: string };
+
+export function LineStops({ line, stops, selectedId, onSelect, reverse = false, next, onTimetable, highlight }: {
   line: Line;
-  stops: Line['stops'];
+  stops: StopRow[];
+  highlight?: RideHighlight;
   selectedId?: string;
   onSelect: (id?: string) => void;
   reverse?: boolean;
@@ -61,20 +65,24 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
       {stops.map((stop, index) => {
         const expanded = stop.id === selectedId;
         const current = stop.id === next;
-        const detail = next ? current ? 'Next' : index < nextIndex ? 'Passed' : stop.minutes + ' min'
-          : 'Stop ' + stop.number;
+        const stationId = stop.stationId === undefined ? stop.id : stop.stationId;
+        const inRide = highlight && index >= highlight.board && index <= highlight.exit;
+        const endpoint = highlight && (index === highlight.board ? 'Board here · ' + highlight.boardAt : index === highlight.exit ? 'Get off here · ' + highlight.alightAt : undefined);
+        const detail = endpoint || (next ? current ? 'Next' : index < nextIndex ? 'Passed' : stop.minutes + ' min'
+          : stop.number ? 'Stop ' + stop.number : inRide ? 'On your ride' : 'On this service');
         function openStation(timetable: boolean) {
           setMenu(false);
-          if (timetable && onTimetable) return onTimetable(stop.id);
-          router.push({ pathname: '/station/[id]', params: { id: stop.id, opposite: reverse ? '1' : '0',
+          if (!stationId) return;
+          if (timetable && onTimetable) return onTimetable(stationId);
+          router.push({ pathname: '/station/[id]', params: { id: stationId, opposite: reverse ? '1' : '0',
             ...(timetable ? { timetable: line.id } : {}) } });
         }
         return (
-          <Animated.View key={stop.id} layout={morph.layout} style={styles.row}>
+          <Animated.View key={stop.id} layout={morph.layout} style={[styles.row, inRide && {backgroundColor: color + '0D'}]}>
             <View style={styles.track}>
-              {index > 0 && <View style={[styles.before, { backgroundColor: color }]} />}
-              {index < stops.length - 1 && <View style={[styles.after, { backgroundColor: color }]} />}
-              <View style={[styles.node, { borderColor: color }, (current || expanded) && { backgroundColor: color }]} />
+              {index > 0 && <View style={[styles.before, { backgroundColor: !highlight || index > highlight.board && index <= highlight.exit ? color : colors.border }]} />}
+              {index < stops.length - 1 && <View style={[styles.after, { backgroundColor: !highlight || index >= highlight.board && index < highlight.exit ? color : colors.border }]} />}
+              <View style={[styles.node, { borderColor: color }, (current || expanded || !!endpoint) && { backgroundColor: color }]} />
             </View>
             <View style={styles.body}>
               <View style={styles.row}>
@@ -87,13 +95,13 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
                   </View>
                   {!expanded && <Text style={styles.caption}>⌄</Text>}
                 </FeedbackPressable>
-                {expanded && <FeedbackPressable accessibilityRole="button" accessibilityLabel={'Options for ' + stop.name}
+                {expanded && !!stationId && <FeedbackPressable accessibilityRole="button" accessibilityLabel={'Options for ' + stop.name}
                   accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={styles.more}>
                   <Text style={styles.name}>•••</Text>
                 </FeedbackPressable>}
               </View>
               {expanded && <Animated.View entering={morph.entering}>
-                <PassingTimes lineId={line.id} stopId={stop.id} reverse={reverse} />
+                {stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>No station details available for this planned stop.</Text>}
                 {menu && <View style={styles.wrap}>
                   <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(false)}>
                     <Text style={styles.action}>Station details</Text>

@@ -3,12 +3,12 @@ import { typeSize } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
 import { ExpandMapButton, FavoriteMapButton } from './map-actions';
 import { SelectionOption } from '@/components/selection-option';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
-import { getLineRide, type LineParams } from '@/api/planning';
+import { planningClient, type LineParams } from '@/api/planning';
 import { Screen } from '@/components/screen';
 import { Icon } from '@/components/icon';
 import { colors, radii, spacing, typography, buttons } from '@/theme';
@@ -32,10 +32,11 @@ function LineDepartures({ lineId, stopId, reverse }: { lineId: string; stopId: s
 }
 
 export function LineScreen() {
-  const { id, routeId, pickup, departure } = useLocalSearchParams<LineParams>();
-  const ride = useMemo(() => getLineRide({ id, routeId, pickup, departure }), [id, routeId, pickup, departure]);
-  const [browse, setBrowse] = useState(false);
-  const personal = ride && !browse ? ride : undefined;
+  const { id, routeId, legId, pickup, departure } = useLocalSearchParams<LineParams>();
+  const context = useQuery({ queryKey: ['planning', 'line-context', id, routeId, legId, pickup, departure],
+    queryFn: async () => (await planningClient.getLineContext({id, routeId, legId, pickup, departure})) ?? null, enabled: !!routeId });
+  const ride = context.data;
+  const [pattern, setPattern] = useState<'planned' | 'catalog'>('planned');
   const [tab, setTab] = useState<Tab>('Stops');
   const [expanded, setExpanded] = useState(false);
   const [reverse, setReverse] = useState(false);
@@ -54,7 +55,15 @@ export function LineScreen() {
   );
 
   const stops = line.stops;
-  const selected = stops.find((stop) => stop.id === selectedStopId) ?? stops[0];
+  const sameDirection = ride?.lineId === line.id && ride.directionId === line.direction;
+  const matches = sameDirection && ride.patternId === line.patternId && stops.length === ride.stops.length &&
+    ride.stops.every((s, i) => s.catalogStationId === stops[i].id);
+  const plannedList = sameDirection && !matches && pattern === 'planned';
+  const highlight = ride && sameDirection ? {board: ride.board, exit: ride.exit, boardAt: ride.leg.boardAt, alightAt: ride.leg.alightAt} : undefined;
+  const displayStops = ride && plannedList ? ride.stops.map(s => ({
+    id: s.occurrenceId, name: s.name, stationId: s.catalogStationId ?? null,
+  })) : stops;
+  const selected = stops.find((stop) => stop.id === selectedStopId) ?? (matches ? stops[ride.board] : undefined) ?? stops[0];
   const focusedStop = tab === 'Departures' ? selected?.id : tab === 'Stops' ? selectedStopId : undefined;
   const vehicles = line.vehicles;
   const color = transportColors[line.mode];
@@ -63,33 +72,34 @@ export function LineScreen() {
   return (
     <Screen variant="floating" backFallback="/search" contentStyle={styles.content}>
       <Animated.View layout={morph.layout} style={[styles.map, expanded && styles.mapExpanded]}>
-        <LineMap line={line} ride={personal} selectedId={focusedStop} />
+        <LineMap line={line} highlight={matches ? highlight : undefined} selectedId={focusedStop} />
         <FavoriteMapButton kind="line" favorite={saved} onPress={toggleFavorite} style={styles.favorite} />
         <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} />
       </Animated.View>
       <View style={styles.headingRow}>
         <ServiceBadge mode={line.mode} line={line.id} variant="heading" />
         <View style={styles.stopName}>
-          <Text accessibilityRole="header" style={styles.title}>{personal ? personal.stops[personal.stops.length - 1] : destination}</Text>
-          <Text style={styles.muted}>{personal ? `${transportLabels[line.mode]} · ${personal.stops.length} stops` :
-            `From ${line.from} · ${line.operator} · ${transportLabels[line.mode]} · ${stops.length} stops`}</Text>
+          <Text accessibilityRole="header" style={styles.title}>{destination}</Text>
+          <Text style={styles.muted}>{`From ${line.from} · ${line.operator} · ${transportLabels[line.mode]} · ${stops.length} stops`}</Text>
         </View>
-        {!personal && <FeedbackPressable accessibilityRole="button" accessibilityLabel="Reverse direction" style={styles.direction}
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Reverse direction" style={styles.direction}
           onPress={() => { setReverse(!reverse); setSelectedStopId(undefined); }}>
           <Icon name="swap" size={20} />
-        </FeedbackPressable>}
+        </FeedbackPressable>
       </View>
       <Text style={styles.muted}>Sample service · Simulated times</Text>
-      {ride && browse && <Text style={styles.muted}>This service has different stops from your planned ride.</Text>}
-      {personal && <LineRide ride={personal} color={color} />}
-      {ride && <FeedbackPressable accessibilityRole="button" style={styles.toggle}
-        onPress={() => setBrowse(!browse)}>
-        <Text style={styles.link}>{browse ? 'Return to your ride' : 'Other trips on line ' + line.id}</Text>
-      </FeedbackPressable>}
-      {!personal && <>
+      {ride && <LineRide ride={ride} color={color} />}
+      {routeId && !ride && !context.isPending && <Text style={styles.muted}>Your planned ride is unavailable. Showing the line.</Text>}
+      {ride && !matches && <Text style={styles.muted}>{sameDirection
+        ? 'Map, departures and vehicles show the catalog service. Your planned service uses a different stop pattern.'
+        : 'Showing the other direction. Switch back to see your planned stops.'}</Text>}
         <TransitTabs labels={tabs} value={tab} select={setTab} />
         {tab === 'Stops' && <Animated.View key="stops" entering={morph.entering}>
-          <LineStops line={line} stops={stops} selectedId={selectedStopId} onSelect={setSelectedStopId}
+          {ride && sameDirection && !matches && <View style={styles.choices}>{(['planned','catalog'] as const).map(value =>
+            <SelectionOption key={value} selected={pattern === value} style={styles.stopChoice} onPress={() => {setPattern(value); setSelectedStopId(undefined);}}>
+              {color => <Text style={[styles.link,{color}]}>{value === 'planned' ? 'Planned service' : 'Catalog service'}</Text>}
+            </SelectionOption>)}</View>}
+          <LineStops line={line} stops={displayStops} highlight={(plannedList || matches) ? highlight : undefined} selectedId={selectedStopId} onSelect={setSelectedStopId}
             reverse={reverse} onTimetable={(stopId) => { setSelectedStopId(stopId); setTab('Departures'); }} />
         </Animated.View>}
         {tab === 'Departures' && <Animated.View key="departures" entering={morph.entering} style={styles.section}>
@@ -116,7 +126,6 @@ export function LineScreen() {
           ))}
           {!vehicles.length && <Text style={styles.muted}>No vehicle positions available.</Text>}
         </Animated.View>}
-      </>}
     </Screen>
   );
 }
@@ -130,7 +139,7 @@ const styles = StyleSheet.create({
   title: typography.sectionTitle,
   muted: { ...typography.description, fontSize: typeSize.label, flexShrink: 1 },
   direction: { ...buttons.iconCircle, width: 44, height: 44, borderRadius: radii.pill },
-  toggle: buttons.secondary,
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.sm },
   link: { ...typography.body, fontSize: typeSize.description },
   section: { gap: spacing.sm },
   stopName: { flex: 1, gap: 3 },

@@ -47,7 +47,7 @@ function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
           accessibilityRole="button"
           accessibilityLabel={`${service} ${leg.line}, ${leg.minutes} minutes, ${leg.stops} stops. View line details`}
           onPress={() => router.push({ pathname: '/lines/[id]', params: {
-            id: leg.line, routeId: route.id, departure: String(route.departure), pickup: String(route.pickupMinutes),
+            id: leg.line, routeId: route.id, legId: leg.legId,
           } })}
           style={styles.service}
         >
