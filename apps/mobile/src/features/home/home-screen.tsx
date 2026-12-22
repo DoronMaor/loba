@@ -16,7 +16,7 @@ import { useMorph } from '@/animations/use-morph';
 import { RideRing, rideAccent } from '@/features/journey/ride-ring';
 import { JourneyPlan } from '@/features/journey/journey-plan';
 import { journeyMap, rideIcon } from '@/features/journey/ride-guidance';
-import { transitApi, type ApproachingBus } from '@/api/transit';
+import { useHomeTransit } from './use-home-transit';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { Icon } from '@/components/icon';
 import { NewRideSheet } from '@/features/planning/new-ride-sheet';
@@ -71,11 +71,9 @@ export function HomeScreen() {
   const sampleOffsetY = mapPoint ? sampleMapPoint.y - mapPoint.y : Infinity;
   const sampleAreaVisible = Math.abs(sampleOffsetX) < width && Math.abs(sampleOffsetY) < height;
   const closeRideSheet = useCallback(() => setRideSheetOpen(false), []);
-  const [stops] = useState(transitApi.getHomeStations);
   const [selectedStopId, setSelectedStopId] = useState<string>();
-  const [selectedBus, setSelectedBus] = useState<ApproachingBus>();
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
-  const selectedStop = !journey && selectedStopId && sampleAreaVisible ? transitApi.getStationPreview(selectedStopId) : undefined;
+  const {nearby, preview: selectedStop, failed, retry} = useHomeTransit(!journey && sampleAreaVisible, selectedStopId);
   const finishSplash = useCallback(() => {
     didPlaySplash = true;
     setShowSplash(false);
@@ -119,7 +117,6 @@ export function HomeScreen() {
     if (hasActiveRide || arrival) {
       closeRideSheet();
       setSelectedStopId(undefined);
-      setSelectedBus(undefined);
     }
     if (!hasActiveRide) setConfirmEndRide(false);
     if (!hasActiveRide || alert) setPreview(undefined);
@@ -148,12 +145,10 @@ export function HomeScreen() {
 
   const handleSelectStop = useCallback((id: string) => {
     confirmSelection();
-    setSelectedBus(undefined);
     setSelectedStopId((previous) => previous === id ? undefined : id);
   }, []);
   const handleMapPress = useCallback(() => {
     setConfirmEndRide(false);
-    setSelectedBus(undefined);
     setSelectedStopId(undefined);
   }, []);
 
@@ -171,7 +166,7 @@ export function HomeScreen() {
               animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}
               attribution={false}
-              stops={guidance?.markers ?? (sampleAreaVisible ? stops : undefined)}
+              stops={guidance?.markers ?? nearby?.stations}
               selectedStopId={selectedStopId}
               onSelectStop={hasActiveRide ? undefined : handleSelectStop}
               userLocation={location}
@@ -218,9 +213,10 @@ export function HomeScreen() {
             <Text accessibilityLiveRegion="polite" style={styles.feedText}>{rideMeta}</Text>
           </View>
         )}
-        {!hasActiveRide && sampleAreaVisible && !selectedStop && (
-          <View pointerEvents="none" style={[styles.feedBadge, { top: top + 55, start: 15 + insets.left }]}>
-            <Text style={styles.feedText}>Sample stations</Text>
+        {!hasActiveRide && (nearby?.source === 'sample' || failed) && !selectedStop && (
+          <View pointerEvents={failed ? 'auto' : 'none'} style={[styles.feedBadge, { top: top + 55, start: 15 + insets.left }]}>
+             {failed ? <Text accessibilityRole="button" onPress={() => void retry()} style={styles.feedText}>Station data unavailable · Retry</Text> :
+              <Text style={styles.feedText}>Sample stations</Text>}
           </View>
         )}
         {!selectedStop && (
@@ -235,12 +231,7 @@ export function HomeScreen() {
             <StopPreview
               key={selectedStop.id}
               stop={selectedStop}
-              bus={selectedBus}
               onOpen={() => {
-                if (selectedBus) {
-                  setSelectedBus(undefined);
-                  return;
-                }
                 router.push({ pathname: '/station/[id]', params: { id: selectedStop.id } });
               }}
             />

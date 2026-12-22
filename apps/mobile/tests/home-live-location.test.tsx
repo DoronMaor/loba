@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as gps from 'expo-location';
 import { useHomeLocationAcquisition } from '@/features/home/use-device-location';
 
@@ -7,7 +7,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => () => void) => require('react').useEffect(effect, [effect]),
 }));
 jest.mock('expo-location', () => ({
-  Accuracy: {High: 4}, getForegroundPermissionsAsync: jest.fn(), getLastKnownPositionAsync: jest.fn(),
+  Accuracy: {High: 4, Balanced: 3}, getCurrentPositionAsync: jest.fn(), getForegroundPermissionsAsync: jest.fn(), getLastKnownPositionAsync: jest.fn(),
   requestForegroundPermissionsAsync: jest.fn(), watchPositionAsync: jest.fn(),
 }));
 
@@ -124,4 +124,29 @@ test('a stale initial event from the native watch never becomes the first map ce
   await act(() => callbacks[0](cached(100, 12)));
   expect(view.result.current).toEqual([34.5, 31.9]);
   await view.unmount();
+});
+
+test('Android cache miss races a recent accurate balanced seed; slow or coarse seeds cannot overwrite GPS', async () => {
+  const os = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { configurable:true, value:'android' });
+  try {
+    jest.mocked(gps.getCurrentPositionAsync).mockResolvedValueOnce(cached(1000, 50));
+    const view = await renderHook(() => useHomeLocationAcquisition(true, false));
+    expect(view.result.current).toEqual([34.5,31.9]);
+    expect(callbacks).toHaveLength(1);
+    await act(() => callbacks[0](point(35,32)));
+    expect(view.result.current).toEqual([35,32]);
+    await view.unmount();
+    jest.mocked(gps.getCurrentPositionAsync).mockResolvedValueOnce(cached(1000, 500));
+    const coarse = await renderHook(() => useHomeLocationAcquisition(true, false));
+    expect(coarse.result.current).toBeUndefined();
+    await coarse.unmount();
+    let resolve!: (fix:gps.LocationObject) => void;
+    jest.mocked(gps.getCurrentPositionAsync).mockReturnValueOnce(new Promise(r => {resolve=r}));
+    const late = await renderHook(() => useHomeLocationAcquisition(true, true));
+    await act(() => callbacks[2](point(35,32)));
+    await act(() => resolve(cached(10, 5)));
+    expect(late.result.current).toEqual([35,32]);
+    await late.unmount();
+  } finally {Object.defineProperty(Platform, 'OS', {configurable:true,value:os});}
 });

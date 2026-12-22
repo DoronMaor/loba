@@ -1,10 +1,10 @@
 import {
-  Accuracy, getForegroundPermissionsAsync, getLastKnownPositionAsync,
+  Accuracy, getCurrentPositionAsync, getForegroundPermissionsAsync, getLastKnownPositionAsync,
   requestForegroundPermissionsAsync, watchPositionAsync,
   type LocationSubscription, type LocationObject,
 } from 'expo-location';
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 type Point = [number, number];
 const LocationContext = createContext<Point | undefined>(undefined);
@@ -97,8 +97,15 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
         if (!permission.granted) { report?.('denied'); setLocation(undefined); return; }
 
         // A stale, missing or failed cache must never block the live subscription.
-        void getLastKnownPositionAsync(cachePolicy).then(fix => {
-          if (fix && !live && usableCachedFix(fix)) publish(fix);
+        // Android's high-priority watch may wait for GNSS even when the fused
+        // provider can already supply an accurate network position indoors.
+        // One foreground-only seed on cache miss, not a second ongoing watch.
+        void getLastKnownPositionAsync(cachePolicy).catch(() => null).then(async cached => {
+          if (epoch !== token || live) return;
+          if (cached && usableCachedFix(cached) && publish(cached)) return;
+          if (Platform.OS !== 'android') return;
+          const first = await getCurrentPositionAsync({ accuracy: Accuracy.Balanced, mayShowUserSettingsDialog: false });
+          if (epoch === token && !live && usableCachedFix(first)) publish(first);
         }).catch(() => {});
         const watch = await watchPositionAsync({
           accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000,

@@ -1,4 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
 import { router } from 'expo-router';
 import { HomeScreen } from '../src/features/home/home-screen';
 import { ProfileScreen } from '../src/features/profile/profile-screen';
@@ -22,8 +24,13 @@ jest.mock('../src/animations/splash/splash', () => ({ Splash: ({ onFinish }: { o
   require('react').useEffect(onFinish, [onFinish]); return null;
 } }));
 
+function ApiQueryProvider({children}:{children:ReactNode}) {
+  const [client] = useState(() => new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}}));
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
 test('Home has one Profile action; Profile opens history and Back falls back to Profile', async () => {
-  const home = await render(<HomeScreen />);
+  const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
   expect(screen.queryByText('My rides')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Profile' }));
   expect(router.push).toHaveBeenLastCalledWith('/profile');
@@ -39,7 +46,7 @@ test('Home has one Profile action; Profile opens history and Back falls back to 
 
 test('Home never mounts a map with sample coordinates while acquiring location', async () => {
   mockPoint = undefined; mockStatus = 'locating'; mockMap.mockClear();
-  const home = await render(<HomeScreen />);
+  const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
   expect(mockMap).not.toHaveBeenCalled();
   expect(screen.queryByText('Finding your location…')).toBeNull();
   expect(screen.queryByText('Sample stations')).toBeNull();

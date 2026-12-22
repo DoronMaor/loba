@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { getThemedMapStyle } from '@/features/home/open-free-map-config';
 import { HomeLocationProvider } from '@/features/home/use-device-location';
 import { useFonts } from 'expo-font';
 import { fontSources } from '@/theme/typography';
@@ -32,6 +34,9 @@ function Navigation() {
 export default function RootLayout() {
   const pathname = usePathname();
   const [loaded, error] = useFonts(fontSources);
+  // Load only the coordinate-free style while GPS and the original intro run.
+  // First geographic tiles are still requested only for an accepted Home center.
+  useEffect(() => { if (pathname === '/') void getThemedMapStyle(); }, [pathname]);
   const ready = loaded || !!error;
   return (
     <HomeLocationProvider enabled={pathname === '/'} canPrompt={ready}>
