@@ -1,4 +1,4 @@
-import { atlasCopy as t } from '@/components/fold-atlas';
+import { adjustmentDelta, wheelAccessibility, wheelCount, wheelDigits } from './wheel-accessibility';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { memo, useMemo, useRef } from 'react';
@@ -22,7 +22,7 @@ function WheelSlot({ slot, initial, count, position, rowHeight }: {
   const inputFace = useInputTypeface("", styles.number);
   const props = useAnimatedProps(() => {
     const n = wrapRow(Math.round(position.value) + slot, count);
-    const text = n < 10 ? '0' + n : String(n);
+    const text = wheelDigits(n);
     return { text, defaultValue: text };
   });
   const style = useAnimatedStyle(() => {
@@ -35,13 +35,13 @@ function WheelSlot({ slot, initial, count, position, rowHeight }: {
   });
   return (
     <NumberText accessible={false} editable={false} caretHidden
-      defaultValue={String(wrapRow(initial + slot, count)).padStart(2, '0')}
+      defaultValue={wheelDigits(wrapRow(initial + slot, count))}
       animatedProps={props} style={[styles.number, {top:rowHeight,height:rowHeight}, inputFace, style]} />
   );
 }
 
 export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHeight = wheelRowHeight }: WheelProps) {
-  const count = label === 'Hours' ? 24 : 60;
+  const count = wheelCount(label);
   const initial = useRef(value).current;
   const position = useSharedValue(value);
   const origin = useSharedValue(value);
@@ -75,11 +75,11 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHe
 
   return (
     <GestureDetector gesture={gesture}>
-      <View accessible accessibilityRole="adjustable" accessibilityLabel={label==='Hours' ? t('Hours','שעות') : t('Minutes','דקות')}
-        accessibilityValue={{ min: 0, max: count - 1, now: value, text: String(value).padStart(2, '0') }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      <View {...wheelAccessibility(label, value)}
         onAccessibilityAction={({ nativeEvent }) => {
-          const next = wrapRow(value + (nativeEvent.actionName === 'increment' ? 1 : -1), count);
+          const delta = adjustmentDelta(nativeEvent.actionName);
+          if (!delta) return;
+          const next = wrapRow(value + delta, count);
           position.value = next;
           onChange(next);
         }}

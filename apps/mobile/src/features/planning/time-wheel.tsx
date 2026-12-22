@@ -1,4 +1,4 @@
-import { atlasCopy as t } from '@/components/fold-atlas';
+import { adjustmentDelta, wheelAccessibility, wheelCount, wheelDigits } from './wheel-accessibility';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { memo, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, type ViewStyle } from 'react-native';
@@ -15,7 +15,7 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHe
   const initialized = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const count = label === 'Hours' ? 24 : 60;
+  const count = wheelCount(label);
   const middle = 100 * count;
   const rows = 201 * count;
   const [center, setCenter] = useState(middle + value);
@@ -60,12 +60,11 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHe
     <ScrollView
       ref={ref}
       {...keyboard}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={label==='Hours' ? t('Hours','שעות') : t('Minutes','דקות')}
-      accessibilityValue={{ min: 0, max: count - 1, now: value, text: String(value).padStart(2, '0') }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={({ nativeEvent }) => move(current.current + (nativeEvent.actionName === 'increment' ? 1 : -1))}
+      {...wheelAccessibility(label, value)}
+      onAccessibilityAction={({ nativeEvent }) => {
+        const delta = adjustmentDelta(nativeEvent.actionName);
+        if (delta) move(current.current + delta);
+      }}
       style={[styles.wheel, {height:rowHeight * 3}, webScroll]}
       contentContainerStyle={{ height: (rows + 2) * rowHeight }}
       showsVerticalScrollIndicator={false}
@@ -83,7 +82,7 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHe
         return (
           <Text key={row} accessible={false} onPress={() => move(row)}
             style={[styles.row, { top: (row + 1) * rowHeight,height:rowHeight,lineHeight:rowHeight }, row === center && styles.selected]}>
-            {String(wrapRow(row, count)).padStart(2, '0')}
+            {wheelDigits(wrapRow(row, count))}
           </Text>
         );
       })}

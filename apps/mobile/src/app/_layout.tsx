@@ -46,19 +46,22 @@ export default function RootLayout() {
   const ready = loaded || !!error;
   return (
     <HomeLocationProvider enabled={pathname === '/'} canPrompt={ready}>
-      {ready ? (
-        <GestureHandlerRootView {...webDirectionProps()} style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
-          if (pathname !== '/') SplashScreen.hide();
-        }}>
-          <FontAvailability.Provider value={loaded}>
-            <ApiQueryProvider>
-              <ActiveJourneyProvider>
-                <MotionPreferences><Navigation /></MotionPreferences>
-              </ActiveJourneyProvider>
-            </ApiQueryProvider>
-          </FontAvailability.Provider>
-        </GestureHandlerRootView>
-      ) : null}
+      {/* Read the system motion setting while fonts load, not after their first layout. */}
+      <MotionPreferences>
+        {ready ? (
+          <GestureHandlerRootView {...webDirectionProps()} style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
+            if (pathname !== '/') SplashScreen.hide();
+          }}>
+            <FontAvailability.Provider value={loaded}>
+              <ApiQueryProvider>
+                <ActiveJourneyProvider>
+                  <Navigation />
+                </ActiveJourneyProvider>
+              </ApiQueryProvider>
+            </FontAvailability.Provider>
+          </GestureHandlerRootView>
+        ) : null}
+      </MotionPreferences>
     </HomeLocationProvider>
   );
 }

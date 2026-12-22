@@ -95,14 +95,14 @@ const vehicles = [
 ];
 
 const arrivals = [
-  { line: '51', name: 'Tel Aviv Central Station', via: 'Geha · Azrieli', minutes: 2, catchability: 'Likely missed', next: 12 },
-  { line: '66', name: 'Carmelit Terminal', via: 'Bnei Brak · Ramat Gan', minutes: 6, catchability: '2 min spare', next: 16 },
-  { line: '82', name: 'Tel Aviv University', via: 'Geha · University', minutes: 9, catchability: '5 min spare', next: 22 },
+  { line: '51', name: 'Tel Aviv Central Station', via: 'Geha · Azrieli', minutes: 2, next: 12 },
+  { line: '66', name: 'Carmelit Terminal', via: 'Bnei Brak · Ramat Gan', minutes: 6, next: 16 },
+  { line: '82', name: 'Tel Aviv University', via: 'Geha · University', minutes: 9, next: 22 },
 ];
 
 const oppositeArrivals = [
-  { line: '51', name: 'Petah Tikva Central Station', via: 'Jabotinsky · Pinsker', minutes: 5, catchability: '1 min spare', next: 15 },
-  { line: '66', name: 'Petah Tikva Central Station', via: 'Bnei Brak · Beilinson', minutes: 8, catchability: '4 min spare', next: 18 },
+  { line: '51', name: 'Petah Tikva Central Station', via: 'Jabotinsky · Pinsker', minutes: 5, next: 15 },
+  { line: '66', name: 'Petah Tikva Central Station', via: 'Bnei Brak · Beilinson', minutes: 8, next: 18 },
 ];
 
 const oppositeDestinations = [
@@ -280,16 +280,17 @@ export const transitApi = {
     const cache=stationCatalog.peek();
     const station = cache ? cache.byStop.get(id) : stops.find((entry) => entry.id === id) ?? homeRailStops.find((entry) => entry.id === id);
     if (!station) return undefined;
-    const number = String(Number(station.number) + (opposite ? 1 : 0));
     const stationLines = station.lineIds.flatMap((lineId) => {const line=cache?cache.byLine.get(lineId):linesById.get(lineId);return line?[line]:[];});
     const stationArrivals = station.mode === 'bus'
       ? (opposite ? oppositeArrivals : arrivals).filter((entry) => station.lineIds.includes(entry.line))
-      : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, catchability: 'Scheduled', next: 21 }));
+      : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, next: 21 }));
     return {
-      ...station, number,
+      ...station,
+      // The feed has a station identity, but no verified boarding point for the return direction.
+      boardingStopNumber: opposite ? null : station.number,
       arrivals: stationArrivals,
       destinations: station.mode === 'bus' ? (opposite ? oppositeDestinations : destinations) : stationLines.map((line) => ({ name: opposite ? line.from : line.to, detail: station.name, lines: [line.id], minutes: 6 })),
-      schedule: station.mode === 'bus' ? schedule : station.lineIds.flatMap(sampleRailSchedule),
+      schedule: opposite ? [] : station.mode === 'bus' ? schedule : station.lineIds.flatMap(sampleRailSchedule),
     };
   },
 };

@@ -207,11 +207,17 @@ test('unrelated parent renders retain departure rows until their inputs change',
   } finally {spy.mockRestore();}
 });
 
-test('an opposite-platform arrival opens the matching line direction', async () => {
+test('the other direction never invents a stop sign, boarding point or timetable and opens the matching line', async () => {
   mockParams = { id: 'central' };
   const station = await render(<StationScreen />, {wrapper: ApiQueryProvider});
   await screen.findByRole('header', {name:'Central Station'});
-  await press(/Opposite stop/);
+  expect(screen.getByText('#31840')).toBeVisible();
+  await press(/Other direction/);
+  expect(await screen.findByText(/Boarding point unknown/)).toBeVisible();
+  expect(screen.queryByText(/^#/)).toBeNull();
+  await fireEvent.press(screen.getByRole('tab', { name:'Timetable' }));
+  expect(screen.getByText('Timetable unavailable for this direction.')).toBeVisible();
+  await fireEvent.press(screen.getByRole('tab', { name:'Arrivals' }));
   await fireEvent.press(await screen.findByRole('button',{name:/51 Petah Tikva Central Station/}));
   expect(router.push).toHaveBeenCalledWith({pathname:'/lines/[id]', params:{id:'51',direction:'reverse'}});
   await station.unmount();
@@ -257,4 +263,14 @@ test('station board caps the first fold without dropping any supplied service',a
     await press('Show fewer lines');
     expect(screen.queryByText('Signed destination 12')).toBeNull();
   } finally {stub.mockRestore();}
+});
+
+test('station arrivals give both sample times without guessing whether a rider can catch them', async () => {
+  mockParams = { id: 'central' };
+  await render(<StationScreen />, { wrapper: ApiQueryProvider });
+  const arrival = await screen.findByRole('button', { name: /51 Tel Aviv Central Station.*in 2 minutes. Following departure in 12 minutes. Simulated times/ });
+  expect(arrival).toBeVisible();
+  expect(screen.queryByText(/likely missed|minutes? spare|min spare/i)).toBeNull();
+  await fireEvent.press(arrival);
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/lines/[id]', params: { id: '51' } });
 });

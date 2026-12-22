@@ -79,30 +79,30 @@ export function StationScreen() {
   return (
     <TransitMapScreen center={station.coordinates} kind="stop" favorite={saved} onFavorite={toggleFavorite} map={
         <View pointerEvents="none" style={styles.mapFocus} accessible accessibilityLabel={t('Map centered on ','מרכז המפה: ') + station.name}>
-          <View style={styles.halo}><View style={styles.stopMarker}><StationSign mode={station.mode} size={34} /></View></View>
+          {station.boardingStopNumber && <View style={styles.halo}><View style={styles.stopMarker}><StationSign mode={station.mode} size={34} /></View></View>}
         </View>
       }>
-          <View style={styles.headingRow}><Text variant="atlasKicker">{t('Station board','לוח התחנה')}</Text><Text style={styles.muted}>#{station.number}</Text></View>
+          <View style={styles.headingRow}><Text variant="atlasKicker">{t('Station board','לוח התחנה')}</Text>{station.boardingStopNumber && <Text style={styles.muted}>#{station.boardingStopNumber}</Text>}</View>
           <AtlasHeading title={station.name} detail={station.destinations.filter(item => item.lines.some(id => station.lineIds.includes(id))).map(item => item.name).join(' · ')} />
           <View style={styles.headingRow}>
             <Text style={styles.muted}>{modeName(station.mode)} · {station.lineIds.join(' · ')}</Text>
             <FeedbackPressable accessibilityRole="button" onPress={() => { setShowAll(false); setOpposite(!opposite); }} style={styles.direction}>
-              <Text style={styles.numberText}>{opposite ? t('Original stop','תחנת המקור') : t('Opposite stop','התחנה בכיוון הנגדי')} ⇄</Text>
+              <Text style={styles.numberText}>{opposite ? t('Original direction','הכיוון המקורי') : t('Other direction','הכיוון הנגדי')} ⇄</Text>
             </FeedbackPressable>
           </View>
+          {!station.boardingStopNumber && <Text style={styles.muted}>{t('Boarding point unknown. The map shows the station area.','נקודת העלייה אינה ידועה. המפה מציגה את אזור התחנה.')}</Text>}
           <AtlasNote>{t('Sample station · Simulated times','תחנה לדוגמה · הזמנים בהדמיה')}</AtlasNote>
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
           {tab === 'Arrivals' ? <View style={styles.section}>
             {(showAll ? station.arrivals : station.arrivals.slice(0,12)).map((arrival) => (
-              <FeedbackPressable key={arrival.line + ':' + arrival.name + ':' + arrival.minutes} accessibilityRole="button" accessibilityLabel={modeName(station.mode) + ' ' + arrival.line + ' ' + arrival.name + ' ' + arrival.via + t(', in ',', בעוד ') + arrival.minutes + t(' minutes. ',' דקות. ') + arrival.catchability + t('. Simulated time.','. זמן בהדמיה.')} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line, ...(opposite && { direction: 'reverse' }) } })} style={styles.arrival}>
+              <FeedbackPressable key={arrival.line + ':' + arrival.name + ':' + arrival.minutes} accessibilityRole="button" accessibilityLabel={modeName(station.mode) + ' ' + arrival.line + ' ' + arrival.name + ' ' + arrival.via + t(', in ',', בעוד ') + arrival.minutes + t(' minutes. Following departure in ',' דקות. היציאה הבאה בעוד ') + arrival.next + t(' minutes. Simulated times.',' דקות. הזמנים בהדמיה.')} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line, ...(opposite && { direction: 'reverse' }) } })} style={styles.arrival}>
                 <View style={[styles.headingRow,narrow && styles.stack]}>
                   <ServiceBadge mode={station.mode} line={arrival.line} />
                   <View style={styles.arrivalDestination}><Text style={styles.arrivalTitle}>{arrival.name}</Text><Text style={styles.muted}>{arrival.via}</Text></View>
                   <Text style={styles.minutes}>{arrival.minutes}{t('m',' דק׳')}</Text>
                 </View>
                 <View style={styles.headingRow}>
-                  <Text style={arrival.minutes < 4 ? styles.amber : styles.green}>{arrival.catchability}</Text>
                   <Text style={styles.muted}>{t('Following departure','היציאה הבאה')} · {arrival.next} {t('min','דק׳')}</Text>
                 </View>
               </FeedbackPressable>
@@ -118,7 +118,7 @@ export function StationScreen() {
                 </SelectionOption>
               ))}
             </View>
-            {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>{t('No scheduled departures for this date and line.','אין יציאות מתוכננות בתאריך ובקו שנבחרו.')}</Text>}
+            {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>{opposite ? t('Timetable unavailable for this direction.','אין מידע על לוח הזמנים בכיוון זה.') : t('No scheduled departures for this date and line.','אין יציאות מתוכננות בתאריך ובקו שנבחרו.')}</Text>}
           </View>}
     </TransitMapScreen>
   );
@@ -142,8 +142,6 @@ const styles = StyleSheet.create({
   arrivalDestination: { flex: 1, gap: 3 },
   arrivalTitle: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },
   minutes: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.sectionTitle },
-  amber: { color: colors.warning, fontSize: typeSize.hint },
-  green: { color: colors.accent, fontSize: typeSize.hint, fontWeight: typeWeight.bold },
   dates: { gap: 5, padding: 8, backgroundColor: colors.surfaceMuted, borderRadius: 14 },
   dateHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dateTitle: { flexShrink: 1, textAlign: 'center', color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },

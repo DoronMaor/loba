@@ -1,11 +1,12 @@
 import { routeAnimation } from '@/animations/navigation';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { I18nManager, Platform } from 'react-native';
+import { AccessibilityInfo, I18nManager, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { BackButton } from '@/components/back-button';
 import RootLayout from '../src/app/_layout';
 const mockStack = jest.fn();
+let mockFonts: [boolean, Error | undefined] = [true, undefined];
 let mockMotion: boolean | null = false;
 jest.mock('expo-router',()=>{const R=require('react');return {
   usePathname:()=>'/',
@@ -13,14 +14,14 @@ jest.mock('expo-router',()=>{const R=require('react');return {
   Stack:Object.assign((props:any)=>{mockStack(props);return R.createElement(R.Fragment,null,props.children);},{Screen:()=>null}),
 };});
 jest.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})}));
-jest.mock('expo-font',()=>({useFonts:()=>[true,undefined]}));
+jest.mock('expo-font',()=>({useFonts:()=>mockFonts}));
 jest.mock('expo',()=>({isRunningInExpoGo:()=>true}));
 jest.mock('expo-splash-screen',()=>({preventAutoHideAsync:async()=>{}}));
 jest.mock('@/features/home/open-free-map-config',()=>({getThemedMapStyle:async()=>{}}));
 jest.mock('@/features/home/use-device-location',()=>({HomeLocationProvider:({children}:any)=>children}));
 jest.mock('@/features/journey/active-journey-context',()=>({ActiveJourneyProvider:({children}:any)=>children}));
 jest.mock('@/api/query-provider',()=>({ApiQueryProvider:({children}:any)=>children}));
-jest.mock('@/animations/motion-preferences',()=>({MotionPreferences:({children}:any)=>children,useReducedMotion:()=>mockMotion}));
+jest.mock('@/animations/motion-preferences',()=>({MotionPreferences:jest.requireActual('@/animations/motion-preferences').MotionPreferences,useReducedMotion:()=>mockMotion}));
 jest.mock('react-native-gesture-handler',()=>({GestureHandlerRootView:({children}:any)=>children}));
 test.each([false,true,null])('all routes inherit a single push/pop policy for reduced motion=%s',async preference=>{
   mockMotion=preference;
@@ -79,4 +80,23 @@ test.each([false,true])('visible Back follows layout, pops the real caller, or r
     expect(router.replace).toHaveBeenLastCalledWith('/search');
     await app.unmount();
   } finally { I18nManager.isRTL = original; }
+});
+
+test.each(['loaded', 'fallback'])('motion preference lookup overlaps pending fonts; navigation waits for %s', async outcome => {
+  const lookup = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockClear().mockResolvedValue(true);
+  mockStack.mockClear();
+  mockFonts = [false, undefined];
+  try {
+    const app = await render(<RootLayout />);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(mockStack).not.toHaveBeenCalled();
+    mockFonts = outcome === 'loaded' ? [true, undefined] : [false, new Error('font unavailable')];
+    await app.rerender(<RootLayout />);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(mockStack).toHaveBeenCalled();
+    await app.unmount();
+  } finally {
+    mockFonts = [true, undefined];
+    lookup.mockRestore();
+  }
 });
