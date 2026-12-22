@@ -161,6 +161,7 @@ function NativeMap({
   onPress,
   animateCamera,
   recenterKey,
+  onExplore,
 }: OpenFreeMapProps & { library: MapLibre }) {
   const { Map, Camera, GeoJSONSource, Layer, Marker } = library;
   const [status, setStatus] = useState('Loading OpenFreeMapâ€¦');
@@ -206,6 +207,7 @@ function NativeMap({
         touchZoom={interactive}
         touchRotate={interactive}
         touchPitch={interactive}
+        onRegionWillChange={event => { if (event.nativeEvent.userInteraction) onExplore?.(); }}
         onRegionDidChange={event => setMarkerZoom(event.nativeEvent.zoom)}
         onDidFinishLoadingMap={() => setStatus('')}
         onDidFailLoadingMap={() => setFailed(true)}

@@ -66,8 +66,8 @@ const IllustratedMap = memo(function IllustratedMap() {
 import type { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
 
-function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop }:
-  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop'>) {
+function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation }:
+  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop' | 'userLocation'>) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const scale = 512 * 2 ** zoom / 360;
   const [lng, lat] = center;
@@ -75,6 +75,7 @@ function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFree
     return [size.width / 2 + (x - lng) * scale,
       size.height / 2 + (lat - y) * scale / Math.cos(lat * Math.PI / 180)];
   }
+  const dot = userLocation && project(userLocation);
   const segments = route?.sources.itinerary.data.features.map(({ properties, geometry }) => ({
     d: 'M' + geometry.coordinates.map((point) => project(point).join(' ')).join(' L'),
     ...properties,
@@ -107,6 +108,10 @@ function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFree
           })}
         </Svg>
       )}
+      {dot && size.width > 0 && size.height > 0 && dot[0] >= 0 && dot[0] <= size.width && dot[1] >= 0 && dot[1] <= size.height && (
+        <View accessible accessibilityLabel="Your current location" pointerEvents="none"
+          style={[fallbackStyles.dot, { left: dot[0] - 9, top: dot[1] - 9 }]} />
+      )}
       {!route && size.width > 0 && size.height > 0 && stops?.map((entry) => {
         if (!entry.stationMode) return null;
         const [x, y] = project(entry.coordinates);
@@ -126,6 +131,7 @@ function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFree
 }
 
 const fallbackStyles = StyleSheet.create({
+  dot: { position: 'absolute', width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.white, backgroundColor: colors.brandGreen },
   station: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   selected: { borderColor: colors.ink, borderWidth: 2 },
 });
@@ -144,6 +150,7 @@ export const HomeMap = memo(function HomeMap({
   onPress,
   animateCamera,
   recenterKey,
+  onExplore,
 }: {
   attribution?: boolean;
   interactive?: boolean;
@@ -158,6 +165,7 @@ export const HomeMap = memo(function HomeMap({
   onPress?: () => void;
   animateCamera?: boolean;
   recenterKey?: number;
+  onExplore?: () => void;
 }) {
   return (
     <View pointerEvents={interactive ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
@@ -175,7 +183,8 @@ export const HomeMap = memo(function HomeMap({
         onPress={onPress}
         animateCamera={animateCamera}
         recenterKey={recenterKey}
-        fallback={<MapFallback route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId}
+        onExplore={onExplore}
+        fallback={<MapFallback userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId}
           onSelectStop={interactive ? onSelectStop : undefined} />}
       />
     </View>

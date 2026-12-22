@@ -58,6 +58,11 @@ export function HomeScreen() {
   const activeStep = journey?.steps[activeJourney.currentStepIndex];
   const alert = status === 'disrupted' ? journey?.scenario.disruptions[activeJourney.disruptionIndex] : undefined;
   const location = useDeviceLocation(true);
+  // Keep feeding the live marker after a pan, without moving the rider's camera.
+  const [exploredFrom, setExploredFrom] = useState<[number, number]>();
+  const explore = useCallback(() => {
+    if (!journey) setExploredFrom(previous => previous ?? location ?? openFreeMapCenter);
+  }, [journey, location]);
   const { arrival, dismissArrival } = activeJourney;
   const mapPoint = location ? projectMapPoint(location) : sampleMapPoint;
   const sampleOffsetX = sampleMapPoint.x - mapPoint.x;
@@ -127,6 +132,7 @@ export function HomeScreen() {
   }
 
   function recenter() {
+    setExploredFrom(undefined);
     setConfirmEndRide(false);
     setPreview(browsing ? activeJourney.currentStepIndex : undefined);
     setRecenterKey((n) => n + 1);
@@ -150,7 +156,8 @@ export function HomeScreen() {
         <View style={StyleSheet.absoluteFill}>
           <View style={[styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             <HomeMap
-              center={guidance?.center ?? location}
+              center={guidance?.center ?? exploredFrom ?? location}
+              onExplore={explore}
               zoom={guidance?.zoom}
               animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}

@@ -1,52 +1,72 @@
 import {
-  getForegroundPermissionsAsync,
-  getLastKnownPositionAsync,
-  requestForegroundPermissionsAsync,
-  watchPositionAsync,
-  Accuracy,
-  type LocationSubscription,
+  Accuracy, getForegroundPermissionsAsync, getLastKnownPositionAsync,
+  requestForegroundPermissionsAsync, watchPositionAsync,
+  type LocationSubscription, type LocationObject,
 } from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 export function useDeviceLocation(enabled: boolean) {
   const [location, setLocation] = useState<[number, number]>();
   const requested = useRef(false);
+  const pending = useRef<ReturnType<typeof requestForegroundPermissionsAsync> | undefined>(undefined);
 
   useFocusEffect(useCallback(() => {
     if (!enabled) return;
-    let active = true;
-    let subscription: LocationSubscription | undefined;
-    function publish(longitude: number, latitude: number) {
-      if (!active) return;
-      setLocation((previous) => previous?.[0] === longitude && previous[1] === latitude ? previous : [longitude, latitude]);
+    let epoch = 0;
+    let running = false;
+    let sub: LocationSubscription | undefined;
+
+    function stop() {
+      ++epoch;
+      running = false;
+      sub?.remove();
+      sub = undefined;
     }
 
     async function start() {
-      let permission = await getForegroundPermissionsAsync();
-      if (active && !permission.granted && permission.canAskAgain && !requested.current) {
-        requested.current = true;
-        permission = await requestForegroundPermissionsAsync();
+      if (running) return;
+      running = true;
+      const token = ++epoch;
+      let live = false;
+      function publish({ coords: { longitude, latitude } }: LocationObject) {
+        if (epoch !== token || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        setLocation(prev => prev?.[0] === longitude && prev[1] === latitude ? prev : [longitude, latitude]);
       }
-      if (!active) return;
-      if (!permission.granted) {
-        setLocation(undefined);
-        return;
+      try {
+        let permission = await getForegroundPermissionsAsync();
+        if (epoch !== token) return;
+        if (!permission.granted) {
+          if (!pending.current && permission.canAskAgain && !requested.current) {
+            requested.current = true;
+            pending.current = requestForegroundPermissionsAsync().finally(() => { pending.current = undefined; });
+          }
+          if (pending.current) permission = await pending.current;
+        }
+        if (epoch !== token) return;
+        if (!permission.granted) { setLocation(undefined); return; }
+
+        // A stale, missing or failed cache must never block the live subscription.
+        void getLastKnownPositionAsync({ maxAge: 60_000 }).then(fix => {
+          if (fix && !live) publish(fix);
+        }).catch(() => {});
+        const watch = await watchPositionAsync({
+          accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000,
+        }, fix => { live = true; publish(fix); });
+        if (epoch === token) sub = watch;
+        else watch.remove();
+      } catch {
+        if (epoch === token) { running = false; setLocation(undefined); }
       }
-      const lastKnown = await getLastKnownPositionAsync();
-      if (!active) return;
-      if (lastKnown) publish(lastKnown.coords.longitude, lastKnown.coords.latitude);
-      const watch = await watchPositionAsync({ accuracy: Accuracy.Balanced, distanceInterval: 5 }, ({ coords }) => {
-        publish(coords.longitude, coords.latitude);
-      }, () => { if (active) setLocation(undefined); });
-      if (active) subscription = watch;
-      else watch.remove();
     }
-    void start().catch(() => { if (active) setLocation(undefined); });
-    return () => {
-      active = false;
-      subscription?.remove();
-    };
+
+    const state = AppState.addEventListener('change', value => {
+      if (value === 'active') void start();
+      else stop();
+    });
+    if (AppState.currentState == null || AppState.currentState === 'active') void start();
+    return () => { state.remove(); stop(); };
   }, [enabled]));
 
   return location;

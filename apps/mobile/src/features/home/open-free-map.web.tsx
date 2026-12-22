@@ -23,12 +23,15 @@ export function OpenFreeMap({
   onPress,
   animateCamera,
   recenterKey,
+  onExplore,
 }: OpenFreeMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import('maplibre-gl').Map | undefined>(undefined);
   const markerLibRef = useRef<typeof import('maplibre-gl').Marker | undefined>(undefined);
   const stopMarkersRef = useRef(new Map<string, import('maplibre-gl').Marker>());
   const userMarkerRef = useRef<import('maplibre-gl').Marker | undefined>(undefined);
+  const exploreRef = useRef(onExplore);
+  exploreRef.current = onExplore;
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
   const onSelectStopRef = useRef(onSelectStop);
@@ -199,6 +202,7 @@ export function OpenFreeMap({
         ...(attribution ? {} : { attributionControl: false as const }),
       });
       mapRef.current = map;
+      map.on('movestart', event => { if (event.originalEvent) exploreRef.current?.(); });
       map.on('zoomend', () => { if (active && map) setMarkerZoom(map.getZoom()); });
       map.on('click', () => {
         onPressRef.current?.();

@@ -31,6 +31,7 @@ export type OpenFreeMapProps = {
   userLocation?: [number, number];
   showHeading?: boolean;
   onPress?: () => void;
+  onExplore?: () => void;
   animateCamera?: boolean;
   recenterKey?: number;
 };
