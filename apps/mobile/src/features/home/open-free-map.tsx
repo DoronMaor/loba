@@ -1,9 +1,12 @@
+import Reanimated, { Easing as MotionEasing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import { distanceMeters, fixDuration, type MapPoint } from './location-motion';
+import { useMapCameraMotion, type CameraMove } from './use-map-camera-motion';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { mapStopLabel } from './open-free-map-config';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { Icon } from '@/components/icon';
-import { Component, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { Animated, Easing, StyleSheet, TurboModuleRegistry, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
@@ -93,6 +96,22 @@ function LocationMarker({ Marker, coordinates, showHeading }: {
 }) {
   const heading = useDeviceHeading(showHeading);
   const reducedMotion = useReducedMotion();
+  const MovingMarker = useMemo(() => Reanimated.createAnimatedComponent(Marker), [Marker]);
+  const first = useRef(coordinates).current;
+  const lng = useSharedValue(first[0]), lat = useSharedValue(first[1]);
+  const prev = useRef({ point: first, at: Date.now() });
+  useEffect(() => {
+    const now = Date.now();
+    const distance = distanceMeters(prev.current.point, coordinates);
+    if (distance < 1 && reducedMotion === false) return;
+    const duration = fixDuration(distance, now - prev.current.at, reducedMotion !== false);
+    const crossDateLine = Math.abs(prev.current.point[0] - coordinates[0]) > 180;
+    prev.current = { point: coordinates, at: now };
+    const timing = { duration, easing: MotionEasing.linear };
+    lng.value = duration && !crossDateLine ? withTiming(coordinates[0], timing) : coordinates[0];
+    lat.value = duration && !crossDateLine ? withTiming(coordinates[1], timing) : coordinates[1];
+  }, [coordinates, reducedMotion, lng, lat]);
+  const animatedProps = useAnimatedProps(() => ({ lngLat: [lng.value, lat.value] as MapPoint }));
   const [angle] = useState(() => new Animated.Value(0));
   const [rotation] = useState(() => angle.interpolate({
     inputRange: [-360, 360], outputRange: ['-360deg', '360deg'],
@@ -120,7 +139,7 @@ function LocationMarker({ Marker, coordinates, showHeading }: {
   }, [angle, heading, reducedMotion]);
 
   return (
-    <Marker lngLat={coordinates}>
+    <MovingMarker lngLat={first} animatedProps={animatedProps}>
       <View pointerEvents="none" accessible accessibilityLabel="Your current location" style={styles.location}>
         {heading !== undefined && (
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: rotation }] }]}>
@@ -132,7 +151,7 @@ function LocationMarker({ Marker, coordinates, showHeading }: {
         )}
         <View style={styles.locationDot} />
       </View>
-    </Marker>
+    </MovingMarker>
   );
 }
 
@@ -159,6 +178,7 @@ function NativeMap({
   userLocation,
   showHeading = false,
   onPress,
+  cameraMode,
   animateCamera,
   recenterKey,
   onExplore,
@@ -181,11 +201,12 @@ function NativeMap({
     });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    const target = { center, zoom, bearing: 0, pitch: 0 };
-    if (animateCamera) camera.current?.easeTo({ ...target, duration: 320 });
+  const reducedMotion = useReducedMotion();
+  const move = useCallback((target: CameraMove, duration: number) => {
+    if (duration) camera.current?.easeTo({ ...target, duration });
     else camera.current?.jumpTo(target);
-  }, [center, zoom, recenterKey, animateCamera]);
+  }, []);
+  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status, move);
   useEffect(() => {
     const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading OpenFreeMapâ€¦'
       ? 'The map is taking longer than expected.'

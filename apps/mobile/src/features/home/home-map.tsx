@@ -148,6 +148,7 @@ export const HomeMap = memo(function HomeMap({
   userLocation,
   showHeading,
   onPress,
+  cameraMode,
   animateCamera,
   recenterKey,
   onExplore,
@@ -163,6 +164,7 @@ export const HomeMap = memo(function HomeMap({
   userLocation?: [number, number];
   showHeading?: boolean;
   onPress?: () => void;
+  cameraMode?: OpenFreeMapProps['cameraMode'];
   animateCamera?: boolean;
   recenterKey?: number;
   onExplore?: () => void;
@@ -181,6 +183,7 @@ export const HomeMap = memo(function HomeMap({
         userLocation={userLocation}
         showHeading={showHeading}
         onPress={onPress}
+        cameraMode={cameraMode}
         animateCamera={animateCamera}
         recenterKey={recenterKey}
         onExplore={onExplore}

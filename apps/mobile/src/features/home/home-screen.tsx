@@ -159,6 +159,7 @@ export function HomeScreen() {
               center={guidance?.center ?? exploredFrom ?? location}
               onExplore={explore}
               zoom={guidance?.zoom}
+              cameraMode={guidance ? undefined : exploredFrom ? 'explore' : location ? 'follow' : undefined}
               animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}
               attribution={false}

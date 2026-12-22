@@ -32,6 +32,7 @@ export type OpenFreeMapProps = {
   showHeading?: boolean;
   onPress?: () => void;
   onExplore?: () => void;
+  cameraMode?: import('./location-motion').FollowMode;
   animateCamera?: boolean;
   recenterKey?: number;
 };

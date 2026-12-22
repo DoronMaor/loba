@@ -1,10 +1,13 @@
+import { useReducedMotion } from '@/animations/motion-preferences';
+import { LocationTrack } from './location-motion';
+import { useMapCameraMotion, type CameraMove } from './use-map-camera-motion';
 import { faceFor, hasHebrew, typeSize, typeWeight } from '@/theme/typography';
 import { StationSign } from '@/components/station-sign';
 import { createPortal } from 'react-dom';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { iconPaint, iconPaths } from '@/components/icon';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getThemedMapStyle, mapStopLabel, openFreeMapCenter, openFreeMapZoom, type MapStop, type OpenFreeMapProps } from './open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
@@ -21,6 +24,7 @@ export function OpenFreeMap({
   onSelectStop,
   userLocation,
   onPress,
+  cameraMode,
   animateCamera,
   recenterKey,
   onExplore,
@@ -40,13 +44,14 @@ export function OpenFreeMap({
   const [stationHosts, setStationHosts] = useState<{ id: string; mode: NonNullable<MapStop['stationMode']>; element: HTMLElement }[]>([]);
   const [markerZoom, setMarkerZoom] = useState(zoom);
   const [status, setStatus] = useState('Loading mapâ€¦');
-  useEffect(() => {
-    camera.current = { center, zoom };
-    const target = { ...camera.current, bearing: 0, pitch: 0 };
-    if (animateCamera) mapRef.current?.easeTo({ ...target, duration: 320 });
+  const reducedMotion = useReducedMotion();
+  const track = useRef<LocationTrack | undefined>(undefined);
+  const move = useCallback((target: CameraMove, duration: number) => {
+    if (duration) mapRef.current?.easeTo({ ...target, duration });
     else mapRef.current?.jumpTo(target);
-  }, [center, zoom, recenterKey, animateCamera]);
-
+  }, []);
+  useEffect(() => { camera.current = { center, zoom }; }, [center, zoom]);
+  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status, move);
   useEffect(() => {
     const map = mapRef.current;
     const Marker = markerLibRef.current;
@@ -143,9 +148,20 @@ export function OpenFreeMap({
     if (!userLocation) {
       userMarkerRef.current?.remove();
       userMarkerRef.current = undefined;
+      track.current = undefined;
     } else if (userMarkerRef.current) {
-      userMarkerRef.current.setLngLat(userLocation);
+      const now = performance.now();
+      const motion = track.current ??= new LocationTrack(userLocation, now);
+      motion.retarget(userLocation, now, reducedMotion !== false);
+      let frame = 0;
+      function paint(time: number) {
+        userMarkerRef.current?.setLngLat(motion.sample(time));
+        if (motion.moving(time)) frame = requestAnimationFrame(paint);
+      }
+      paint(now);
+      return () => cancelAnimationFrame(frame);
     } else {
+      track.current = new LocationTrack(userLocation, performance.now());
       const el = document.createElement('div');
       el.setAttribute('aria-label', 'Your current location');
       Object.assign(el.style, {
@@ -159,7 +175,7 @@ export function OpenFreeMap({
       });
       userMarkerRef.current = new Marker({ element: el }).setLngLat(userLocation).addTo(map);
     }
-  }, [userLocation, status]);
+  }, [userLocation, status, reducedMotion]);
 
   useEffect(() => {
     const map = mapRef.current;
