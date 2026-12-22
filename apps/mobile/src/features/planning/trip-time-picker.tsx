@@ -1,8 +1,8 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors, radii, typography } from '@/theme';
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { memo, useCallback, useRef, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, currentMinute, dayLabel, parseTime, type TripTime } from '@/api/trip-time';
@@ -23,36 +23,21 @@ type TimePickerProps = {
 export function TripTimePicker({ open = true, schedule, onChange, close }: TimePickerProps) {
   const { height } = useWindowDimensions();
   const commit = useRef<(() => void) | null>(null);
-  const [ready, setReady] = useState(false);
-  const [session, setSession] = useState(0);
-  const [preparedAt, setPreparedAt] = useState(currentMinute);
-  // Keep the sheet prewarmed, but refresh its draft only when it is opened.
-  useLayoutEffect(() => { if (open) setPreparedAt(currentMinute()); }, [open]);
-
-  // Prepare the native sheet after route results paint, before the first tap.
-  useEffect(() => {
-    if (Platform.OS === 'web' || ready) return;
-    if (open) { setReady(true); return; }
-    const id = requestIdleCallback(() => setReady(true));
-    return () => cancelIdleCallback(id);
-  }, [open, ready]);
-
   const finish = useCallback(() => {
     const save = commit.current;
     commit.current = null;
     close();
     save?.();
-    setSession(previous => previous + 1);
   }, [close]);
   const stage = useCallback((value?: TripTime) => {
     commit.current = () => onChange(value);
   }, [onChange]);
 
-  if (!open && !ready) return null;
+  if (!open) return null;
   return (
     <PlanningSheet open={open} height={height} dismissLabel="Dismiss trip time" onDismiss={finish}>
       {({ dismiss }) => (
-        <TimeForm key={`${session}-${preparedAt}`} schedule={schedule} stage={stage} dismiss={dismiss} />
+        <TimeForm schedule={schedule} stage={stage} dismiss={dismiss} />
       )}
     </PlanningSheet>
   );

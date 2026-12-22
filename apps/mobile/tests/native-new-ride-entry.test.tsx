@@ -1,7 +1,14 @@
 jest.mock('@/api/reverse-address', () => ({ reverseAddress: jest.fn(async () => '10 Example Street, Jerusalem') }));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { useState } from 'react';
+import { ResultsScreen } from '@/features/planning/results-screen';
+import * as planning from '@/api/planning';
+jest.mock('@/features/planning/trip-time-picker', () => ({
+  TripTimePicker: () => { throw Error('Trip-time wheels must not mount during Find routes'); },
+}));
+let mockRouteParams: Record<string, string> = {};
 import { NewRideSheet } from '@/features/planning/new-ride-sheet';
 jest.mock('@/features/planning/planning-sheet', () => jest.requireActual('../src/features/planning/planning-sheet.native'));
 jest.mock('@/features/planning/planning-sheet-controls', () => jest.requireActual('../src/features/planning/planning-sheet-controls.native'));
@@ -15,7 +22,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
     BottomSheetScrollView: RN.ScrollView, BottomSheetTextInput: RN.TextInput,
     BottomSheetBackdrop: RN.View, useBottomSheetTimingConfigs: () => ({})};
 });
-jest.mock('expo-router', () => ({router: {push:jest.fn()}, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
+jest.mock('expo-router', () => ({router: {push:jest.fn()}, useLocalSearchParams:()=>mockRouteParams, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top:32,bottom:0})}));
 jest.mock('@/components/selection-feedback', () => ({confirmSelection: () => {}}));
@@ -78,4 +85,31 @@ test('native snap notifications stay in sync without remounting New Ride', async
   expect(screen.getByRole('header',{name:'Destination'})).toBeVisible();
   await fireEvent(sheet(0),'close');
   expect(onDismiss).toHaveBeenCalledTimes(1);
+});
+
+test('Find routes transitions immediately, requests one real quote and does not mount a hidden time picker', async () => {
+  const real = planning.listPreviewRoutes;
+  let complete!: () => void;
+  const quote = jest.spyOn(planning, 'listPreviewRoutes').mockImplementation((id, request) =>
+    new Promise(resolve => { complete = () => resolve(real(id, request)); }));
+  function Entry() {
+    const [results, showResults] = useState(false);
+    jest.mocked(router.push).mockImplementation(url => {
+      mockRouteParams = (url as {params: Record<string,string>}).params;
+      showResults(true);
+    });
+    return results ? <ResultsScreen/> : <NewRideSheet height={850} onDismiss={jest.fn()} />;
+  }
+  try {
+    const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
+    await render(<QueryClientProvider client={client}><Entry/></QueryClientProvider>);
+    await fireEvent.press(screen.getByTestId('new-ride-destination'));
+    await fireEvent.press(await screen.findByText('Rehovot Mall'));
+    await fireEvent.press(screen.getByRole('button',{name:'Find routes'}));
+    expect(screen.getByLabelText('Finding routes')).toBeVisible();
+    expect(quote).toHaveBeenCalledTimes(1);
+    await act(async () => { complete(); });
+    expect(screen.getByRole('button',{name:/^Recommended.*Sample fare/})).toBeVisible();
+    expect(quote).toHaveBeenCalledTimes(1);
+  } finally { quote.mockRestore(); jest.mocked(router.push).mockReset(); }
 });

@@ -93,7 +93,8 @@ describe('route quote freshness', () => {
 
   test.each(['arrive','depart'] as const)('fixed %s time stays one API quote after ten visible minutes', async mode => {
     await render(<ResultsScreen />);
-    await act(async () => { mockTimePicker.onChange({mode, at:Date.now() + 120*60000}); });
+    await fireEvent.press(screen.getByRole('button', {name:/Leave now/}));
+    await act(async () => { mockTimePicker.close(); mockTimePicker.onChange({mode, at:Date.now() + 120*60000}); });
     const calls = mockList.mock.calls.length;
     expect(mockList.mock.calls.filter(([,req]) => req.schedule?.at === Date.now()+120*60000)).toHaveLength(1);
     await advance(10 * 60000);
@@ -103,7 +104,8 @@ describe('route quote freshness', () => {
   test('arrive-by drops expired departures locally without issuing another quote', async () => {
     await render(<ResultsScreen />);
     const at = Date.now() + 50 * 60000;
-    await act(async () => { mockTimePicker.onChange({mode: 'arrive', at}); });
+    await fireEvent.press(screen.getByRole('button', {name:/Leave now/}));
+    await act(async () => { mockTimePicker.close(); mockTimePicker.onChange({mode: 'arrive', at}); });
     expect(route()).toBeVisible();
     const count = mockList.mock.calls.length;
     await advance(51 * 60000);
