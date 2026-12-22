@@ -24,7 +24,7 @@ import { israelCenter, israelZoom } from './initial-camera';
 import { HomeMap } from './home-map';
 import { openFreeMapCenter, openFreeMapZoom } from './open-free-map-config';
 import { StopPreview } from './stop-preview';
-import { useDeviceLocation, useLocationStatus } from './use-device-location';
+import { useDeviceLocation, useLocationIntent, useLocationStatus } from './use-device-location';
 import { useActiveJourney } from '@/features/journey/active-journey-context';
 
 
@@ -124,6 +124,9 @@ export function HomeScreen() {
   const [recenterKey, setRecenterKey] = useState(0);
   const morph = useMorph();
   const hasActiveRide = journey !== undefined;
+  const requestPreciseLocation = useLocationIntent(hasActiveRide);
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const showRideSheet = rideSheetOpen && !hasActiveRide && !arrival;
 
   useEffect(() => {
@@ -143,6 +146,7 @@ export function HomeScreen() {
   }
 
   function recenter() {
+    if (!journey) requestPreciseLocation();
     if (!journey && !location) {
       if (locationStatus === 'denied' && Platform.OS !== 'web') void Linking.openSettings().catch(retryLocation);
       else retryLocation();
@@ -170,6 +174,7 @@ export function HomeScreen() {
         <View style={StyleSheet.absoluteFill}>
           <View style={[styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             {cameraCenter ? <HomeMap
+              paused={showRideSheet || !focused}
               center={cameraCenter}
               onExplore={explore}
               zoom={guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : undefined)}

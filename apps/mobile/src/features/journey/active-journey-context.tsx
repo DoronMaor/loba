@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
+import { runWhileForeground } from '@/api/foreground-work';
 import { journeySessions, type JourneySession } from '@/api/journey-sessions';
 import { playHaptic } from '@/components/selection-feedback';
 import { exitGuidance, getJourneyPreview, remainingRideMinutes, type JourneyFeedStatus } from '@/api/journey';
@@ -193,7 +194,9 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!autoSimulate || status !== 'active' || !journey) return;
     if (!session.current) return;
-    return journeySessions.subscribe(session.current.id, advanceStep);
+    const { id, source } = session.current;
+    const subscribe = () => journeySessions.subscribe(id, advanceStep);
+    return source === 'simulated' ? runWhileForeground(subscribe) : subscribe();
   }, [autoSimulate, status, journey, advanceStep]);
 
   const remainingMinutes = useMemo(() => {

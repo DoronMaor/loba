@@ -66,7 +66,7 @@ export const IllustratedMap = memo(function IllustratedMap() {
 import type { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
 
-function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation, plain = false }:
+export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation, plain = false }:
   Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop' | 'userLocation'> & {plain?: boolean}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const scale = 512 * 2 ** zoom / 360;
@@ -137,6 +137,7 @@ const fallbackStyles = StyleSheet.create({
 });
 
 export const HomeMap = memo(function HomeMap({
+  paused = false,
   plainFallback = false,
   attribution = true,
   interactive = true,
@@ -154,6 +155,7 @@ export const HomeMap = memo(function HomeMap({
   recenterKey,
   onExplore,
 }: {
+  paused?: boolean;
   plainFallback?: boolean;
   attribution?: boolean;
   interactive?: boolean;
@@ -174,6 +176,7 @@ export const HomeMap = memo(function HomeMap({
   return (
     <View pointerEvents={interactive ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
       <OpenFreeMap
+        paused={paused}
         interactive={interactive}
         center={center}
         zoom={zoom}
@@ -194,4 +197,9 @@ export const HomeMap = memo(function HomeMap({
       />
     </View>
   );
+}, (before, after) => {
+  // Hold the visible sliver of the map in place, without remounting the renderer.
+  if (before.paused && after.paused) return true;
+  const keys = Object.keys({...before,...after}) as (keyof typeof before)[];
+  return keys.every(key => Object.is(before[key], after[key]));
 });

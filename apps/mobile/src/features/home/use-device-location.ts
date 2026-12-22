@@ -1,3 +1,4 @@
+import { createMotionPolicy, type GpsTier } from './location-power';
 import { forgetCamera, readCamera, rememberCamera, type CameraHint } from './initial-camera';
 import {
   Accuracy, getCurrentPositionAsync, getForegroundPermissionsAsync, getLastKnownPositionAsync,
@@ -12,6 +13,13 @@ const LocationContext = createContext<Point | undefined>(undefined);
 export type LocationStatus = 'locating' | 'denied' | 'unavailable';
 const StatusContext = createContext({ status: 'locating' as LocationStatus, cameraHint: undefined as CameraHint, retry: () => {} });
 export const useLocationStatus = () => useContext(StatusContext);
+type Intent = { ride:boolean; pulse:()=>void };
+const IntentContext = createContext({ ride: (_active:boolean) => {}, recenter: () => {} });
+export function useLocationIntent(activeRide:boolean) {
+  const intent = useContext(IntentContext);
+  useEffect(() => { intent.ride(activeRide); return () => intent.ride(false); }, [intent, activeRide]);
+  return intent.recenter;
+}
 const cachePolicy = { maxAge: 30_000, requiredAccuracy: 75 };
 function usableCachedFix(fix: LocationObject) {
   const age = Date.now() - fix.timestamp;
@@ -28,9 +36,14 @@ export function HomeLocationProvider({ enabled, canPrompt, children }: {
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(n => n + 1), []);
   const [cameraHint, setCameraHint] = useState<CameraHint>();
-  const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt, setCameraHint);
-  return createElement(StatusContext.Provider, {value: {status, retry, cameraHint}},
-    createElement(LocationContext.Provider, { value: enabled ? point : undefined }, children));
+  const intent = useRef<Intent>({ride:false,pulse:()=>{}});
+  const [controller] = useState(() => ({
+    ride(active:boolean) { if (active !== intent.current.ride) { intent.current.ride = active; intent.current.pulse(); } },
+    recenter() { intent.current.pulse(); },
+  }));
+  const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt, setCameraHint, intent);
+  return createElement(IntentContext.Provider,{value:controller},createElement(StatusContext.Provider, {value: {status, retry, cameraHint}},
+    createElement(LocationContext.Provider, { value: enabled ? point : undefined }, children)));
 
 }
 
@@ -39,8 +52,9 @@ export function useDeviceLocation(enabled: boolean) {
   return enabled ? point : undefined;
 }
 
-export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean, report?: (status: LocationStatus) => void, attempt = 0, hint?: (value: CameraHint) => void) {
+export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean, report?: (status: LocationStatus) => void, attempt = 0, hint?: (value: CameraHint) => void, intent?: {current:Intent}) {
   const [location, setLocation] = useState<[number, number]>();
+  const watchQueue = useRef(Promise.resolve());
   const requested = useRef(false);
   const pending = useRef<ReturnType<typeof requestForegroundPermissionsAsync> | undefined>(undefined);
 
@@ -55,7 +69,10 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
     let running = false;
     let sub: LocationSubscription | undefined;
 
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
     function stop() {
+      clearTimeout(idleTimer);
+      if (intent) intent.current.pulse = () => {};
       ++epoch;
       running = false;
       sub?.remove();
@@ -114,13 +131,45 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
           const first = await getCurrentPositionAsync({ accuracy: Accuracy.Balanced, mayShowUserSettingsDialog: false });
           if (epoch === token && !live && usableCachedFix(first)) publish(first);
         }).catch(() => {});
-        const startingWatch = watchPositionAsync({
-          accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000,
-        }, fix => { if (publish(fix)) live = true; });
+        const policy = createMotionPolicy();
+        let desired: GpsTier | undefined;
+        let revision = 0;
+        function refresh() {
+          if (epoch !== token) return;
+          clearTimeout(idleTimer);
+          const left = policy.idleAt() - Date.now();
+          const idle = !intent?.current.ride && left <= 0;
+          if (!intent?.current.ride && left > 0 && Number.isFinite(left)) idleTimer = setTimeout(refresh,left);
+          const tier = idle ? 'idle' : 'precise';
+          if (tier === desired) return;
+          desired = tier;
+          const generation = ++revision;
+          sub?.remove(); sub = undefined;
+          const current = () => epoch === token && revision === generation;
+          // Serialize native subscription installation, including quick background/resume.
+          watchQueue.current = watchQueue.current.then(async () => {
+            if (!current()) return;
+            const watch = await watchPositionAsync(idle
+              ? { accuracy: Accuracy.Balanced, distanceInterval: 5, timeInterval: 5000 }
+              : { accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000 },
+              fix => {
+                if (!current()) return;
+                if (idle && (fix.coords.accuracy == null || fix.coords.accuracy > 35)) {
+                  policy.intent(Date.now()); refresh(); return; // reacquire rather than displaying a coarse jump
+                }
+                if (!publish(fix)) return;
+                live = true;
+                policy.observe([fix.coords.longitude,fix.coords.latitude],fix.coords.speed,fix.coords.accuracy,Date.now());
+                refresh();
+              });
+            if (current()) sub = watch; else watch.remove();
+          }).catch(() => {
+            if (current()) { stop(); report?.('unavailable'); setLocation(undefined); }
+          });
+        }
+        if (intent) intent.current.pulse = () => { policy.intent(Date.now()); refresh(); };
+        refresh();
         if (hint) hint(readCamera());
-        const watch = await startingWatch;
-        if (epoch === token) sub = watch;
-        else watch.remove();
       } catch {
         if (epoch === token) { running = false; if (!allowed) hint?.(null); report?.('unavailable'); setLocation(undefined); }
       }
@@ -132,7 +181,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
     });
     if (AppState.currentState == null || AppState.currentState === 'active') void start();
     return () => { state.remove(); stop(); };
-  }, [enabled, promptNow, report, attempt, hint]);
+  }, [enabled, promptNow, report, attempt, hint, intent]);
 
   return location;
 }

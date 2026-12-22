@@ -24,3 +24,19 @@ test('Israel overview fits the geographic extremes in portrait and landscape',()
     for(const lon of [34.2,35.9]) expect(Math.abs(lon-israelCenter[0])/360*world).toBeLessThanOrEqual(w/2+.01);
   }
 });
+
+test('stationary fixes do not repeatedly rewrite storage, but refresh once daily and after explicit clearing',()=>{
+  const clock=jest.spyOn(Date,'now'); const start=Date.UTC(2026,11,1);
+  try {
+    const fix=(offset:number,lng=35.0001)=>{clock.mockReturnValue(start+offset);rememberCamera(lng,31,start+offset,10);};
+    for(let seconds=0;seconds<600;seconds+=2) fix(seconds*1000,35.0001+(seconds%3)/10000);
+    expect(cameraStorage.write).toHaveBeenCalledTimes(1);
+    fix(86400000); expect(cameraStorage.write).toHaveBeenCalledTimes(2);
+    fix(86431000,35.002); expect(cameraStorage.write).toHaveBeenCalledTimes(3);
+    const raw=jest.mocked(cameraStorage.write).mock.calls[2][0];
+    forgetCamera(); jest.mocked(cameraStorage.read).mockReturnValue(raw);
+    expect(readCamera()).toEqual([35.002,31]); fix(86500000,35.0021);
+    expect(cameraStorage.write).toHaveBeenCalledTimes(3);
+    forgetCamera(); fix(86502000,35.002); expect(cameraStorage.write).toHaveBeenCalledTimes(4);
+  } finally {clock.mockRestore();}
+});

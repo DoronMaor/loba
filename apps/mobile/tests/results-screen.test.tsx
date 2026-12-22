@@ -1,7 +1,9 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { listPreviewRoutes } from '../src/api/planning';
 import { ResultsScreen } from '../src/features/planning/results-screen';
 
+let mockTimePicker: { onChange(value?: {mode:'depart' | 'arrive'; at:number}): void; close():void };
 let mockParams = { destinationId: 'home', originId: 'work', origin: 'Work' };
 const mockList = jest.mocked(listPreviewRoutes);
 
@@ -15,7 +17,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('../src/features/planning/planning-screen', () => ({ PlanningScreen: () => null }));
-jest.mock('../src/features/planning/trip-time-picker', () => ({ TripTimePicker: () => null }));
+jest.mock('../src/features/planning/trip-time-picker', () => ({ TripTimePicker: (props: typeof mockTimePicker) => { mockTimePicker = props; return null; } }));
 jest.mock('../src/features/planning/route-itinerary', () => ({ RouteItinerary: () => null }));
 jest.mock('../src/features/planning/start-ride-button', () => ({ StartRideButton: () => null }));
 jest.mock('../src/api/planning', () => ({
@@ -81,4 +83,53 @@ test('selection cards show the API fare, distinguish zero from unavailable, and 
   expect(screen.getByRole('button', { name: /^Fastest.*Train RE1.*Fare unavailable/ })).toBeVisible();
   expect(screen.getByRole('button', { name: /^Direct.*₪0/ })).toBeVisible();
   expect(screen.getByText('Est. fare ₪12.34')).toBeVisible();
+});
+
+
+describe('route quote freshness', () => {
+  beforeEach(() => { jest.useFakeTimers(); jest.setSystemTime(new Date(2030, 1, 1, 10, 0)); focusManager.setFocused(true); });
+  afterEach(() => { focusManager.setFocused(undefined); jest.useRealTimers(); });
+  const advance = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+
+  test.each(['arrive','depart'] as const)('fixed %s time stays one API quote after ten visible minutes', async mode => {
+    await render(<ResultsScreen />);
+    await act(async () => { mockTimePicker.onChange({mode, at:Date.now() + 120*60000}); });
+    const calls = mockList.mock.calls.length;
+    expect(mockList.mock.calls.filter(([,req]) => req.schedule?.at === Date.now()+120*60000)).toHaveLength(1);
+    await advance(10 * 60000);
+    expect(mockList).toHaveBeenCalledTimes(calls);
+  });
+
+  test('arrive-by drops expired departures locally without issuing another quote', async () => {
+    await render(<ResultsScreen />);
+    const at = Date.now() + 50 * 60000;
+    await act(async () => { mockTimePicker.onChange({mode: 'arrive', at}); });
+    expect(route()).toBeVisible();
+    const count = mockList.mock.calls.length;
+    await advance(51 * 60000);
+    expect(mockList).toHaveBeenCalledTimes(count);
+    expect(screen.queryByRole('button', {name:/^Recommended/})).toBeNull();
+    expect(screen.getByText(/No routes can arrive/)).toBeVisible();
+  });
+
+  test('leave-now refreshes at a visible minute boundary, never behind a picker, itinerary or background', async () => {
+    await render(<ResultsScreen />);
+    expect(mockList).toHaveBeenCalledTimes(1);
+    await advance(60000);
+    expect(mockList).toHaveBeenCalledTimes(2);
+    await fireEvent.press(route());
+    await advance(3*60000);
+    expect(mockList).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', {name: 'Back'})).toBeVisible();
+    await fireEvent.press(screen.getByRole('button', {name: 'Back'}));
+    expect(mockList).toHaveBeenCalledTimes(3);
+    await act(async () => { focusManager.setFocused(false); });
+    await advance(10*60000);
+    expect(mockList).toHaveBeenCalledTimes(3);
+    await act(async () => { focusManager.setFocused(true); });
+    expect(mockList).toHaveBeenCalledTimes(4);
+    await fireEvent.press(screen.getByRole('button', {name:/Leave now/}));
+    await advance(10*60000);
+    expect(mockList).toHaveBeenCalledTimes(4);
+  });
 });

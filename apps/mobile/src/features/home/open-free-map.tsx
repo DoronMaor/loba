@@ -1,4 +1,4 @@
-import Reanimated, { Easing as MotionEasing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import Reanimated, { cancelAnimation, Easing as MotionEasing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import { distanceMeters, fixDuration, type MapPoint } from './location-motion';
 import { useMapCameraMotion, type CameraMove } from './use-map-camera-motion';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -89,20 +89,27 @@ const StopMarkers = memo(function StopMarkers({
   );
 });
 
-function LocationMarker({ Marker, coordinates, showHeading }: {
+function LocationMarker({ Marker, coordinates, showHeading, paused }: {
   Marker: MapLibre['Marker'];
   coordinates: [number, number];
   showHeading: boolean;
+  paused: boolean;
 }) {
-  const heading = useDeviceHeading(showHeading);
+  const heading = useDeviceHeading(showHeading && !paused);
   const reducedMotion = useReducedMotion();
   const MovingMarker = useMemo(() => Reanimated.createAnimatedComponent(Marker), [Marker]);
   const first = useRef(coordinates).current;
   const lng = useSharedValue(first[0]), lat = useSharedValue(first[1]);
+  const suspended = useRef(false);
   const prev = useRef({ point: first, at: Date.now() });
   useEffect(() => {
+    if (paused) { suspended.current = true; cancelAnimation(lng); cancelAnimation(lat); return; }
     const now = Date.now();
     const distance = distanceMeters(prev.current.point, coordinates);
+    if (suspended.current) {
+      suspended.current = false; prev.current = {point: coordinates, at: now};
+      lng.value = coordinates[0]; lat.value = coordinates[1]; return;
+    }
     if (distance < 1 && reducedMotion === false) return;
     const duration = fixDuration(distance, now - prev.current.at, reducedMotion !== false);
     const crossDateLine = Math.abs(prev.current.point[0] - coordinates[0]) > 180;
@@ -110,7 +117,7 @@ function LocationMarker({ Marker, coordinates, showHeading }: {
     const timing = { duration, easing: MotionEasing.linear };
     lng.value = duration && !crossDateLine ? withTiming(coordinates[0], timing) : coordinates[0];
     lat.value = duration && !crossDateLine ? withTiming(coordinates[1], timing) : coordinates[1];
-  }, [coordinates, reducedMotion, lng, lat]);
+  }, [coordinates, paused, reducedMotion, lng, lat]);
   const animatedProps = useAnimatedProps(() => ({ lngLat: [lng.value, lat.value] as MapPoint }));
   const [angle] = useState(() => new Animated.Value(0));
   const [rotation] = useState(() => angle.interpolate({
@@ -176,6 +183,7 @@ function NativeMap({
   selectedStopId,
   onSelectStop,
   userLocation,
+  paused = false,
   showHeading = false,
   onPress,
   cameraMode,
@@ -208,7 +216,7 @@ function NativeMap({
     if (duration) camera.current?.easeTo({ ...target, duration });
     else camera.current?.jumpTo(target);
   }, []);
-  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status, move);
+  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !paused, move);
   useEffect(() => {
     const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading OpenFreeMapâ€¦'
       ? 'The map is taking longer than expected.'
@@ -253,7 +261,7 @@ function NativeMap({
           onSelect={handleStopSelect}
         />
         {Array.isArray(userLocation) && userLocation.length === 2 && (
-          <LocationMarker Marker={Marker} coordinates={userLocation} showHeading={showHeading} />
+          <LocationMarker Marker={Marker} coordinates={userLocation} showHeading={showHeading} paused={paused} />
         )}
       </Map>}
       {status && !fallback && <OpenFreeMapStatus message={status} />}

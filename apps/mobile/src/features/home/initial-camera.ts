@@ -3,15 +3,17 @@ type Point = [number,number];
 // undefined: permission not checked. null: no eligible saved coordinate.
 export type CameraHint = Point | null | undefined;
 const retentionMs = 30 * 24 * 60 * 60 * 1000;
+const refreshMs = 24 * 60 * 60 * 1000;
 let lastWrite = 0;
-export function forgetCamera() { lastWrite = 0; try { cameraStorage.clear(); } catch { /* private/offline storage */ } }
+let saved: {lng:number, lat:number, timestamp:number} | undefined;
+export function forgetCamera() { lastWrite = 0; saved = undefined; try { cameraStorage.clear(); } catch { /* private/offline storage */ } }
 export function readCamera(): Point | null {
   try {
     const json = cameraStorage.read();
-    if (!json) return null;
+    if (!json) { saved = undefined; lastWrite = 0; return null; }
     const [lng, lat, timestamp] = JSON.parse(json);
     if (Number.isFinite(lng) && Math.abs(lng) <= 180 && Number.isFinite(lat) && Math.abs(lat) <= 90 &&
-        Number.isFinite(timestamp) && Date.now()-timestamp >= 0 && Date.now()-timestamp <= retentionMs) return [lng,lat];
+        Number.isFinite(timestamp) && Date.now()-timestamp >= 0 && Date.now()-timestamp <= retentionMs) { saved = {lng,lat,timestamp}; return [lng,lat]; }
   } catch { /* missing, damaged, or unsupported storage */ }
   forgetCamera();
   return null;
@@ -22,7 +24,9 @@ export function rememberCamera(lng: number, lat: number, timestamp: number, accu
       !Number.isFinite(timestamp) || now-timestamp<0 || now-timestamp>30_000 ||
       accuracy == null || !Number.isFinite(accuracy) || accuracy<0 || accuracy>75 || now-lastWrite<30_000) return;
   // Camera framing doesn't need exact GPS precision. One overwritten record; never a trail.
-  try { cameraStorage.write(JSON.stringify([+lng.toFixed(3), +lat.toFixed(3), timestamp])); lastWrite = now; } catch { /* optional cache */ }
+  const x = +lng.toFixed(3), y = +lat.toFixed(3);
+  if (saved?.lng === x && saved.lat === y && now >= saved.timestamp && now - saved.timestamp < refreshMs) return;
+  try { cameraStorage.write(JSON.stringify([x, y, timestamp])); saved = {lng:x,lat:y,timestamp}; lastWrite = now; } catch { /* optional cache */ }
 }
 
 const north = 33.35, south = 29.45, west = 34.2, east = 35.9;

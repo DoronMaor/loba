@@ -174,3 +174,24 @@ test('bus and rail exit cues keep the same ride and progress until alighting', a
   }
   unmount();
 });
+
+test('the demo ride pauses offscreen at app level and resumes without catching up', async () => {
+  const { focusManager } = require('@tanstack/react-query');
+  jest.useFakeTimers();
+  focusManager.setFocused(true);
+  const { result, unmount } = await renderHook(() => useActiveJourney(), { wrapper });
+  try {
+    await act(async () => { await result.current.startJourney({ destinationId: 'home', routeId: 'direct' }); });
+    const initial = result.current.currentStepIndex;
+    await act(async () => { focusManager.setFocused(false); jest.advanceTimersByTime(60000); });
+    expect(result.current.currentStepIndex).toBe(initial);
+    await act(async () => { focusManager.setFocused(true); jest.advanceTimersByTime(4999); });
+    expect(result.current.currentStepIndex).toBe(initial);
+    await act(async () => { jest.advanceTimersByTime(1); });
+    expect(result.current.currentStepIndex).toBe(initial + 1);
+  } finally {
+    await unmount();
+    focusManager.setFocused(undefined);
+    jest.useRealTimers();
+  }
+});

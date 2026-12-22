@@ -1,5 +1,5 @@
-import { currentMinute, type TripTime } from '@/api/trip-time';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { currentMinute, minute, type TripTime } from '@/api/trip-time';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, BackHandler, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
@@ -12,6 +12,7 @@ import { placesClient } from '@/api/places-client';
 import { readFix } from './planning-location-handoff';
 import { RouteOption } from './route-option';
 import { colors, spacing, typography } from '@/theme';
+import { runWhileForeground } from '@/api/foreground-work';
 import { listPreviewRoutes } from '@/api/planning';
 import { Screen } from '@/components/screen';
 import { StartRideButton } from './start-ride-button';
@@ -36,29 +37,49 @@ export function ResultsScreen() {
   const searchKey = JSON.stringify([destinationId, originId, origin, pickup, dropoff, schedule?.mode, schedule?.at]);
   const [selectedRouteId, setSelectedRouteId] = useState<string>();
   const [now, setNow] = useState(currentMinute);
+  const [visible, setVisible] = useState(false);
+  const compare = !selectedRouteId && !editing && !timeOpen;
+  const needsClock = !schedule || schedule.mode === 'arrive';
   useFocusEffect(useCallback(() => {
-    if (selectedRouteId) return;
-    const update = () => setNow(currentMinute());
-    update();
-    const timer = setInterval(update, 15000);
-    return () => clearInterval(timer);
-  }, [selectedRouteId]));
+    if (!compare) return;
+    return runWhileForeground(() => {
+      let timer: ReturnType<typeof setTimeout>;
+      function tick() {
+        setNow(currentMinute());
+        if (needsClock) timer = setTimeout(tick, minute - Date.now() % minute);
+      }
+      tick();
+      setVisible(true);
+      return () => { clearTimeout(timer); setVisible(false); };
+    });
+  }, [compare, needsClock]));
+
   const [preview, setPreview] = useState<Preview>();
   const [pending, setPending] = useState(true);
-
   const searching = pending || completedSearch !== searchKey;
-
+  const mode = schedule?.mode ?? 'depart';
+  const at = schedule?.at ?? now;
+  // Retain the same promise and opaque itinerary IDs across covers, resumes,
+  // and local arrive-by filtering. Only a changed request earns a new quote.
+  const lastQuote = useRef<{ key: string; promise: Promise<Preview> } | undefined>(undefined);
   useEffect(() => {
-    if (!destinationId) { setPending(false); return; }
+    if (!visible || !compare || !destinationId) return;
     let active = true;
-    setPending(true);
-    setSelectedRouteId(undefined);
-    void listPreviewRoutes(destinationId, { originId, origin, ...locationInputs, schedule: schedule ?? { mode: 'depart', at: now }, pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1' }).then(
-      (value) => { if (active) { setPreview(value); setCompletedSearch(searchKey); setPending(false); } },
-      () => { if (active) { setPreview(undefined); setCompletedSearch(searchKey); setPending(false); } },
+    const key = JSON.stringify([searchKey, locationInputs, mode, at]);
+    if (lastQuote.current?.key !== key) {
+      setPending(true);
+      lastQuote.current = { key, promise: listPreviewRoutes(destinationId, {
+        originId, origin, ...locationInputs, schedule: { mode, at },
+        pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1',
+      }) };
+    }
+    const quote = lastQuote.current;
+    void quote.promise.then(
+      value => { if (active) { setPreview(value); setCompletedSearch(searchKey); setPending(false); } },
+      () => { if (active) { lastQuote.current = undefined; setPreview(undefined); setCompletedSearch(searchKey); setPending(false); } },
     );
     return () => { active = false; };
-  }, [destinationId, originId, origin, locationInputs, pickup, dropoff, schedule, now, searchKey]);
+  }, [visible, compare, destinationId, originId, origin, locationInputs, pickup, dropoff, mode, at, searchKey]);
 
   useFocusEffect(useCallback(() => {
     if (!selectedRouteId) return;

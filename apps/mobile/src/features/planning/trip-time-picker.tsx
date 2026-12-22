@@ -1,7 +1,7 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors, radii, typography } from '@/theme';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,14 +26,8 @@ export function TripTimePicker({ open = true, schedule, onChange, close }: TimeP
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState(0);
   const [preparedAt, setPreparedAt] = useState(currentMinute);
-  // Refresh the closed draft at minute boundaries, never while the user is editing.
-  useEffect(() => {
-    if (open || !ready) return;
-    const now = currentMinute();
-    setPreparedAt(now);
-    const timer = setTimeout(() => setPreparedAt(currentMinute()), Math.max(1, now + 60000 - Date.now()));
-    return () => clearTimeout(timer);
-  }, [open, ready, preparedAt]);
+  // Keep the sheet prewarmed, but refresh its draft only when it is opened.
+  useLayoutEffect(() => { if (open) setPreparedAt(currentMinute()); }, [open]);
 
   // Prepare the native sheet after route results paint, before the first tap.
   useEffect(() => {

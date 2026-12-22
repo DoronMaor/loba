@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { JourneyPlan } from '@/features/journey/journey-plan';
 import { colors } from '@/theme';
 import { buildJourneySteps, type JourneyStep } from '@/api/journey';
-import { HomeMap } from '@/features/home/home-map';
+import { HomeMap, MapFallback } from '@/features/home/home-map';
 import { journeyMap } from '@/features/journey/ride-guidance';
 import { routeMapCenter, routeMapZoom } from '@/api/route-map';
 import { OpenFreeMap } from '@/features/home/open-free-map';
@@ -29,10 +29,11 @@ export function JourneyMapPreview({ route, origin, destination }: {
 
   return (
     <>
-      <View style={StyleSheet.absoluteFill} onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+      <View testID="inline-route-map-frame" style={StyleSheet.absoluteFill} onLayout={({ nativeEvent: { layout: { width, height } } }) => {
         if (width && height && (width !== size?.width || height !== size.height)) setSize({ width, height });
       }}>
-        {map && <HomeMap interactive={false} center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />}
+        {map && (expanded ? <MapFallback center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} /> :
+          <HomeMap interactive={false} center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />)}
         <FeedbackPressable accessibilityRole="button" accessibilityLabel="Expand route map"
           onPress={() => setExpanded(true)} style={styles.expand}>
           <View style={styles.circle}><Icon name="expand" size={22} /></View>

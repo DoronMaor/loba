@@ -19,6 +19,7 @@ export function mapStopLabel({ name, guidance, busLine, stationMode }: MapStop) 
 }
 
 export type OpenFreeMapProps = {
+  paused?: boolean;
   fallback?: ReactNode;
   interactive?: boolean;
   attribution?: boolean;

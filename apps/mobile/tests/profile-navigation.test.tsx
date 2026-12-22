@@ -21,10 +21,10 @@ let mockCamera: [number,number] | null | undefined;
 let mockStatus: 'locating' | 'denied' | 'unavailable' = 'locating';
 const mockMap = jest.fn((_props: {center?: [number,number]; stops?: unknown; userLocation?:unknown; zoom?:number}) => null);
 jest.mock('../src/features/home/home-map', () => ({ HomeMap: (props: Parameters<typeof mockMap>[0]) => mockMap(props), IllustratedMap: () => null }));
-jest.mock('../src/features/home/use-device-location', () => ({ useDeviceLocation: () => mockPoint, useLocationStatus: () => ({status:mockStatus, cameraHint:mockCamera, retry:jest.fn()}) }));
+jest.mock('../src/features/home/use-device-location', () => ({ useDeviceLocation: () => mockPoint, useLocationIntent: () => jest.fn(), useLocationStatus: () => ({status:mockStatus, cameraHint:mockCamera, retry:jest.fn()}) }));
 let mockRide: object = { status: 'idle' };
 jest.mock('../src/features/journey/active-journey-context', () => ({ useActiveJourney: () => mockRide }));
-jest.mock('../src/features/planning/new-ride-sheet', () => ({ NewRideSheet: () => null }));
+jest.mock('../src/features/planning/new-ride-sheet', () => ({ NewRideSheet: ({onDismiss}:{onDismiss:()=>void}) => require('react').createElement(require('react-native').Text,{onPress:onDismiss},'Close test sheet') }));
 jest.mock('../src/components/brand/wordmark', () => ({ BrandBadge: () => null, Wordmark: () => null }));
 jest.mock('../src/animations/splash/splash', () => ({ Splash: ({ onFinish }: { onFinish: () => void }) => {
   require('react').useEffect(onFinish, [onFinish]); return null;
@@ -119,4 +119,16 @@ test('opening Active ride leaves the measured, expanded Home panel intact until 
     expect(screen.queryByTestId('journey-step-panel')).toBeNull();
     await home.unmount();
   } finally { mockRide = { status: 'idle' }; }
+});
+
+test('New Ride pauses the retained Home map and closing restores it with the current fix', async () => {
+  mockPoint = [34.7,32]; mockRide = {status:'idle'};
+  const view = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+  expect(mockMap.mock.lastCall?.[0]).toMatchObject({paused:false});
+  await fireEvent.press(screen.getByTestId('home-new-ride'));
+  expect(mockMap.mock.lastCall?.[0]).toMatchObject({paused:true});
+  mockPoint = [34.701,32];
+  await fireEvent.press(screen.getByText('Close test sheet'));
+  expect(mockMap.mock.lastCall?.[0]).toMatchObject({paused:false,userLocation:mockPoint});
+  await view.unmount(); mockPoint = undefined;
 });

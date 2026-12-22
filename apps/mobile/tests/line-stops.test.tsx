@@ -187,3 +187,18 @@ test('expired context leaves the regular line screen usable', async () => {
   expect(await screen.findByText('Your planned ride is unavailable. Showing the line.')).toBeVisible();
   expect(screen.getByRole('tab',{name:'Vehicles'})).toBeVisible();
 });
+
+test('unrelated parent renders retain departure rows until their inputs change',async()=>{
+  const {usePassages}=require('../src/features/transit/line-stops');
+  const spy=jest.spyOn(transitApi,'getLinePassages');
+  function Probe({stop, tick}:{stop:string,tick:number}) {usePassages('51',stop,false); return null;}
+  try {
+    const view=await render(<Probe stop="central" tick={0}/>);
+    const first=spy.mock.calls.length;
+    for(let tick=1;tick<=10;tick++) await view.rerender(<Probe stop="central" tick={tick}/>);
+    expect(spy).toHaveBeenCalledTimes(first);
+    await view.rerender(<Probe stop="rothschild" tick={11}/>);
+    expect(spy.mock.calls.length).toBeGreaterThan(first);
+    await view.unmount();
+  } finally {spy.mockRestore();}
+});

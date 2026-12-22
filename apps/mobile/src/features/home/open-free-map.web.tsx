@@ -22,6 +22,7 @@ export function OpenFreeMap({
   stops,
   selectedStopId,
   onSelectStop,
+  paused = false,
   userLocation,
   onPress,
   cameraMode,
@@ -52,7 +53,8 @@ export function OpenFreeMap({
     else mapRef.current?.jumpTo(target);
   }, []);
   useEffect(() => { camera.current = { center, zoom }; }, [center, zoom]);
-  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status, move);
+  useEffect(() => { if (paused) mapRef.current?.stop(); }, [paused]);
+  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !paused, move);
   useEffect(() => {
     const map = mapRef.current;
     const Marker = markerLibRef.current;
@@ -146,6 +148,7 @@ export function OpenFreeMap({
     const map = mapRef.current;
     const Marker = markerLibRef.current;
     if (!map || !Marker || status) return;
+    if (paused) { track.current = undefined; return; }
     if (!userLocation) {
       userMarkerRef.current?.remove();
       userMarkerRef.current = undefined;
@@ -176,7 +179,7 @@ export function OpenFreeMap({
       });
       userMarkerRef.current = new Marker({ element: el }).setLngLat(userLocation).addTo(map);
     }
-  }, [userLocation, status, reducedMotion]);
+  }, [userLocation, paused, status, reducedMotion]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -167,3 +167,48 @@ test('only a granted foreground session reads a camera hint, and revocation clea
   expect(hint).toHaveBeenLastCalledWith(null);
   await view.unmount();
 });
+
+test('quiet Home saves GPS; recenter and active ride promote without replaying cache', async () => {
+  jest.useFakeTimers();
+  try {
+    const intent = {current:{ride:false,pulse:()=>{}}};
+    const hook = await renderHook(() => useHomeLocationAcquisition(true,true,undefined,0,undefined,intent));
+    await act(() => callbacks[0](cached(0,6)));
+    await act(() => jest.advanceTimersByTime(120_001));
+    expect(jest.mocked(gps.watchPositionAsync).mock.calls.at(-1)![0].accuracy).toBe(gps.Accuracy.Balanced);
+    expect(removes[0]).toHaveBeenCalledTimes(1);
+    await act(() => { intent.current.ride = true; intent.current.pulse(); });
+    expect(jest.mocked(gps.watchPositionAsync).mock.calls.at(-1)![0].accuracy).toBe(gps.Accuracy.High);
+    await act(() => callbacks[2](cached(0,6)));
+    await act(() => jest.advanceTimersByTime(180_000));
+    expect(callbacks).toHaveLength(3);
+    expect(gps.getLastKnownPositionAsync).toHaveBeenCalledTimes(1);
+    await hook.unmount();
+  } finally { jest.useRealTimers(); }
+});
+
+test('background and recenter during an idle watch install never attach stale fixes', async () => {
+  jest.useFakeTimers();
+  try {
+    const intent = {current:{ride:false,pulse:()=>{}}};
+    const hook = await renderHook(() => useHomeLocationAcquisition(true,true,undefined,0,undefined,intent));
+    let finish!: (sub:gps.LocationSubscription)=>void;
+    let obsolete!:gps.LocationCallback;
+    jest.mocked(gps.watchPositionAsync).mockImplementationOnce((_options,callback) => {
+      obsolete=callback; return new Promise(resolve=>{finish=resolve});
+    });
+    await act(()=>callbacks[0](cached(0,7)));
+    await act(()=>jest.advanceTimersByTime(120_001));
+    await act(()=>intent.current.pulse());
+    await act(()=>onState('background'));
+    await act(()=>onState('active'));
+    const remove=jest.fn();
+    await act(()=>finish({remove}));
+    expect(remove).toHaveBeenCalledTimes(1);
+    await act(()=>obsolete(point(35,31)));
+    expect(hook.result.current).not.toEqual([35,31]);
+    expect(gps.watchPositionAsync).toHaveBeenCalledTimes(3);
+    expect(jest.mocked(gps.watchPositionAsync).mock.calls.at(-1)![0].accuracy).toBe(gps.Accuracy.High);
+    await hook.unmount();
+  } finally {jest.useRealTimers();}
+});

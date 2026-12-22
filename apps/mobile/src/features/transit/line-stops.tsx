@@ -1,7 +1,8 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { transportColors } from '@/api/transport-mode';
-import { useEffect, useState } from 'react';
-import { router } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { runWhileForeground } from '@/api/foreground-work';
+import { router, useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
@@ -13,11 +14,12 @@ import type { Line } from './line-map';
 
 export function usePassages(lineId: string, stopId: string, reverse: boolean) {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
+  useFocusEffect(useCallback(() => runWhileForeground(() => {
+    setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
-  }, []);
-  return transitApi.getLinePassages(lineId, stopId, reverse, now);
+  }), []));
+  return useMemo(() => transitApi.getLinePassages(lineId, stopId, reverse, now), [lineId, stopId, reverse, now]);
 }
 
 function PassingTimes({ lineId, stopId, reverse }: { lineId: string; stopId: string; reverse: boolean }) {
