@@ -10,8 +10,11 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }) }));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
-jest.mock('../src/features/home/home-map', () => ({ HomeMap: () => null }));
-jest.mock('../src/features/home/use-device-location', () => ({ useDeviceLocation: () => undefined }));
+let mockPoint: [number, number] | undefined;
+let mockStatus: 'locating' | 'denied' | 'unavailable' = 'locating';
+const mockMap = jest.fn((_props: {center?: [number,number]; stops?: unknown}) => null);
+jest.mock('../src/features/home/home-map', () => ({ HomeMap: (props: Parameters<typeof mockMap>[0]) => mockMap(props) }));
+jest.mock('../src/features/home/use-device-location', () => ({ useDeviceLocation: () => mockPoint, useLocationStatus: () => ({status:mockStatus, retry:jest.fn()}) }));
 jest.mock('../src/features/journey/active-journey-context', () => ({ useActiveJourney: () => ({ status: 'idle' }) }));
 jest.mock('../src/features/planning/new-ride-sheet', () => ({ NewRideSheet: () => null }));
 jest.mock('../src/components/brand/wordmark', () => ({ BrandBadge: () => null }));
@@ -32,4 +35,27 @@ test('Home has one Profile action; Profile opens history and Back falls back to 
   await render(<RideHistory />);
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(router.replace).toHaveBeenLastCalledWith('/profile');
+});
+
+test('Home never mounts a map with sample coordinates while acquiring location', async () => {
+  mockPoint = undefined; mockStatus = 'locating'; mockMap.mockClear();
+  const home = await render(<HomeScreen />);
+  expect(mockMap).not.toHaveBeenCalled();
+  expect(screen.getByText('Finding your location…')).toBeTruthy();
+  expect(screen.queryByText('Sample stations')).toBeNull();
+  mockStatus = 'denied';
+  await home.rerender(<HomeScreen />);
+  expect(screen.getByText('Location is off')).toBeTruthy();
+  expect(screen.getByText('Open settings')).toBeTruthy();
+  expect(mockMap).not.toHaveBeenCalled();
+  mockStatus = 'unavailable';
+  await home.rerender(<HomeScreen />);
+  expect(screen.getByText('Try again')).toBeTruthy();
+  expect(mockMap).not.toHaveBeenCalled();
+  mockPoint = [35.21,31.78];
+  await home.rerender(<HomeScreen />);
+  expect(mockMap.mock.calls[0][0]).toMatchObject({center:mockPoint, userLocation:mockPoint, neutralFallback:true});
+  expect(mockMap.mock.calls[0][0].stops).toBeUndefined();
+  mockPoint = undefined; mockStatus = 'locating';
+  await home.unmount();
 });

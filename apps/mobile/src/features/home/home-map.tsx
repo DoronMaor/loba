@@ -66,8 +66,8 @@ const IllustratedMap = memo(function IllustratedMap() {
 import type { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
 
-function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation }:
-  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop' | 'userLocation'>) {
+function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation, neutral = false }:
+  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop' | 'userLocation'> & {neutral?: boolean}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const scale = 512 * 2 ** zoom / 360;
   const [lng, lat] = center;
@@ -83,7 +83,7 @@ function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFree
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
-      <IllustratedMap />
+      {neutral ? <View style={[StyleSheet.absoluteFill, {backgroundColor: colors.bg}]} /> : <IllustratedMap />}
       {route && size.width > 0 && (
         <Svg pointerEvents="none" width="100%" height="100%">
           {segments?.map(({ d, outlineWidth }, i) => (
@@ -137,6 +137,7 @@ const fallbackStyles = StyleSheet.create({
 });
 
 export const HomeMap = memo(function HomeMap({
+  neutralFallback = false,
   attribution = true,
   interactive = true,
   center,
@@ -153,6 +154,7 @@ export const HomeMap = memo(function HomeMap({
   recenterKey,
   onExplore,
 }: {
+  neutralFallback?: boolean;
   attribution?: boolean;
   interactive?: boolean;
   center?: [number, number];
@@ -187,7 +189,7 @@ export const HomeMap = memo(function HomeMap({
         animateCamera={animateCamera}
         recenterKey={recenterKey}
         onExplore={onExplore}
-        fallback={<MapFallback userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId}
+        fallback={<MapFallback neutral={neutralFallback} userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId}
           onSelectStop={interactive ? onSelectStop : undefined} />}
       />
     </View>

@@ -116,3 +116,12 @@ test('first run waits for UI before prompting, and other routes do not acquire',
   expect(removes[0]).toHaveBeenCalledTimes(1);
   await view.unmount();
 });
+
+test('a stale initial event from the native watch never becomes the first map center', async () => {
+  const view = await renderHook(() => useHomeLocationAcquisition(true, false));
+  await act(() => callbacks[0](cached(120_000, 12)));
+  expect(view.result.current).toBeUndefined();
+  await act(() => callbacks[0](cached(100, 12)));
+  expect(view.result.current).toEqual([34.5, 31.9]);
+  await view.unmount();
+});

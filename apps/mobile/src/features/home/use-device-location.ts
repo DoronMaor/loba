@@ -3,11 +3,14 @@ import {
   requestForegroundPermissionsAsync, watchPositionAsync,
   type LocationSubscription, type LocationObject,
 } from 'expo-location';
-import { createContext, createElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 type Point = [number, number];
 const LocationContext = createContext<Point | undefined>(undefined);
+export type LocationStatus = 'locating' | 'denied' | 'unavailable';
+const StatusContext = createContext({ status: 'locating' as LocationStatus, retry: () => {} });
+export const useLocationStatus = () => useContext(StatusContext);
 const cachePolicy = { maxAge: 30_000, requiredAccuracy: 75 };
 function usableCachedFix(fix: LocationObject) {
   const age = Date.now() - fix.timestamp;
@@ -20,8 +23,13 @@ function usableCachedFix(fix: LocationObject) {
 export function HomeLocationProvider({ enabled, canPrompt, children }: {
   enabled: boolean; canPrompt: boolean; children: ReactNode;
 }) {
-  const point = useHomeLocationAcquisition(enabled, canPrompt);
-  return createElement(LocationContext.Provider, { value: enabled ? point : undefined }, children);
+  const [status, setStatus] = useState<LocationStatus>('locating');
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt(n => n + 1), []);
+  const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt);
+  return createElement(StatusContext.Provider, {value: {status, retry}},
+    createElement(LocationContext.Provider, { value: enabled ? point : undefined }, children));
+
 }
 
 export function useDeviceLocation(enabled: boolean) {
@@ -29,7 +37,7 @@ export function useDeviceLocation(enabled: boolean) {
   return enabled ? point : undefined;
 }
 
-export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean) {
+export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean, report?: (status: LocationStatus) => void, attempt = 0) {
   const [location, setLocation] = useState<[number, number]>();
   const requested = useRef(false);
   const pending = useRef<ReturnType<typeof requestForegroundPermissionsAsync> | undefined>(undefined);
@@ -55,16 +63,21 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean)
     async function start() {
       if (running) return;
       running = true;
+      report?.('locating');
       const token = ++epoch;
       let live = false;
       let newestTimestamp = -Infinity;
       function publish({ timestamp, coords: { longitude, latitude } }: LocationObject) {
-        if (epoch !== token || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        if (epoch !== token || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return false;
         if (Number.isFinite(timestamp)) {
-          if (timestamp < newestTimestamp) return;
+          // A first watch event may itself be a batched/cached platform fix.
+          if (timestamp < newestTimestamp || Date.now() - timestamp > cachePolicy.maxAge ||
+            timestamp - Date.now() > 5000) return false;
           newestTimestamp = timestamp;
         }
         setLocation(prev => prev?.[0] === longitude && prev[1] === latitude ? prev : [longitude, latitude]);
+        return true;
       }
       try {
         let permission = await getForegroundPermissionsAsync();
@@ -81,7 +94,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean)
           if (pending.current) permission = await pending.current;
         }
         if (epoch !== token) return;
-        if (!permission.granted) { setLocation(undefined); return; }
+        if (!permission.granted) { report?.('denied'); setLocation(undefined); return; }
 
         // A stale, missing or failed cache must never block the live subscription.
         void getLastKnownPositionAsync(cachePolicy).then(fix => {
@@ -89,11 +102,11 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean)
         }).catch(() => {});
         const watch = await watchPositionAsync({
           accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000,
-        }, fix => { live = true; publish(fix); });
+        }, fix => { if (publish(fix)) live = true; });
         if (epoch === token) sub = watch;
         else watch.remove();
       } catch {
-        if (epoch === token) { running = false; setLocation(undefined); }
+        if (epoch === token) { running = false; report?.('unavailable'); setLocation(undefined); }
       }
     }
 
@@ -103,7 +116,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean)
     });
     if (AppState.currentState == null || AppState.currentState === 'active') void start();
     return () => { state.remove(); stop(); };
-  }, [enabled, promptNow]);
+  }, [enabled, promptNow, report, attempt]);
 
   return location;
 }

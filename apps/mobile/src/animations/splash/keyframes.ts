@@ -1,6 +1,6 @@
 export const splashTiming = {
-  holdMs: 360,
-  morphMs: 1080,
+  holdMs: 0,
+  morphMs: 280,
 };
 
 export function getSplashKeyframes(width: number, height: number, top: number) {
