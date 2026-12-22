@@ -51,7 +51,7 @@ const StopMarkers = memo(function StopMarkers({
   zoom: number;
   stops?: OpenFreeMapProps['stops'];
   selectedStopId?: string;
-  onSelect: (id: string) => void;
+  onSelect?: (id: string) => void;
 }) {
   return (
     <>
@@ -59,11 +59,11 @@ const StopMarkers = memo(function StopMarkers({
         <Marker
           key={stop.id}
           lngLat={stop.coordinates}
-          onPress={stop.busLine || stop.guidance ? undefined : () => onSelect(stop.id)}
+          onPress={stop.busLine || stop.guidance || !onSelect ? undefined : () => onSelect(stop.id)}
         >
           <View
             accessible
-            accessibilityRole={stop.busLine || stop.guidance ? 'image' : 'button'}
+            accessibilityRole={stop.busLine || stop.guidance || !onSelect ? 'image' : 'button'}
             accessibilityLabel={mapStopLabel(stop)}
             accessibilityState={stop.busLine || stop.guidance ? undefined : { selected: selectedStopId === stop.id }}
             style={[
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
 });
 
 function NativeMap({
-  library,
+  onRetry, library,
   fallback,
   interactive = true,
   attribution = true,
@@ -190,9 +190,9 @@ function NativeMap({
   animateCamera,
   recenterKey,
   onExplore, onPickerCenter,
-}: OpenFreeMapProps & { library: MapLibre }) {
+}: OpenFreeMapProps & { library: MapLibre; onRetry: () => void }) {
   const { Map, Camera, GeoJSONSource, Layer, Marker } = library;
-  const [status, setStatus] = useState('Loading OpenFreeMapâ€¦');
+  const [status, setStatus] = useState('Loading map…');
   const [markerZoom, setMarkerZoom] = useState(zoom);
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
@@ -218,12 +218,12 @@ function NativeMap({
   }, []);
   useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !paused, move);
   useEffect(() => {
-    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading OpenFreeMapâ€¦'
+    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
       ? 'The map is taking longer than expected.'
       : previous), 10000);
     return () => clearTimeout(timeout);
   }, []);
-  if (failed) return fallback ?? <OpenFreeMapStatus message="OpenFreeMap could not load." />;
+  if (failed) return <>{fallback}<OpenFreeMapStatus message="Map could not load." onRetry={onRetry} /></>;
   const routeLayers = route?.layers.filter((layer) => layer.type === 'line' && layer.source === 'itinerary');
   return (
     <>
@@ -258,20 +258,21 @@ function NativeMap({
           zoom={markerZoom}
           stops={stops}
           selectedStopId={selectedStopId}
-          onSelect={handleStopSelect}
+          onSelect={onSelectStop ? handleStopSelect : undefined}
         />
         {Array.isArray(userLocation) && userLocation.length === 2 && (
           <LocationMarker Marker={Marker} coordinates={userLocation} showHeading={showHeading} paused={paused} />
         )}
       </Map>}
-      {status && !fallback && <OpenFreeMapStatus message={status} />}
+      {status && !fallback && <OpenFreeMapStatus message={status} onRetry={status.startsWith('Loading') ? undefined : onRetry} />}
     </>
   );
 }
 
 export function OpenFreeMap(props: OpenFreeMapProps) {
+  const [attempt, setAttempt] = useState(0);
   const mapLibre = loadMapLibre();
-  const fallback = props.fallback ?? <OpenFreeMapStatus message="MapLibre is unavailable in this installation. You can try OpenFreeMap in your browser." />;
+  const fallback = props.fallback ?? <OpenFreeMapStatus message="Map unavailable on this device." />;
   if (!mapLibre) return fallback;
-  return <MapBoundary fallback={fallback}><NativeMap {...props} library={mapLibre} /></MapBoundary>;
+  return <MapBoundary key={attempt} fallback={fallback}><NativeMap {...props} onRetry={() => setAttempt(n => n+1)} library={mapLibre} /></MapBoundary>;
 }

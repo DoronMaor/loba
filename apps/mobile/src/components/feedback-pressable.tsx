@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
+import { colors } from '@/theme';
 import { useReducedMotion } from '@/animations/motion-preferences';
 
 const MotionPressable = Animated.createAnimatedComponent(Pressable);
@@ -15,9 +16,10 @@ type FeedbackProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle> | ((state: Readonly<{ pressed: boolean; hovered: boolean }>) => StyleProp<ViewStyle>);
 };
 
-export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHoverIn, onHoverOut, ...props }: FeedbackProps) {
+export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHoverIn, onHoverOut, onFocus, onBlur, ...props }: FeedbackProps) {
   const [size, setSize] = useState<keyof typeof feedback>('regular');
   const [pressed, setPressed] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [progress] = useState(() => new Animated.Value(0));
   const reducedMotion = useReducedMotion();
@@ -31,7 +33,7 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
     return () => progress.stopAnimation();
   }, [progress, reducedMotion]);
   function respond(isPressed: boolean) {
-    if (hasStyleFn) setPressed(isPressed);
+    if (hasStyleFn || reducedMotion !== false) setPressed(isPressed);
     progress.stopAnimation();
     if (reducedMotion !== false) return;
     Animated.timing(progress, {
@@ -60,13 +62,17 @@ export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHo
         if (nextSize !== size) setSize(nextSize);
         onLayout?.(event);
       }}
+      onFocus={event => { setFocused(true); onFocus?.(event); }}
+      onBlur={event => { setFocused(false); onBlur?.(event); }}
       onHoverIn={(event) => { if (hasStyleFn) setHovered(true); onHoverIn?.(event); }}
       onHoverOut={(event) => { if (hasStyleFn) setHovered(false); onHoverOut?.(event); }}
       onPressIn={(event) => { respond(true); onPressIn?.(event); }}
       onPressOut={(event) => { respond(false); onPressOut?.(event); }}
       style={[
         base,
-        !hasStyleFn && { opacity },
+        !hasStyleFn && reducedMotion === false && { opacity },
+        reducedMotion !== false && pressed && !props.disabled && { opacity: feedback[size].opacity },
+        focused && !props.disabled && { outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2, outlineColor: colors.inkMuted },
         !props.disabled && typeof transform !== 'string' && { transform: [...(transform ?? []), { scale }] },
       ]}
     />

@@ -34,7 +34,7 @@ function PassingRows({rows}: {rows: TransitDeparture[]}) {
       <View style={styles.wrap}>
         {rows.map((row) => {
           const live = row.status !== 'Scheduled';
-          const label = live ? 'Live' : 'Scheduled';
+          const label = live ? 'Estimated' : 'Scheduled';
           return (
             <View key={row.time} accessible accessibilityLabel={`${row.expected}, ${label}, simulated`}
               style={[styles.time, live && styles.live]}>
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   times: { gap: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingBottom: 12 },
   time: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 8, gap: 3, backgroundColor: colors.surfaceMuted, borderRadius: radii.sm },
-  value: { fontSize: typeSize.body, fontWeight: typeWeight.bold, color: colors.inkMuted, fontVariant: ['tabular-nums'] },
+  value: { fontSize: typeSize.body, fontWeight: typeWeight.bold, color: colors.inkMuted, writingDirection: 'ltr', fontVariant: ['tabular-nums'] },
   source: { fontSize: typeSize.tiny, color: colors.inkMuted, fontWeight: typeWeight.semibold },
   live: { backgroundColor: colors.accentSoft },
   green: { color: colors.accent },

@@ -9,7 +9,7 @@ import { wheelRowHeight, wrapRow, type WheelProps } from './wheel-geometry';
 const overscan = 6;
 const webScroll = { overscrollBehavior: 'contain', overflowAnchor: 'none' } as ViewStyle;
 
-export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: WheelProps) {
+export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHeight = wheelRowHeight }: WheelProps) {
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const initialized = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -26,19 +26,19 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: Whe
     const anchor = row < count || row >= rows - count ? middle + next : row;
     current.current = anchor;
     setCenter(anchor);
-    ref.current?.scrollTo({ y: anchor * wheelRowHeight, animated: false });
+    ref.current?.scrollTo({ y: anchor * rowHeight, animated: false });
     if (next !== value) onChange(next);
   }
 
   function update(y: number) {
-    const row = Math.round(y / wheelRowHeight);
+    const row = Math.round(y / rowHeight);
     if (row !== current.current) {
       current.current = row;
       setCenter(row);
       onChange(wrapRow(row, count));
     }
     clearTimeout(timer.current);
-    if (Math.abs(y - row * wheelRowHeight) > 0.5 || row < count || row >= rows - count) {
+    if (Math.abs(y - row * rowHeight) > 0.5 || row < count || row >= rows - count) {
       timer.current = setTimeout(() => move(row), 100);
     }
   }
@@ -65,14 +65,14 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: Whe
       accessibilityValue={{ min: 0, max: count - 1, now: value, text: String(value).padStart(2, '0') }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={({ nativeEvent }) => move(current.current + (nativeEvent.actionName === 'increment' ? 1 : -1))}
-      style={[styles.wheel, webScroll]}
-      contentContainerStyle={{ height: (rows + 2) * wheelRowHeight }}
+      style={[styles.wheel, {height:rowHeight * 3}, webScroll]}
+      contentContainerStyle={{ height: (rows + 2) * rowHeight }}
       showsVerticalScrollIndicator={false}
       scrollEventThrottle={16}
       onContentSizeChange={() => {
         if (initialized.current) return;
         initialized.current = true;
-        ref.current?.scrollTo({ y: current.current * wheelRowHeight, animated: false });
+        ref.current?.scrollTo({ y: current.current * rowHeight, animated: false });
       }}
       onScroll={({ nativeEvent }) => update(nativeEvent.contentOffset.y)}
     >
@@ -81,7 +81,7 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: Whe
         if (row < 0 || row >= rows) return null;
         return (
           <Text key={row} accessible={false} onPress={() => move(row)}
-            style={[styles.row, { top: (row + 1) * wheelRowHeight }, row === center && styles.selected]}>
+            style={[styles.row, { top: (row + 1) * rowHeight,height:rowHeight,lineHeight:rowHeight }, row === center && styles.selected]}>
             {String(wrapRow(row, count)).padStart(2, '0')}
           </Text>
         );

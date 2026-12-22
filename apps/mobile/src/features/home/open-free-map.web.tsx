@@ -39,13 +39,15 @@ export function OpenFreeMap({
   exploreRef.current = onExplore;
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
+  const interactiveStops = !!onSelectStop;
   const onSelectStopRef = useRef(onSelectStop);
   onSelectStopRef.current = onSelectStop;
   const picker = useRef(onPickerCenter); picker.current = onPickerCenter;
   const camera = useRef({ center, zoom });
   const [stationHosts, setStationHosts] = useState<{ id: string; mode: NonNullable<MapStop['stationMode']>; element: HTMLElement }[]>([]);
   const [markerZoom, setMarkerZoom] = useState(zoom);
-  const [status, setStatus] = useState('Loading mapâ€¦');
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState('Loading map…');
   const reducedMotion = useReducedMotion();
   const track = useRef<LocationTrack | undefined>(undefined);
   const move = useCallback((target: CameraMove, duration: number) => {
@@ -62,7 +64,7 @@ export function OpenFreeMap({
     const markers = stopMarkersRef.current;
     const nextStationHosts: typeof stationHosts = [];
     for (const { stop, diameter, iconSize, line } of layoutMarkers(stops, markerZoom)) {
-      const passive = stop.guidance || stop.busLine;
+      const passive = stop.guidance || stop.busLine || !interactiveStops;
       const el = document.createElement(passive ? 'div' : 'button');
       if (el instanceof HTMLButtonElement) el.type = 'button';
       el.setAttribute('aria-label', mapStopLabel(stop));
@@ -126,7 +128,7 @@ export function OpenFreeMap({
       markers.forEach((marker) => marker.remove());
       markers.clear();
     };
-  }, [stops, status, markerZoom]);
+  }, [stops, status, markerZoom, interactiveStops]);
 
   useEffect(() => {
     if (status) return;
@@ -209,9 +211,9 @@ export function OpenFreeMap({
     let map: import('maplibre-gl').Map | undefined;
     const element = container.current;
     if (!element) return;
-    setStatus('Loading mapâ€¦');
+    setStatus('Loading map…');
     const fail = () => { if (active) setStatus('The map could not load.'); };
-    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading mapâ€¦'
+    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
       ? 'The map is taking longer than expected.'
       : previous), 10000);
     void Promise.all([import('maplibre-gl'), getThemedMapStyle()]).then(([{ Map, Marker }, style]) => {
@@ -244,13 +246,13 @@ export function OpenFreeMap({
       mapRef.current = undefined;
       map?.remove();
     };
-  }, [attribution, interactive]);
+  }, [attribution, interactive, attempt]);
   return (
     <>
       {status && fallback}
       {!status && stationHosts.map(({ id, mode, element }) => createPortal(<StationSign mode={mode} size={32} />, element, id))}
       <div ref={container} style={{ position: 'absolute', inset: 0, opacity: status && fallback ? 0 : 1, pointerEvents: status && fallback ? 'none' : undefined }} />
-      {status && !fallback && <OpenFreeMapStatus message={status} />}
+      {status && (!fallback || !status.startsWith('Loading')) && <OpenFreeMapStatus message={status} onRetry={status.startsWith('Loading') ? undefined : () => setAttempt(n => n+1)} />}
     </>
   );
 }

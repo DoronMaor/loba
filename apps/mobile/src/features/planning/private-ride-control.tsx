@@ -4,6 +4,7 @@ import { I18nManager, PanResponder, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { rideChipTouchSize } from './ride-chip-metrics';
 import { ExpandableRideChip } from './expandable-ride-chip';
 import { useMorph } from '@/animations/use-morph';
 import { confirmSelection } from '@/components/selection-feedback';
@@ -99,7 +100,7 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
         accessible
         tabIndex={enabled ? 0 : -1}
         accessibilityRole="adjustable"
-        accessibilityLabel="Time to reach transit"
+        accessibilityLabel="Time to reach transit" accessibilityHint="Adjust in five-minute steps"
         accessibilityValue={{ min, max, now: minutes, text: `${minutes} minutes` }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => {
@@ -127,7 +128,7 @@ const styles = StyleSheet.create({
   sliderHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'baseline' },
   caption: { ...typography.description, flexShrink: 1 },
   value: { ...typography.body, fontVariant: ['tabular-nums'] },
-  touchTrack: { minHeight: 44, paddingHorizontal: trackInset, justifyContent: 'center' },
+  touchTrack: { minHeight: rideChipTouchSize, paddingHorizontal: trackInset, justifyContent: 'center' },
   track: { height: 4, backgroundColor: colors.controlBorder, borderRadius: radii.pill },
   fill: { height: 4, backgroundColor: colors.dark, borderRadius: radii.pill },
   knob: { position: 'absolute', top: -7, marginStart: -9, width: 18, height: 18, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.dark },

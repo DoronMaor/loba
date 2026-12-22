@@ -1,14 +1,13 @@
+import { ServiceBadge } from '@/components/service-badge';
 import { HomeMap } from '@/features/home/home-map';
-import { AnimatedAppText } from '@/components/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { StyleSheet, Switch, View } from 'react-native';
+import { I18nManager, StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { useMorph } from '@/animations/use-morph';
 import { profileApi } from '@/api/profile';
 import { useRiderProfile } from './use-rider-profile';
 import { transitApi } from '@/api/transit';
@@ -22,8 +21,6 @@ import type { SavedPlaces } from '@/api/saved-place-store';
 
 export function ProfileScreen() {
   const { profile, error, reload } = useRiderProfile();
-  const [notice, setNotice] = useState<string>();
-  const morph = useMorph();
   const [places, setPlaces] = useState<SavedPlaces>();
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -47,7 +44,7 @@ export function ProfileScreen() {
             </View>
             <View style={styles.grow}>
               <Text style={styles.cardTitle}>Your walking pace</Text>
-              <Text style={styles.muted}>Learned from your journeys.</Text>
+              <Text style={styles.muted}>{profile?.walkingPace != null ? 'Learned from your journeys.' : 'No learned pace yet.'}</Text>
               <Text style={styles.green}>{profile?.learning ? 'Personalization active' : 'Personalization off'}</Text>
             </View>
           </View>
@@ -55,6 +52,7 @@ export function ProfileScreen() {
         {error && <Preference label={error + ' Retry'} onPress={reload} />}
         <Preference label="My rides" onPress={() => router.push('/rides')} />
         <Text accessibilityRole="header" style={styles.section}>Your network</Text>
+        <Text style={styles.subtitle}>Saved places · schematic</Text>
         <View style={styles.network}>
           <HomeMap interactive={false} />
           <Svg width="100%" height="100%" viewBox="0 0 340 105" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
@@ -71,21 +69,20 @@ export function ProfileScreen() {
           <View style={styles.grow}>
             <Text style={styles.rowTitle}>Favorite lines</Text>
             <View style={styles.lineRow}>{profile?.favoriteLines.map((line) => (
-              <FeedbackPressable accessibilityRole="button" key={line} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: line } })}>
-                <Text style={[styles.line, { backgroundColor: transitApi.getLine(line)?.color ?? colors.inkMuted }]}>{line}</Text>
+              <FeedbackPressable accessibilityRole="button" key={line} style={{minHeight:44,minWidth:44,justifyContent:'center'}} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: line } })}>
+                <FavoriteBadge id={line} />
               </FeedbackPressable>
             ))}</View>
           </View>
           <View style={styles.grow}><Text style={styles.rowTitle}>Saved stations</Text><Text style={styles.section}>{profile?.favoriteStations.length ?? '—'}</Text></View>
         </View>
         <Text accessibilityRole="header" style={styles.section}>Preferences</Text>
-        <Preference label="Travel needs" value="Accessibility" onPress={() => setNotice('Accessibility preferences are not configured in this preview.')} />
-        <Preference label="Notifications" value="Journey alerts" onPress={() => setNotice('Device notifications are not connected.')} />
-        <Preference label="Language" value="English" onPress={() => setNotice('This preview is in English.')} />
+        <Preference label="Travel needs" value="Not configured" />
+        <Preference label="Notifications" value="Not connected" />
+        <Preference label="Language" value="English" />
         <Preference label="Privacy & data" onPress={() => router.push('/profile/privacy')} />
         <Preference label="Font licenses" onPress={() => router.push('/profile/font-licenses')} />
-        <Preference label="Help & feedback" onPress={() => setNotice('Help and feedback are not connected in this preview.')} />
-        {notice && <AnimatedAppText entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.subtitle}>{notice}</AnimatedAppText>}
+        <Preference label="Help & feedback" value="Not connected" />
     </Screen>
   );
 }
@@ -93,7 +90,12 @@ export function ProfileScreen() {
 export function PrivacyScreen() {
   const { profile, busy, error, save, reload } = useRiderProfile();
   const learning = profile?.learning ?? false;
-  const update = (enabled: boolean) => { void save(() => profileApi.setLearning(enabled)); };
+  const [requested,setRequested] = useState<boolean>();
+  const update = (enabled: boolean) => {
+    setRequested(enabled);
+    void save(() => profileApi.setLearning(enabled));
+  };
+  const retry = () => { if (profile && requested !== undefined) update(requested); else reload(); };
   return (
     <Screen dark showBack={false} header={<><Wordmark size={29} /><BackButton floating={false} dark accessibilityLabel="Go back" fallbackHref="/profile" /></>} contentStyle={styles.container}>
         <View style={styles.shield}>
@@ -111,7 +113,7 @@ export function PrivacyScreen() {
           </View>
           <Text style={styles.muted}>{learning ? 'Journey estimates adapt to your habits over time.' : 'Journey estimates use default walking assumptions.'}</Text>
         </View>
-        {error && <Preference label={error + ' Retry'} onPress={reload} />}
+        {error && <Preference dark label={error + ' Retry'} onPress={retry} />}
         <Text style={styles.muted}>You can change this preference anytime. This preview uses simulated data.</Text>
         <FeedbackPressable accessibilityRole="button" style={styles.continue} onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}>
           <Text style={styles.rowTitle}>Continue</Text>
@@ -120,8 +122,13 @@ export function PrivacyScreen() {
   );
 }
 
-function Preference({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
-  return <FeedbackPressable accessibilityRole="button" onPress={onPress} style={styles.preference}><Text style={[styles.rowTitle, styles.grow]}>{label}</Text>{value && <Text style={styles.subtitle}>{value}</Text>}<Text style={styles.arrow}>›</Text></FeedbackPressable>;
+function FavoriteBadge({id}:{id:string}) {
+  const line=transitApi.getLine(id);
+  return line ? <ServiceBadge mode={line.mode} line={id}/> : <Text style={styles.rowTitle}>{id}</Text>;
+}
+function Preference({ label, value, onPress, dark }: { label: string; value?: string; onPress?: () => void; dark?: boolean }) {
+  if (!onPress) return <View style={styles.preference}><Text style={[styles.rowTitle,styles.grow]}>{label}</Text><Text style={styles.subtitle}>{value}</Text></View>;
+  return <FeedbackPressable accessibilityRole="button" onPress={onPress} style={styles.preference}><Text style={[dark ? styles.rowTitleLight : styles.rowTitle, styles.grow]}>{label}</Text>{value && <Text style={styles.subtitle}>{value}</Text>}<Text style={[styles.arrow,dark && styles.white]}>{I18nManager.isRTL ? '‹' : '›'}</Text></FeedbackPressable>;
 }
 const styles = StyleSheet.create({
   light: { flex: 1, backgroundColor: colors.bg },
@@ -150,7 +157,7 @@ const styles = StyleSheet.create({
   networkStats: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: 18, padding: 16, gap: 12 },
   rowTitle: { fontSize: typeSize.body, color: colors.dark, fontWeight: typeWeight.bold },
   rowTitleLight: { fontSize: typeSize.cardTitle, color: colors.surface, fontWeight: typeWeight.bold },
-  lineRow: { flexDirection: 'row', gap: 5 },
+  lineRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 5 },
   line: { color: colors.surface, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, fontWeight: typeWeight.extrabold },
   preference: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.controlBorder },
   arrow: { fontSize: typeSize.title, color: colors.inkMuted },

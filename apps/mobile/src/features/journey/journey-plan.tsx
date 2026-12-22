@@ -148,7 +148,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
                   <AnimatedAppText
                     key={!preview && entryIndex === currentStepIndex ? 'active:' + entry.action : 'step'}
                     entering={!preview && entryIndex === currentStepIndex && morph.entering ? highlightStep : undefined}
-                    numberOfLines={2} style={[styles.stepTitle, entry.action === 'Get off next' && styles.exitTitle]}>
+                    style={[styles.stepTitle, entry.action === 'Get off next' && styles.exitTitle]}>
                     {compactTitle(entry, busLine)}
                   </AnimatedAppText>
                 </View>
@@ -174,7 +174,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
               </View>
             ))}
             <Text accessibilityLiveRegion="polite" style={styles.meta}>
-              {!preview && index !== currentStepIndex && (index < currentStepIndex ? 'Past · ' : 'Next · ')}{index + 1}/{steps.length} {reduceMotion !== false && (expanded ? '▴' : '▾')}
+              {preview ? 'Preview · ' : index === currentStepIndex ? 'Now · ' : index < currentStepIndex ? 'Past · ' : 'Next · '}{index + 1}/{steps.length} {reduceMotion !== false && (expanded ? '▴' : '▾')}
             </Text>
             {reduceMotion === false && (
               <Animated.View accessible={false} style={chevronStyle}>

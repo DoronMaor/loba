@@ -38,11 +38,11 @@ export function PlanningTop({ children, inline = false, style }: { children: Rea
   return <View style={[styles.top, { top: inline ? undefined : top + 16 }, inline && styles.inlineTop, inline && { marginTop: top + 3 }, style]}>{children}</View>;
 }
 
-export function PlanningButton({ label, onPress, disabled, showNavigationMark }: {
-  label: string; onPress: () => void; disabled?: boolean; showNavigationMark?: boolean;
+export function PlanningButton({ label, onPress, disabled, busy, showNavigationMark }: {
+  label: string; onPress: () => void; disabled?: boolean; busy?: boolean; showNavigationMark?: boolean;
 }) {
   return (
-    <FeedbackPressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+    <FeedbackPressable accessibilityRole="button" onPress={onPress} disabled={disabled} accessibilityState={{ disabled, busy }}
       style={[styles.button, showNavigationMark && styles.navigationButton, disabled && styles.disabledButton]}>
       {showNavigationMark && <RideNavigationMark color={disabled ? colors.inkMuted : colors.brandGreen} />}
       <Text style={[styles.buttonText, disabled && styles.disabledButtonText]}>{label}</Text>

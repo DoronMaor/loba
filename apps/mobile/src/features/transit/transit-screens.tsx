@@ -4,7 +4,7 @@ import { colors } from '@/theme';
 import { BackButton } from '@/components/back-button';
 import { useState, type ReactNode } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useWindowDimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineMap } from './line-map';
@@ -20,16 +20,18 @@ function Screen({ children }: { children: ReactNode }) {
 }
 
 export function Timetable({ rows }: { rows: readonly TransitDeparture[] }) {
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / Math.max(1,fontScale) < 325;
   return <View style={s.section}>
-    <View style={s.between}><Text style={s.caption}>SCHEDULED</Text><Text style={s.caption}>EXPECTED</Text><Text style={s.caption}>STATUS</Text></View>
-    {rows.map((row, index) => <View key={row.time} style={[s.between, s.schedule, index % 2 === 0 && s.soft]}>
-      <Text style={s.secondary}>{row.time}</Text><Text style={s.title}>{row.expected}</Text><Text style={row.status === 'On time' ? s.green : row.status.startsWith('+') ? s.amber : s.secondary}>{row.status}</Text>
+    {!stacked && <View style={s.between}><Text style={s.caption}>SCHEDULED</Text><Text style={s.caption}>EXPECTED</Text><Text style={s.caption}>STATUS</Text></View>}
+    {rows.map((row, index) => <View key={row.line+':'+row.time+':'+index} accessible accessibilityLabel={row.line+', scheduled '+row.time+', expected '+row.expected+', '+row.status} style={[s.between, s.schedule, index % 2 === 0 && s.soft, stacked && {flexDirection:'column',alignItems:'flex-start'}]}>
+      <Text style={s.secondary}>{stacked ? 'Scheduled ' : ''}{row.time}</Text><Text style={s.title}>{stacked ? 'Expected ' : ''}{row.expected}</Text><Text style={row.status === 'On time' ? s.green : row.status.startsWith('+') ? s.amber : s.secondary}>{row.status}</Text>
     </View>)}
   </View>;
 }
 
 function Progress({ stop, total }: { stop: number; total: number }) {
-  return <View style={s.progress}>{Array.from({ length: Math.min(total, 15) }, (_, index) => <View style={[s.tick, index < Math.ceil(stop / total * Math.min(total, 15)) && s.tickActive]} key={index} />)}</View>;
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.progress}>{Array.from({ length: Math.min(total, 15) }, (_, index) => <View style={[s.tick, index < Math.ceil(stop / total * Math.min(total, 15)) && s.tickActive]} key={index} />)}</View>;
 }
 
 export function JourneyScreen() {
@@ -48,7 +50,8 @@ export function JourneyScreen() {
       <LineMap line={line} selectedId={selected ?? line.stops[nextIndex]?.id} />
       <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} style={s.mapButton} />
     </View>
-    <Text style={s.heading}>Trip simulation</Text>
+    <Text accessibilityRole="header" style={s.heading}>Next stop · {vehicle.next}</Text>
+    <Text style={s.secondary}>Trip simulation · Observation age at sampling: {vehicle.observationAgeSeconds} s</Text>
     <Text style={s.secondary}>Vehicle {vehicle.id} · {vehicle.speed} km/h · {nextIndex + 1} of {query.data.stopCount} stops</Text>
     <Progress stop={nextIndex + 1} total={query.data.stopCount} />
     <LineStops line={line} stops={line.stops.slice(Math.max(0, nextIndex - 1))}
@@ -77,5 +80,5 @@ const s = StyleSheet.create({
   soft: { backgroundColor: colors.surfaceMuted },
   progress: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
   tick: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.controlBorder },
-  tickActive: { backgroundColor: colors.accent },
+  tickActive: { backgroundColor: colors.inkMuted },
 });

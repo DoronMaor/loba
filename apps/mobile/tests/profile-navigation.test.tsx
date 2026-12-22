@@ -88,7 +88,12 @@ test('privacy stays disabled until initial load and does not report failed opt-i
   await act(async () => resolve({favoriteLines:[],favoriteStations:[],learning:false,walkingPace:null}));
   await fireEvent(screen.getByLabelText('Personalized learning'),'valueChange',true);
   expect(screen.getByText('Disabled')).toBeTruthy();
-  expect(screen.getByText(/Could not save changes/)).toBeTruthy();
+  const failedRow=screen.getByText(/Could not save changes/);
+  expect(failedRow).toHaveStyle({color:require('@/theme').colors.surface});
+  write.mockResolvedValueOnce({favoriteLines:[],favoriteStations:[],learning:true,walkingPace:null});
+  await fireEvent.press(failedRow);
+  expect(write).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Enabled')).toBeTruthy();
   read.mockRestore(); write.mockRestore();
 });
 
@@ -116,7 +121,7 @@ test('opening Active ride leaves the measured, expanded Home panel intact until 
     await act(async () => { mockRefocus.forEach(fn => fn()); });
     expect(screen.getByTestId('journey-pager')).toBe(pager);
     expect(screen.queryByText('All steps')).toBeNull();
-    expect(screen.getByText('1/' + journey.steps.length + ' ▾')).toBeVisible();
+    expect(screen.getByText('Now · 1/' + journey.steps.length + ' ▾')).toBeVisible();
     mockRide = { status: 'idle' };
     await home.rerender(<HomeScreen />);
     expect(screen.queryByTestId('journey-step-panel')).toBeNull();

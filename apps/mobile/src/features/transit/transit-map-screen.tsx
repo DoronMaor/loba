@@ -37,7 +37,7 @@ export function TransitTabs<T extends string>({ labels, value, select }: { label
   return (
     <View accessibilityRole="tablist" style={styles.tabs}>
       {labels.map((label) => (
-        <SelectionOption key={label} accessibilityRole="tab" selected={value === label} onPress={() => select(label)} style={styles.tab}>
+        <SelectionOption key={label} accessibilityRole="tab" selected={value === label} onPress={() => { if (value !== label) select(label); }} style={styles.tab}>
           {(color) => <Text style={[styles.tabText, { color }]}>{label}</Text>}
         </SelectionOption>
       ))}
@@ -52,6 +52,6 @@ const styles = StyleSheet.create({
   mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${colors.shadow}` },
   sheet: { minHeight: 380, flexGrow: 1, padding: 16, gap: 12, borderTopLeftRadius: 27, borderTopRightRadius: 27, backgroundColor: colors.bg },
   tabs: { flexDirection: 'row', padding: 3, gap: 4, borderRadius: 14, backgroundColor: colors.surfaceMuted },
-  tab: { flex: 1, minHeight: 48, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  tabText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
+  tab: { minWidth: 0, paddingHorizontal: 3, paddingVertical: 4, flex: 1, minHeight: 48, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  tabText: { flexShrink: 1, textAlign: 'center', color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
 });

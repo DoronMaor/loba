@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TripTimePicker } from '../src/features/planning/trip-time-picker';
-import { wheelRowHeight } from '../src/features/planning/wheel-geometry';
+import { Dimensions } from 'react-native';
+import { scaledWheelRow } from '../src/features/planning/wheel-geometry';
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('../src/features/planning/time-wheel', () => jest.requireActual('../src/features/planning/time-wheel.tsx'));
 jest.mock('../src/features/planning/planning-sheet-controls', () =>
@@ -14,6 +15,8 @@ jest.mock('expo-router', () => ({ useFocusEffect: (fn: () => void) => require('r
 jest.mock('@/animations/motion-preferences', () => ({ useReducedMotion: () => true }));
 jest.mock('@/components/back-button', () => ({ BackButton: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+
+const wheelRowHeight = scaledWheelRow(Dimensions.get('window').fontScale);
 
 function Header({ edit, swap, changeTime }: { edit: jest.Mock; swap: jest.Mock; changeTime: jest.Mock }) {
   const [expanded, setExpanded] = useState(false);

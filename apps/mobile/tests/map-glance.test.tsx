@@ -1,0 +1,14 @@
+import {fireEvent, render, screen} from '@testing-library/react-native';
+import {StopPreview} from '@/features/home/stop-preview';
+import {OpenFreeMapStatus} from '@/features/home/open-free-map-status';
+jest.mock('react-native-reanimated',()=>require('./motion-mock'));
+test('the stop and its departure can be read with motion preference unresolved',async()=>{
+ const open=jest.fn(); await render(<StopPreview stop={{id:'s',name:'תחנת רכבת',mode:'train',number:'7',source:'scheduled',departures:[{id:'d',line:'61',destination:'Jerusalem Yitzhak Navon',minutes:3,color:'black'}]}} onOpen={open}/>);
+ expect(screen.getByRole('header',{name:'תחנת רכבת'})).toBeVisible();
+ expect(screen.getByLabelText('Line 61 to Jerusalem Yitzhak Navon, 3 minutes')).toBeVisible();
+ await fireEvent.press(screen.getByRole('button',{name:'View stop: תחנת רכבת'})); expect(open).toHaveBeenCalledTimes(1);
+});
+test('map failure offers local retry, not an outside demo',async()=>{
+ const retry=jest.fn(); await render(<OpenFreeMapStatus message="Map could not load." onRetry={retry}/>);
+ await fireEvent.press(screen.getByRole('button',{name:'Retry map'})); expect(retry).toHaveBeenCalledTimes(1);expect(screen.queryByRole('link')).toBeNull();
+});

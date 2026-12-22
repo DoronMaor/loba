@@ -12,7 +12,7 @@ test('the pager starts at the active step, permits browsing, and returns to the 
   const plan = (index: number, recenterKey = 0) => <JourneyPlan recenterKey={recenterKey} steps={steps} currentStepIndex={index} remainingMinutes={18} />;
   const { rerender } = await render(plan(2));
   await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
-  expect(screen.getByText('3/' + steps.length + ' ▾')).toBeVisible();
+  expect(screen.getByText('Now · 3/' + steps.length + ' ▾')).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Previous' }));
   await rerender(plan(3));
   expect(screen.getByText('Past · 2/' + steps.length + ' ▾')).toBeVisible();
@@ -20,9 +20,9 @@ test('the pager starts at the active step, permits browsing, and returns to the 
   const pager = screen.getByTestId('journey-pager');
   await rerender(plan(3, 1));
   expect(screen.getByTestId('journey-pager')).toBe(pager);
-  expect(screen.getByText('4/' + steps.length + ' ▾')).toBeVisible();
+  expect(screen.getByText('Now · 4/' + steps.length + ' ▾')).toBeVisible();
   await rerender(plan(4, 1));
-  expect(screen.getByText('5/' + steps.length + ' ▾')).toBeVisible();
+  expect(screen.getByText('Now · 5/' + steps.length + ' ▾')).toBeVisible();
 });
 
 test('swiping previews a step and the banner expands into a selectable itinerary', async () => {
@@ -91,7 +91,7 @@ test('recenter keeps the expanded itinerary and measured banner mounted', async 
   await rerender(plan(1));
   expect(screen.getByTestId('journey-itinerary')).toBe(list);
   expect(screen.getByTestId('journey-pager')).toBeVisible();
-  expect(screen.getByText('2/' + steps.length + ' ▴')).toBeVisible();
+  expect(screen.getByText('Now · 2/' + steps.length + ' ▴')).toBeVisible();
 });
 
 test('the exit warning replaces the instruction within the same map card', async () => {
@@ -99,7 +99,7 @@ test('the exit warning replaces the instruction within the same map card', async
   const index = steps.findIndex(step => step.action === 'Enjoy the ride');
   const { rerender } = await render(<JourneyPlan steps={steps} currentStepIndex={index} />);
   await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
-  const position = (index + 1) + '/' + steps.length + ' ▾';
+  const position = 'Now · ' + (index + 1) + '/' + steps.length + ' ▾';
   expect(screen.getByText(position)).toBeVisible();
   const exiting = steps.map((step, i) => i === index ? exitGuidance(step) : step);
   await rerender(<JourneyPlan steps={exiting} currentStepIndex={index} />);

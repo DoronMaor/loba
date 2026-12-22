@@ -16,3 +16,10 @@ test('slow releases are precise and fast flicks glide in either direction', () =
   expect(snapRow(4.2, -2500)).toBeGreaterThan(14);
   expect(snapRow(4.2, 2500)).toBeLessThan(-6);
 });
+
+test('scaled rows retain one detent per gesture at large system type', () => {
+  const {scaledWheelRow} = require('../src/features/planning/wheel-geometry');
+  const row = scaledWheelRow(2);
+  expect(row).toBe(92);
+  expect(Math.abs(snapRow(10, 1000, row) - 10)).toBeLessThan(Math.abs(snapRow(10, 1000) - 10));
+});

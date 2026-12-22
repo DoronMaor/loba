@@ -35,7 +35,7 @@ export function BackButton({
         onPress={handlePress}
         style={[styles.floating, { top: top + 20 }, style]}
       >
-        <Text style={styles.floatingText}>{backGlyph}</Text>
+        <Text accessible={false} allowFontScaling={false} style={styles.floatingText}>{backGlyph}</Text>
       </FeedbackPressable>
     );
   }
@@ -48,7 +48,7 @@ export function BackButton({
       onPress={handlePress}
       style={[styles.inline, style]}
     >
-      <Text style={[styles.inlineText, dark && styles.darkText]}>{backGlyph}</Text>
+      <Text accessible={false} allowFontScaling={false} style={[styles.inlineText, dark && styles.darkText]}>{backGlyph}</Text>
     </FeedbackPressable>
   );
 }
@@ -62,6 +62,7 @@ const styles = StyleSheet.create({
     boxShadow: `0px 4px 12px ${colors.shadowLight}`,
   },
   floatingText: {
+    writingDirection: 'ltr',
     color: colors.ink,
     fontSize: typeSize.display,
     fontWeight: typeWeight.medium,
@@ -76,6 +77,7 @@ const styles = StyleSheet.create({
     paddingEnd: 4,
   },
   inlineText: {
+    writingDirection: 'ltr',
     ...typography.bigTitle,
     fontSize: typeSize.hero,
     lineHeight: 36,

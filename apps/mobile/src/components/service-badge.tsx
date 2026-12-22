@@ -5,16 +5,18 @@ import { transportColors, transportLabels, type TransportMode } from '@/api/tran
 import { Icon } from '@/components/icon';
 import { colors, radii, spacing, typography } from '@/theme';
 
-export function ServiceBadge({ mode, line, variant = 'compact' }: {
-  mode: TransportMode; line: string; variant?: 'compact' | 'heading' | 'guidance';
+export function ServiceBadge({ mode, line, variant = 'compact', decorative = false }: {
+  decorative?: boolean; mode: TransportMode; line: string; variant?: 'compact' | 'heading' | 'guidance';
 }) {
   const heading = variant === 'heading';
   const guidance = variant === 'guidance';
-  return <View style={[styles.badge, heading && styles.heading, guidance && styles.guidance,
+  const label = transportLabels[mode] + ' ' + line;
+  return <View accessible={!decorative} accessibilityLabel={decorative ? undefined : label}
+    accessibilityElementsHidden={decorative} importantForAccessibility={decorative ? 'no-hide-descendants' : 'yes'} style={[styles.badge, heading && styles.heading, guidance && styles.guidance,
     { backgroundColor: transportColors[mode] }, guidance && mode === 'train' && styles.trainOutline]}>
     <Icon name={mode} size={heading ? 20 : guidance ? 18 : 17} color={colors.white} />
     <Text style={[styles.line, heading && typography.cardTitle, guidance && typography.buttonLabel, styles.onColor]}>
-      {guidance ? transportLabels[mode] + ' ' + line : line}
+      {guidance ? label : line}
     </Text>
   </View>;
 }

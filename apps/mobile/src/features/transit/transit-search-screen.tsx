@@ -1,3 +1,4 @@
+import { ServiceBadge } from '@/components/service-badge';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
@@ -29,7 +30,7 @@ const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSea
   return (
     <FeedbackPressable accessibilityRole="button" onPress={() => onOpen(entry)} style={styles.card}>
       {entry.kind === 'lines'
-        ? <View style={[styles.lineIcon, { backgroundColor: entry.color }]}><Text style={styles.lineIconText}>{entry.id}</Text></View>
+        ? <ServiceBadge mode={entry.mode} line={entry.id} />
         : <View style={styles.stationIcon}><StationSign mode={entry.mode} size={25} /></View>}
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>{entry.kind === 'lines' ? entry.from + ' → ' + entry.to : entry.name}</Text>
@@ -115,7 +116,8 @@ export function TransitSearchScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.list}
             renderItem={renderEntry}
-            ListEmptyComponent={<Text style={styles.empty}>{hasQuery ? (results.isPending ? 'Searching…' : 'No matches found.') : kind === 'lines' ? 'No recent lines.' : 'No recent stations.'}</Text>}
+            ListHeaderComponent={hasQuery && results.isError ? <FeedbackPressable accessibilityRole="button" onPress={() => void results.refetch()} style={styles.card}><Text style={styles.rowTitle}>Couldn’t load results. Retry</Text></FeedbackPressable> : null}
+            ListEmptyComponent={hasQuery && results.isError ? null : <Text style={styles.empty}>{hasQuery ? (results.isPending ? 'Searching…' : 'No matches found.') : kind === 'lines' ? 'No recent lines.' : 'No recent stations.'}</Text>}
           />
         </View>
     </Screen>

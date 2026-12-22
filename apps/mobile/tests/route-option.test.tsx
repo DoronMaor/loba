@@ -8,7 +8,9 @@ test('a direct route shows its bus and opens from the entire card', async () => 
   const select = jest.fn();
   await render(<RouteOption route={direct} onSelect={select} />);
   expect(screen.getByText(/No transfers/)).toBeVisible();
-  expect(screen.getByText('51')).toBeVisible();
+  expect(screen.getByText('51', {includeHiddenElements: true})).toBeTruthy();
+  expect(screen.getByRole('button', {name: /Bus 51/})).toBeVisible();
+  expect(screen.queryByLabelText('Bus 51')).toBeNull();
   await fireEvent.press(screen.getByText('42 min'));
   expect(select).toHaveBeenCalledTimes(1);
 });
@@ -44,4 +46,13 @@ test('time comparisons use the recommended route only when available', async () 
   expect(screen.getByText('8 min longer')).toBeVisible();
   await rerender(<RouteOption route={fastest} />);
   expect(screen.queryByText('5 min faster')).toBeNull();
+});
+
+test('rail-first boarding and delay copy follows the service, not the bus fixture', async () => {
+  const {routes} = await listPreviewRoutes('azrieli', {});
+  const route = routes[0];
+  const legs = route.legs.map(leg => leg.kind === 'bus' ? {...leg, kind:'train' as const} : leg);
+  await render(<RouteOption route={{...route,legs}} />);
+  expect(screen.getByText(/^Train at /)).toBeVisible();
+  expect(screen.queryByText(/next bus|this bus/i)).toBeNull();
 });

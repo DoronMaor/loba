@@ -7,7 +7,7 @@ import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, currentMinute, dayLabel, parseTime, type TripTime } from '@/api/trip-time';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { wheelRowHeight } from './wheel-geometry';
+import { scaledWheelRow } from './wheel-geometry';
 import { TimeWheel } from './time-wheel';
 import { SheetScroll } from './planning-sheet-controls';
 import { PlanningSheet } from './planning-sheet';
@@ -48,6 +48,7 @@ const TimeForm = memo(function TimeForm({ schedule, stage, dismiss }: {
   stage: (value?: TripTime) => void;
   dismiss: () => void;
 }) {
+  const rowHeight = scaledWheelRow(useWindowDimensions().fontScale);
   const { bottom } = useSafeAreaInsets();
   const [now] = useState(currentMinute);
   const initial = new Date(Math.max(now, schedule?.at ?? now));
@@ -89,10 +90,10 @@ const TimeForm = memo(function TimeForm({ schedule, stage, dismiss }: {
         })}
       </View>
       <View style={styles.clock}>
-        <View pointerEvents="none" style={styles.selection} />
-        <TimeWheel label="Hours" value={hours} onChange={changeHours} />
+        <View pointerEvents="none" style={[styles.selection, {top:rowHeight,height:rowHeight}]} />
+        <TimeWheel rowHeight={rowHeight} label="Hours" value={hours} onChange={changeHours} />
         <Text style={styles.heading}>:</Text>
-        <TimeWheel label="Minutes" value={minutes} onChange={changeMinutes} />
+        <TimeWheel rowHeight={rowHeight} label="Minutes" value={minutes} onChange={changeMinutes} />
       </View>
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <PlanningButton label="Apply" onPress={apply} />
@@ -114,6 +115,6 @@ const styles = StyleSheet.create({
   day: { flexBasis: '22%', flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: radii.sm, backgroundColor: colors.surface },
   date: { fontSize: typeSize.label, fontWeight: typeWeight.semibold, color: colors.ink },
   clock: { flexDirection: 'row', direction: 'ltr', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  selection: { position: 'absolute', top: wheelRowHeight, height: wheelRowHeight, width: 216, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
+  selection: { position: 'absolute', width: 216, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
   error: { color: colors.danger, textAlign: 'center' },
 });

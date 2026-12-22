@@ -48,7 +48,7 @@ test('a stop expands in place and the menu opens departures for that stop', asyn
   await screen.findByRole("button", { name: /^Central Station,/ });
   await press(/^Central Station,/);
   expect(router.push).not.toHaveBeenCalled();
-  expect(screen.getAllByText('Live')).toHaveLength(1);
+  expect(screen.getAllByText('Estimated')).toHaveLength(1);
   expect(screen.getAllByText('Scheduled')).toHaveLength(3);
   await press(/^Geha Junction,/);
   expect(screen.queryByLabelText('Options for Central Station')).toBeNull();
@@ -64,7 +64,7 @@ test('reversing clears the preview and station details retain direction', async 
   await press(/^Central Station,/);
   await press('Reverse direction');
   await screen.findByRole('button', {name: /^Central Station,/});
-  expect(screen.queryByText('Live')).toBeNull();
+  expect(screen.queryByText('Estimated')).toBeNull();
   await press(/^Central Station,/);
   expect(screen.getAllByText('Scheduled')).toHaveLength(4);
   await press('Options for Central Station');
@@ -236,7 +236,7 @@ test('a planned stop timetable uses the occurrence even without a catalog statio
 test.each([true,false])('vehicle Back uses the caller, and only replaces Home without history (%p)', async history => {
   jest.mocked(router.canGoBack).mockReturnValue(history);
   await render(<JourneyScreen />, {wrapper:ApiQueryProvider});
-  await screen.findByText('Trip simulation');
+  await screen.findByText(/Trip simulation · Observation age at sampling:/);
   await press('Back');
   if (history) {expect(router.back).toHaveBeenCalledTimes(1);expect(router.replace).not.toHaveBeenCalled();}
   else {expect(router.replace).toHaveBeenCalledWith('/');expect(router.back).not.toHaveBeenCalled();}

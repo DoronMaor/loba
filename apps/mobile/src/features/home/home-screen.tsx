@@ -1,10 +1,11 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { confirmSelection, playHaptic } from '@/components/selection-feedback';
+import { playHaptic } from '@/components/selection-feedback';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, Platform, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { restoreMapFocus } from './restore-map-focus';
+import { AppState, type HostInstance, Linking, Platform, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,6 +72,12 @@ export function HomeScreen() {
   const sampleOffsetX = mapPoint ? sampleMapPoint.x - mapPoint.x : Infinity;
   const sampleOffsetY = mapPoint ? sampleMapPoint.y - mapPoint.y : Infinity;
   const sampleAreaVisible = Math.abs(sampleOffsetX) < width && Math.abs(sampleOffsetY) < height;
+  const newRideOpener = useRef<number | HostInstance | null>(null);
+  useEffect(() => () => { newRideOpener.current = null; }, []);
+  const dismissNewRide = useCallback(() => {
+    setRideSheetOpen(false);
+    restoreMapFocus(() => newRideOpener.current);
+  }, []);
   const closeRideSheet = useCallback(() => setRideSheetOpen(false), []);
   const [selectedStopId, setSelectedStopId] = useState<string>();
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
@@ -158,7 +165,7 @@ export function HomeScreen() {
 
   function resumeRide() {
     if (resumedFromMap.current) return;
-    playHaptic('light');
+
     resumedFromMap.current = true;
     activeJourney.setMode(status === 'disrupted' ? 'updates' : 'zen');
     router.push('/journey');
@@ -178,7 +185,7 @@ export function HomeScreen() {
   }
 
   const handleSelectStop = useCallback((id: string) => {
-    confirmSelection();
+
     setSelectedStopId((previous) => previous === id ? undefined : id);
   }, []);
   const handleMapPress = useCallback(() => {
@@ -259,7 +266,7 @@ export function HomeScreen() {
         )}
         {!selectedStop && (
           <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { right: 15 + insets.right, bottom: hasActiveRide ? mapBottom - 38 : insets.bottom + (height < 600 ? 132 : 206) }]}>
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? 'Back to current step' : hasActiveRide ? 'Show whole route' : location ? 'Center on your location' : locationStatus === 'denied' ? 'Enable location' : 'Center map'} onPress={recenter} style={[styles.round, browsing && styles.follow]}>
+            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? 'Back to current step' : hasActiveRide ? 'Show whole route' : location ? 'Center on your location' : locationStatus === 'denied' ? 'Enable location' : 'Center map'} accessibilityHint={!location && !hasActiveRide ? (locationStatus === 'denied' ? 'Manage location access for Loba.' : 'Try getting your current location again.') : undefined} onPress={recenter} style={[styles.round, browsing && styles.follow]}>
               <Icon name="locate" size={28} color={browsing ? colors.white : colors.ink} />
             </FeedbackPressable>
           </Animated.View>
@@ -302,7 +309,6 @@ export function HomeScreen() {
                   return;
                 }
                 setConfirmEndRide(false);
-                playHaptic('light');
                 activeJourney.endJourney();
               } : () => open('Profile')}
               style={[styles.action, hasActiveRide && styles.rideSideAction]}
@@ -317,9 +323,9 @@ export function HomeScreen() {
             <FeedbackPressable testID={hasActiveRide ? 'home-active-ride' : 'home-new-ride'} accessibilityRole="button"
               accessibilityLabel={arrival ? `Arrived at ${arrival.destination}. New ride` : undefined}
               accessibilityLiveRegion="polite"
-              onPress={hasActiveRide ? resumeRide : () => {
+              onPress={hasActiveRide ? resumeRide : event => {
+              newRideOpener.current = event?.currentTarget ?? null;
               if (arrival) dismissArrival();
-              playHaptic('light');
               setSelectedStopId(undefined);
               setRideSheetOpen(true);
             }} style={styles.action}>
@@ -353,7 +359,7 @@ export function HomeScreen() {
         </View>
       </View>
 
-      {!showSplash && showRideSheet && <NewRideSheet height={height} onDismiss={closeRideSheet} />}
+      {!showSplash && showRideSheet && <NewRideSheet height={height} onDismiss={dismissNewRide} />}
       {showSplash && <Splash width={screenWidth} height={height} top={top} onFinish={finishSplash} />}
     </View>
   );
@@ -371,7 +377,7 @@ const styles = StyleSheet.create({
   feedDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
   warningDot: { backgroundColor: colors.warning },
   feedText: { flexShrink: 1, fontSize: typeSize.hint, fontWeight: typeWeight.semibold, color: colors.ink },
-  follow: { backgroundColor: colors.accent },
+  follow: { backgroundColor: colors.ink },
   recenter: { position: 'absolute' },
   previewPosition: { position: 'absolute', left: 0, right: 0 },
   bottomFade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
@@ -384,10 +390,10 @@ const styles = StyleSheet.create({
   rideSideAction: { width: '30%', maxWidth: 100 },
   confirmEndCircle: { backgroundColor: colors.danger },
   confirmEndLabel: { color: colors.danger, fontSize: typeSize.description, textAlign: 'center' },
-  actionLabel: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: colors.dark },
+  actionLabel: { textAlign: 'center', maxWidth: '100%', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.surface, fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: colors.dark },
   stop: { position: 'absolute', width: 25, height: 25, marginLeft: -12.5, marginTop: -12.5, justifyContent: 'center', alignItems: 'center' },
   stopSelected: { backgroundColor: colors.accentSoft, borderRadius: 15, boxShadow: `0px 0px 0px 4px ${colors.halo}` },
-  attribution: { position: 'absolute', flexDirection: 'row', gap: 6 },
+  attribution: { position: 'absolute', maxWidth: '95%', flexWrap: 'wrap', flexDirection: 'row', gap: 6, paddingHorizontal: 5, borderRadius: 5, backgroundColor: colors.surface },
   credit: { color: colors.dark, fontSize: typeSize.micro, fontWeight: typeWeight.medium },
   activeRideBannerWrap: { position: 'absolute', zIndex: 4 },
   activeRideBanner: {

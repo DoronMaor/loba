@@ -14,8 +14,10 @@ export function useSheetKeyboard(scope: RefObject<ComponentRef<typeof View> | nu
       node.tabIndex >= 0 && !node.matches(':disabled, [aria-disabled="true"]') && node.getClientRects().length > 0,
     );
     const frame = requestAnimationFrame(() => {
-      const close = controls().find((node) => node.getAttribute('aria-label') === 'Close new ride');
-      (close ?? controls()[0])?.focus();
+      if (panel.contains(document.activeElement) && document.activeElement?.matches('input,textarea')) return;
+      const heading = panel.querySelector<HTMLElement>('[role=heading],h1,h2,h3');
+      if (heading) heading.tabIndex = -1;
+      (heading ?? controls()[0])?.focus({preventScroll: true});
     });
 
     function onKeyDown(event: KeyboardEvent) {

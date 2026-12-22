@@ -23,7 +23,7 @@ export function Wordmark({ size = 29, onReady }: { size?: number; onReady?: () =
 
 export function BrandBadge({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
-    <View accessible accessibilityLabel="loba" style={[styles.badge, style]}>
+    <View style={[styles.badge, style]}>
       <Wordmark />
     </View>
   );

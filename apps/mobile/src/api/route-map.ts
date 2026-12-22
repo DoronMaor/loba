@@ -80,12 +80,12 @@ export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] 
       { id: 'streets', type: 'line', source: 'streets', paint: { 'line-color': colors.surface, 'line-width': 7 } },
       {
         id: 'route-outline', type: 'line', source: 'itinerary',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['==', ['get', 'muted'], true], 0, 1] },
         paint: { 'line-width': ['get', 'outlineWidth'], 'line-color': colors.surface },
       },
       {
         id: 'route', type: 'line', source: 'itinerary',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['==', ['get', 'muted'], true], 0, 1] },
         paint: {
           'line-width': ['get', 'width'],
           'line-color': ['get', 'color'],

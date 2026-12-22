@@ -15,8 +15,8 @@ const NumberText = Animated.createAnimatedComponent(TextInput);
 const slots = [-2, -1, 0, 1, 2];
 
 // Recycle five numbers around the center. Motion and label changes stay on the UI thread.
-function WheelSlot({ slot, initial, count, position }: {
-  slot: number; initial: number; count: number; position: SharedValue<number>;
+function WheelSlot({ slot, initial, count, position, rowHeight }: {
+  rowHeight:number; slot: number; initial: number; count: number; position: SharedValue<number>;
 }) {
   const inputFace = useInputTypeface("", styles.number);
   const props = useAnimatedProps(() => {
@@ -29,17 +29,17 @@ function WheelSlot({ slot, initial, count, position }: {
     const focus = Math.max(0, 1 - Math.abs(distance));
     return {
       opacity: 0.64 + 0.36 * focus,
-      transform: [{ translateY: distance * wheelRowHeight }, { scale: 0.76 + 0.24 * focus }],
+      transform: [{ translateY: distance * rowHeight }, { scale: 0.76 + 0.24 * focus }],
     };
   });
   return (
-    <NumberText accessible={false} editable={false} caretHidden maxFontSizeMultiplier={1.3}
+    <NumberText accessible={false} editable={false} caretHidden
       defaultValue={String(wrapRow(initial + slot, count)).padStart(2, '0')}
-      animatedProps={props} style={[styles.number, inputFace, style]} />
+      animatedProps={props} style={[styles.number, {top:rowHeight,height:rowHeight}, inputFace, style]} />
   );
 }
 
-export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: WheelProps) {
+export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHeight = wheelRowHeight }: WheelProps) {
   const count = label === 'Hours' ? 24 : 60;
   const initial = useRef(value).current;
   const position = useSharedValue(value);
@@ -61,16 +61,16 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: Whe
         origin.value = position.value;
       })
       .onUpdate(event => {
-        position.value = origin.value - event.translationY / wheelRowHeight;
+        position.value = origin.value - event.translationY / rowHeight;
       })
       .onEnd((event, success) => {
-        settle(snapRow(position.value, success ? event.velocityY : 0));
+        settle(snapRow(position.value, success ? event.velocityY : 0, rowHeight));
       });
     const tap = Gesture.Tap().onEnd((event, success) => {
-      if (success) settle(Math.round(position.value) + Math.floor(event.y / wheelRowHeight) - 1);
+      if (success) settle(Math.round(position.value) + Math.floor(event.y / rowHeight) - 1);
     });
     return Gesture.Exclusive(pan, tap);
-  }, [position, origin, count, onChange]);
+  }, [position, origin, count, onChange, rowHeight]);
 
   return (
     <GestureDetector gesture={gesture}>
@@ -82,9 +82,9 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: Whe
           position.value = next;
           onChange(next);
         }}
-        style={styles.wheel}>
+        style={[styles.wheel, {height:rowHeight * 3}]}>
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-          {slots.map(slot => <WheelSlot key={slot} slot={slot} initial={initial} count={count} position={position} />)}
+          {slots.map(slot => <WheelSlot rowHeight={rowHeight} key={slot} slot={slot} initial={initial} count={count} position={position} />)}
         </View>
       </View>
     </GestureDetector>

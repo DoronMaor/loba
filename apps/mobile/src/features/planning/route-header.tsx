@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Svg, { Line } from 'react-native-svg';
 import { clock, dayLabel, type TripTime } from '@/api/trip-time';
@@ -41,6 +41,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
       rotation.value = 0;
     }
     swap();
+    AccessibilityInfo.announceForAccessibility(`Swapped. From ${destination}. To ${origin}.`);
   }
 
   return (

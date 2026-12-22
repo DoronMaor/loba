@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { restoreMapFocus } from '../home/restore-map-focus';
+import type { ComponentRef } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { PreviewRoute } from '@/api/planning';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +24,12 @@ export function JourneyMapPreview({ route, origin, destination }: {
 }) {
   const [size, setSize] = useState<{ width: number; height: number }>();
   const [expanded, setExpanded] = useState(false);
+  const opener = useRef<ComponentRef<typeof Pressable>>(null);
+  const restoreFocus = useCallback(() => restoreMapFocus(() => opener.current), []);
+  const close = useCallback(() => {
+    setExpanded(false);
+    if (Platform.OS !== 'ios') restoreFocus();
+  }, [restoreFocus]);
   const reducedMotion = useReducedMotion();
   const steps = useMemo(() => buildJourneySteps(route, { origin, destination: { name: destination } }),
     [route, origin, destination]);
@@ -30,22 +38,22 @@ export function JourneyMapPreview({ route, origin, destination }: {
 
   return (
     <>
-      <View testID="inline-route-map-frame" style={StyleSheet.absoluteFill} onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+      <View accessibilityElementsHidden={expanded} importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'} testID="inline-route-map-frame" style={StyleSheet.absoluteFill} onLayout={({ nativeEvent: { layout: { width, height } } }) => {
         if (width && height && (width !== size?.width || height !== size.height)) setSize({ width, height });
       }}>
         {map && (expanded ? <MapFallback center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} /> :
           <HomeMap interactive={false} center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />)}
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Expand route map"
-          onPress={() => setExpanded(true)} style={styles.expand}>
+        <Pressable ref={opener} accessibilityRole="button" accessibilityLabel="Expand route map"
+          onPress={() => setExpanded(true)} style={({pressed}) => [styles.expand, pressed && {opacity:0.8}]}>
           <View style={styles.circle}><Icon name="expand" size={22} /></View>
-        </FeedbackPressable>
+        </Pressable>
       </View>
       {/* Keep the lightweight host mounted for the native dismiss transition. The
           expensive body mounts only while the host presents; the covered inline map sleeps. */}
       <Modal visible={expanded} presentationStyle="fullScreen"
         animationType={reducedMotion === false ? 'slide' : 'none'}
-        onRequestClose={() => setExpanded(false)} statusBarTranslucent>
-        <FullScreenRoute steps={steps} origin={origin} visible={expanded} close={() => setExpanded(false)} />
+        onDismiss={Platform.OS === 'ios' ? restoreFocus : undefined} onRequestClose={close} statusBarTranslucent>
+        <FullScreenRoute steps={steps} origin={origin} visible={expanded} close={close} />
       </Modal>
     </>
   );

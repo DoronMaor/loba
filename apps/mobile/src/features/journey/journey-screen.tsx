@@ -127,10 +127,10 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
   const info = scenario.disruptions[disruptionIndex];
 
   const statusText = feedStatus === 'scheduled'
-    ? 'Scheduled fallback · Feed offline'
+    ? 'Scheduled times'
     : feedStatus === 'stale'
       ? 'Stale prediction · Using last observation'
-      : acknowledgedUpdate ?? (feedStatus === 'simulated' ? 'Simulated tracking' : 'Everything on track');
+      : acknowledgedUpdate ?? (feedStatus === 'simulated' ? 'Simulated tracking' : 'Live tracking');
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -146,7 +146,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
         {mode === 'zen' && (
           <View style={styles.modeSection}>
             <View style={styles.center}>
-              <Text accessibilityLiveRegion="polite" style={[styles.status, feedStatus !== 'live' && styles.warning]}>●  {statusText}</Text>
+              <Text accessibilityLiveRegion="polite" style={[styles.status, feedStatus === 'stale' ? styles.warning : feedStatus !== 'live' && styles.neutral]}>●  {statusText}</Text>
               <RideRing size={ringSize} progress={progress} color={accent}>
                 <Icon name={symbol} size={ringSize / 3} color={colors.white} />
               </RideRing>
@@ -231,6 +231,7 @@ const styles = StyleSheet.create({
   time: { ...typography.cardTitle, fontVariant: ['tabular-nums'], color: colors.white },
   meta: { ...typography.description, color: colors.onDarkMuted },
   status: { ...typography.description, fontWeight: typeWeight.semibold, color: green, textAlign: 'center' },
+  neutral: { color: colors.onDarkMuted },
   warning: { color: colors.warningBright },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   instructions: { alignItems: 'center', gap: spacing.xs },

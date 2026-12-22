@@ -79,7 +79,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
   const segments = route?.sources.itinerary.data.features.map(({ properties, geometry }) => ({
     d: 'M' + geometry.coordinates.map((point) => project(point).join(' ')).join(' L'),
     ...properties,
-  }));
+  })).sort((a,b) => Number(b.muted) - Number(a.muted));
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
@@ -118,7 +118,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
         if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
         const selected = selectedStopId === entry.id;
         return (
-          <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={mapStopLabel(entry)}
+          <Pressable key={entry.id} accessibilityRole={onSelectStop ? "button" : "image"} accessibilityLabel={mapStopLabel(entry)}
             accessibilityState={{ selected }} onPress={onSelectStop ? () => onSelectStop(entry.id) : undefined}
             style={[fallbackStyles.station, { left: x - 22, top: y - 22 },
               selected && fallbackStyles.selected]}>

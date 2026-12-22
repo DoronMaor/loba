@@ -60,14 +60,14 @@ test('the preview reuses journey navigation and closes back to the itinerary', a
   await press('Expand route map');
   await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360, height: 83 } } });
   await press('Next');
-  expect(screen.getByText(/^2\//)).toBeVisible();
+  expect(screen.getByText(/^Preview · 2\//)).toBeVisible();
   await press('All steps');
   expect(screen.getByTestId('journey-itinerary')).toBeVisible();
   expect(screen.queryByText('Now')).toBeNull();
   await fireEvent.press(screen.getByTestId('journey-row-3'));
-  expect(screen.getByText(/^4\//)).toBeVisible();
+  expect(screen.getByText(/^Preview · 4\//)).toBeVisible();
   await press('Show whole route');
-  expect(screen.getByText(/^4\//)).toBeVisible();
+  expect(screen.getByText(/^Preview · 4\//)).toBeVisible();
   await press('Close route map');
   expect(screen.queryByTestId('journey-step-panel')).toBeNull();
   expect(screen.getByRole('button', { name: 'Expand route map' })).toBeVisible();

@@ -1,10 +1,11 @@
+import type { TransportMode } from './transport-mode';
 import { createSavedPlaceStore } from './saved-place-store';
 import { savedPlaceStorage } from './saved-place-storage';
 
 import { findPin, makePin, validPoint, type Point } from './map-pins';
 import { reverseAddress } from './reverse-address';
 import { rehovotStopCoords } from './mock-stop-coordinates';
-export interface Place { id: string; name: string; detail: string; coordinates?: [number, number] }
+export interface Place { kind?: 'place' | 'address' | 'station'; mode?: TransportMode; id: string; name: string; detail: string; coordinates?: [number, number] }
 export interface Trip { id: string; destination: Place; minutes: number; line: string; origin: string; originPlace?: Place; stops: string[] }
 
 const currentLocation: Readonly<Place> = { id: 'current-location', name: 'Current location', detail: '' };
@@ -12,10 +13,10 @@ const currentLocation: Readonly<Place> = { id: 'current-location', name: 'Curren
 const catalog: readonly Place[] = [
   { id: 'azrieli', name: 'Rehovot Mall', detail: 'Bilu St. 2, Rehovot' },
   { id: 'sarona', name: 'Weizmann Institute', detail: 'Herzl St. 234, Rehovot' },
-  { id: 'savidor', name: 'Rehovot Train Station', detail: 'Yitzhak Rabin Blvd., Rehovot' },
+  { id: 'savidor', kind: 'station', mode: 'train', name: 'Rehovot Train Station', detail: 'Yitzhak Rabin Blvd., Rehovot' },
   { id: 'dizengoff', name: 'Lev HaMoshava', detail: 'Herzl St. 158, Rehovot' },
-  { id: 'rothschild', name: 'Herzl St.', detail: 'Rehovot Center' },
-  { id: 'haarbaa', name: 'Mada St. 10', detail: 'Science Park, Rehovot' },
+  { id: 'rothschild', kind: 'address', name: 'Herzl St.', detail: 'Rehovot Center' },
+  { id: 'haarbaa', kind: 'address', name: 'Mada St. 10', detail: 'Science Park, Rehovot' },
 ];
 
 const places = catalog.map(place => ({...place, coordinates: rehovotStopCoords[place.name]}));

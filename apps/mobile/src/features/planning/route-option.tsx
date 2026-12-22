@@ -37,15 +37,16 @@ export function RouteOption({ route, baseline, arriveBy, selected, onSelect }: {
   const difference = baseline === undefined ? 0 : route.minutes - baseline;
   const comparison = difference ? `${Math.abs(difference)} min ${difference > 0 ? 'longer' : 'faster'}` : '';
   const access = route.pickupMinutes + route.walkMinutes;
-  const tight = route.nextBusMinutes < access;
-  const bus = route.legs.find((leg) => leg.kind === 'bus');
-  const boarding = bus && 'boardAt' in bus ? 'Bus at ' + bus.boardAt : 'Bus in ' + route.nextBusMinutes + ' min';
+  const first = route.legs.find((leg) => 'line' in leg);
+  const tight = !!first && route.nextBusMinutes < access;
+  const mode = first && transportLabels[first.kind];
+  const boarding = first ? mode + ' at ' + first.boardAt : '';
   const price = fareLabel(route.fare);
   const transfers = route.transferLine ? '1 transfer' : 'No transfers';
   const steps = route.legs.filter((leg) => leg.kind !== 'transfer');
   const warning = tight
-    ? `Needs ${access} min to reach the stop. Next bus adds ${route.missedBusDelayMinutes} min.`
-    : !onSelect ? `Miss this bus? Arrive ${route.missedBusDelayMinutes} min later.` : '';
+    ? `Needs ${access} min to reach the stop. Next ${mode?.toLowerCase()} adds ${route.missedBusDelayMinutes} min.`
+    : !onSelect && first ? `Miss this ${mode?.toLowerCase()}? Arrive ${route.missedBusDelayMinutes} min later.` : '';
   const summary = (
     <>
       <View style={styles.row}>
@@ -68,7 +69,7 @@ export function RouteOption({ route, baseline, arriveBy, selected, onSelect }: {
           <View key={index} style={styles.step}>
             {index > 0 && <Text style={styles.separator}>{I18nManager.isRTL ? '‹' : '›'}</Text>}
             {'line' in leg ? (
-              <ServiceBadge mode={leg.kind} line={leg.line} />
+              <ServiceBadge decorative={!!onSelect} mode={leg.kind} line={leg.line} />
             ) : leg.kind === 'private' ? (
               <Text style={styles.note}>{index === 0 ? 'Pickup' : 'Drop-off'} {leg.duration} min</Text>
             ) : (

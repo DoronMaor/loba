@@ -25,3 +25,15 @@ test.each([
   expect(screen.getByRole('header',{name:'Results'})).toBeVisible();
   expect(screen.getByRole('tab',{name:kind,selected:true})).toBeVisible();
 });
+
+test('failed transit search offers retry without clearing the query',async()=>{
+  const {transitApi}=require('@/api/transit');
+  const failed=jest.spyOn(transitApi,'search').mockImplementationOnce(()=>{throw new Error('offline')});
+  try {
+    await render(<TransitSearchScreen/>,{wrapper:ApiQueryProvider});
+    await fireEvent.changeText(screen.getByLabelText('Line number or destination'),'51');
+    await fireEvent.press(await screen.findByText('Couldn’t load results. Retry'));
+    expect(await screen.findByText('Petah Tikva → Tel Aviv')).toBeVisible();
+    expect(screen.getByLabelText('Line number or destination').props.value).toBe('51');
+  } finally {failed.mockRestore();}
+});

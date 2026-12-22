@@ -20,7 +20,7 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
   endpoint: 'start' | 'board' | 'exit' | 'end';
 }) {
   return (
-    <View accessible style={styles.row}>
+    <View accessible accessibilityLabel={`${action} ${name}, ${time}`} style={styles.row}>
       <View style={styles.track}>
         {endpoint !== 'start' && <View style={[styles.before, endpoint === 'exit' && { backgroundColor: color }]} />}
         {endpoint !== 'end' && <View style={[styles.after, endpoint === 'board' && { backgroundColor: color }]} />}
@@ -67,7 +67,7 @@ function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
 function Connection({ leg }: { leg: Exclude<RouteLeg, Transit> }) {
   const transfer = leg.kind === 'transfer';
   return (
-    <View style={styles.row}>
+    <View accessible accessibilityLabel={leg.label} style={styles.row}>
       <View style={styles.track}><View style={styles.line} /></View>
       <View style={[styles.connection, transfer && styles.transfer]}>
         {leg.kind !== 'private' && <Icon name="walk" size={18} color={transfer ? colors.accent : colors.inkMuted} />}
@@ -84,7 +84,9 @@ export function RouteItinerary({ origin, destination, route }: {
 }) {
   const overnight = new Date(route.departure).toDateString() !== new Date(route.arrival).toDateString();
   const access = route.pickupMinutes + route.walkMinutes;
-  const tight = access > route.nextBusMinutes;
+  const first = route.legs.find(leg => 'line' in leg);
+  const mode = first && transportLabels[first.kind].toLowerCase();
+  const tight = !!first && access > route.nextBusMinutes;
   return (
     <>
       <View style={styles.map}>
@@ -97,7 +99,7 @@ export function RouteItinerary({ origin, destination, route }: {
           <Text style={styles.duration}>{route.minutes} min</Text>
           <Text style={styles.arrival}>Arrive {overnight ? dayLabel(route.arrival) + ' at ' : ''}{route.arrivalAt}</Text>
         </View>
-        {tight && <Text style={styles.warning}>Allow {access} min to reach the stop. The bus leaves {route.nextBusMinutes} min after you start.</Text>}
+        {tight && <Text style={styles.warning}>Allow {access} min to reach the stop. The {mode} leaves {route.nextBusMinutes} min after you start.</Text>}
         <View style={styles.timeline}>
           <Stop endpoint="start" action="Leave" name={origin} time={route.departuresAt} />
           {route.legs.map((leg, index) => 'line' in leg
@@ -105,7 +107,7 @@ export function RouteItinerary({ origin, destination, route }: {
             : <Connection key={index} leg={leg} />)}
           <Stop endpoint="end" action={overnight ? 'Arrive · ' + dayLabel(route.arrival) : 'Arrive'} name={destination} time={route.arrivalAt} />
         </View>
-        <Text style={styles.delay}>Miss the first bus? Arrive {route.missedBusDelayMinutes} min later.</Text>
+        {first && <Text style={styles.delay}>Miss the first {mode}? Arrive {route.missedBusDelayMinutes} min later.</Text>}
       </View>
     </>
   );

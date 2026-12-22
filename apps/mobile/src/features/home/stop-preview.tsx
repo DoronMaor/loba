@@ -20,18 +20,18 @@ export function StopPreview({ stop, onOpen }: {
           <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>{stop.name}</Text>
           <Text style={styles.meta}>Stop #{stop.number} · {sourceLabel[stop.source]}</Text>
         </View>
-        <FeedbackPressable accessibilityRole="button" onPress={onOpen} style={styles.open}>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={`View stop: ${stop.name}`} onPress={onOpen} style={styles.open}>
           <Text style={styles.openText}>View stop</Text>
         </FeedbackPressable>
       </View>
       {!!stop.servingLines?.length && <Text style={styles.meta}>Lines: {stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
       {stop.departures.length ? stop.departures.map((departure) => (
-        <View key={departure.id} style={styles.departure}>
+        <View key={departure.id} accessible accessibilityLabel={`Line ${departure.line} to ${departure.destination}, ${departure.minutes} minutes`} style={styles.departure}>
           <Text style={[styles.line, { color: departure.color }]}>{departure.line}</Text>
-          <Text numberOfLines={1} style={styles.destination}>{departure.destination}</Text>
+          <Text style={styles.destination}>{departure.destination}</Text>
           <Text style={styles.minutes}>{departure.minutes} min</Text>
         </View>
-      )) : <Text style={styles.meta}>{stop.boardState==='loading'?'Loading departures…':stop.boardState==='unavailable'?'Departures unavailable':'No upcoming departures'}</Text>}
+      )) : <Text accessibilityLiveRegion="polite" style={styles.meta}>{stop.boardState==='loading'?'Loading departures…':stop.boardState==='unavailable'?'Departures unavailable':'No upcoming departures'}</Text>}
     </View>
   );
 }
@@ -50,6 +50,6 @@ const styles = StyleSheet.create({
   line: { minWidth: 31, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.surfaceMuted, fontWeight: typeWeight.extrabold, fontSize: typeSize.hint },
   destination: { flex: 1, color: colors.inkMuted, fontSize: typeSize.label },
   minutes: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.label },
-  open: { justifyContent: 'center', alignItems: 'center', minHeight: 48, paddingHorizontal: 6 },
-  openText: { color: colors.accent, fontWeight: typeWeight.extrabold, fontSize: typeSize.label },
+  open: { justifyContent: 'center', alignItems: 'center', minHeight: 48, minWidth: 48, paddingHorizontal: 6 },
+  openText: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.label },
 });

@@ -13,9 +13,9 @@ import { SheetInput } from './planning-sheet-controls';
 import { savedPlacesQuery } from '@/api/saved-places-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/selection-feedback';
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,7 +35,7 @@ type Mode = 'form' | 'search' | 'map';
 type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 
 const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
-const stationPattern = /station|stop|savidor/i;
+
 
 export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: {
   picker?: { field: 'origin' | 'destination'; selectedId?: string; onChoose: (place: Place) => void; onBack: () => void };
@@ -45,6 +45,20 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [setup, setSetup] = useState<{ slot: SavedPlaceSlot; fromForm: boolean }>();
   const setupSlot = setup?.slot;
   const [sessionOnly, setSessionOnly] = useState<Place>();
+  const heading = useRef<React.ComponentRef<typeof View>>(null);
+  const requestedHeadingFocus = useRef(false);
+  function focusNewRideHeading() {
+    if (!nativeSheet || requestedHeadingFocus.current) return;
+    requestedHeadingFocus.current = true;
+    const target = heading.current;
+    void AccessibilityInfo.isScreenReaderEnabled().then(enabled => {
+      if (enabled && target && heading.current === target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
+    }).catch(() => {});
+  }
+  const submitting = useRef(false);
+  const [openingResults, setOpeningResults] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
+  useFocusEffect(useCallback(() => { submitting.current = false; setOpeningResults(false); }, []));
   const [saving, setSaving] = useState(false);
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
@@ -182,9 +196,9 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
   const matching = places.filter((place) => {
     if (!query.trim()) return true;
-    if (filter === 'Stations') return stationPattern.test(place.name);
-    if (filter === 'Addresses') return /\d/.test(place.name);
-    if (filter === 'Places') return !stationPattern.test(place.name) && !/\d/.test(place.name);
+    if (filter === 'Stations') return place.kind === 'station';
+    if (filter === 'Addresses') return place.kind === 'address';
+    if (filter === 'Places') return (place.kind ?? 'place') === 'place';
     return true;
   });
 
@@ -222,8 +236,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
       {mapMode && (
         <View style={styles.mapCanvas}>
           <OpenFreeMap center={mapStart} zoom={mapStart === israelCenter ? 6 : approximateStart ? 11 : 16} cameraMode="explore" onPickerCenter={p => setMapPoint(validPoint(p) ? p : undefined)} />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-            <Text style={{ color: colors.dark, fontSize: 30 }}>⊕</Text>
+          <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={styles.crosshairLayer}>
+            <View style={styles.crosshair}><View style={styles.crosshairDot} /></View>
           </View>
         </View>
       )}
@@ -270,7 +284,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         )}
         <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
-            <View style={styles.row}><Text accessibilityRole="header" style={styles.heading}>New ride</Text></View>
+            <View ref={heading} onLayout={focusNewRideHeading} accessible accessibilityRole="header" accessibilityLabel="New ride" style={styles.row}><Text style={styles.heading}>New ride</Text></View>
             <Animated.View layout={morph.layout} testID="new-ride-origin-group" style={styles.endpointGroup}>
               <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
                 <Text style={styles.label}>FROM</Text>
@@ -292,14 +306,18 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               </PrivateRideControl>
             </Animated.View>
             <Animated.View layout={morph.layout} testID="new-ride-actions-frame" style={styles.endpointGroup}>
+              {openFailed && <Text accessibilityRole="alert" style={styles.muted}>Couldn’t open routes. Try again.</Text>}
               {sameEndpoint && <Text accessibilityLiveRegion="polite" style={styles.label}>Choose a different starting point or destination.</Text>}
               <PlanningButton
-                label="Find routes"
+                label={openingResults ? "Finding routes…" : "Find routes"} busy={openingResults}
                 showNavigationMark
-                disabled={!destination || sameEndpoint}
+                disabled={!destination || sameEndpoint || openingResults}
                 onPress={() => {
-                  if (!destination || sameEndpoint) return;
+                  if (!destination || sameEndpoint || submitting.current) return;
+                  submitting.current = true; setOpeningResults(true); setOpenFailed(false);
+                  try {
                   router.push({ pathname: '/plan/results', params: { ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
+                  } catch { submitting.current = false; setOpeningResults(false); setOpenFailed(true); }
                 }}
               />
             </Animated.View>
@@ -335,12 +353,12 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               {loading ? 'Searching…' : error ? 'Search unavailable' : hasQuery ? `${matching.length} matching ${matching.length === 1 ? 'place' : 'places'}` : 'Suggested places'}
             </Text>
             {loading ? <ActivityIndicator color={colors.ink} /> : null}
-            {error ? <Text style={styles.muted}>Change your search to try again.</Text> : null}
+            {error ? <FeedbackPressable accessibilityRole="button" accessibilityLabel="Retry place search" onPress={() => void searchResults.refetch()} style={styles.action}><Text style={styles.value}>Retry search</Text></FeedbackPressable> : null}
             {!loading && !error && !matching.length ? <Text style={styles.muted}>Try another search or choose on the map.</Text> : null}
             {!loading && !error && matching.map((place) => (
               <FeedbackPressable key={place.id} accessibilityRole="button" disabled={saving} onPress={() => void chooseResult(place)} style={styles.result}>
                 <View style={styles.marker}>
-                  <Icon name={stationPattern.test(place.name) ? 'bus' : 'pin'} size={21} color={colors.inkMuted} />
+                  <Icon name={place.mode ?? 'pin'} size={21} color={colors.inkMuted} />
                 </View>
                 <View style={styles.resultBody}>
                   <Text style={styles.value}>{place.name}</Text>
@@ -351,14 +369,14 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
           </> : null}
           {mode === 'map' ? <>
             <Text style={styles.label}>{from ? 'STARTING POINT' : 'DESTINATION'}</Text>
-            <Text style={styles.heading}>{settled?.place?.name ?? 'Move the map under the crosshair'}</Text>
-            <Text style={styles.muted}>{settled ? settled.place ? settled.place.detail : 'No address found. Move the pin or search by name.' : mapPoint ? 'Finding address…' : 'Waiting for the map…'}</Text>
+            <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.heading}>{settled?.place?.name ?? 'Move the map under the crosshair'}</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.muted}>{settled ? settled.place ? settled.place.detail : 'No address found. Move the pin or search by name.' : mapPoint ? 'Finding address…' : 'Waiting for the map…'}</Text>
             <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!settled?.place || saving}
               onPress={() => { if (settled?.place) void chooseResult(settled.place); }} />
-            {settled && !settled.place && <>
-              <PlanningButton label="Retry address lookup" onPress={() => { setAddressLookup(undefined); setAttempt(n => n+1); }} />
-              <PlanningButton label="Search by name" onPress={() => setMode('search')} />
-            </>}
+            <View style={styles.mapSecondary}>
+              {settled && !settled.place && <FeedbackPressable accessibilityRole="button" style={styles.mapLink} onPress={() => { setAddressLookup(undefined); setAttempt(n => n+1); }}><Text style={styles.mapLinkText}>Retry address lookup</Text></FeedbackPressable>}
+              <FeedbackPressable accessibilityRole="button" style={styles.mapLink} onPress={() => setMode('search')}><Text style={styles.mapLinkText}>Search by name</Text></FeedbackPressable>
+            </View>
           </> : null}
         </ScrollView>
       </View>
@@ -381,6 +399,12 @@ const styles = StyleSheet.create({
   standaloneForm: { maxHeight: '75%' },
   searchSheet: { paddingTop: 6 },
   searchContent: { paddingTop: 7 },
+  crosshairLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  crosshair: { width: 28, height: 28, borderRadius: 14, borderWidth: 3, borderColor: colors.ink, backgroundColor: colors.surface, alignItems:'center',justifyContent:'center' },
+  crosshairDot: {width: 8,height: 8,borderRadius: 4,backgroundColor:colors.ink},
+  mapSecondary: { flexDirection:'row', flexWrap:'wrap',justifyContent:'center',gap:12 },
+  mapLink: { minHeight:44, justifyContent:'center', paddingHorizontal:6 },
+  mapLinkText: { color:colors.ink, fontSize:typeSize.label, fontWeight:typeWeight.semibold },
   mapCanvas: { flex: 1, minHeight: 0, marginTop: 6, overflow: 'hidden', backgroundColor: colors.mapBg },
   mapSheet: { maxHeight: '48%', marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   handle: { width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: colors.controlBorder },
@@ -391,7 +415,7 @@ const styles = StyleSheet.create({
   endpointGroup: { gap: 4 },
   field: { borderRadius: 14, backgroundColor: colors.surfaceMuted, padding: 12, gap: 5 },
   label: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, color: colors.inkSubtle },
-  value: { fontSize: typeSize.body, fontWeight: typeWeight.bold, color: colors.ink },
+  value: { flexShrink: 1, fontSize: typeSize.body, fontWeight: typeWeight.bold, color: colors.ink },
   input: { flex: 1, minHeight: 45, color: colors.ink, fontSize: typeSize.cardTitle },
   searchField: { marginHorizontal: 18, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface },
   clearSearch: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

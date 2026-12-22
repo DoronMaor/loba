@@ -100,9 +100,9 @@ export function LineScreen() {
         </View>}
         {tab === 'Vehicles' && <View style={styles.section}>
           {vehicles.map((vehicle) => (
-            <FeedbackPressable key={vehicle.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
+            <FeedbackPressable key={vehicle.id} accessibilityRole="button" accessibilityLabel={`View simulated ${transportLabels[line.mode].toLowerCase()} ${vehicle.id}, next stop ${vehicle.next}, ${vehicle.status}`} onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
               <View style={styles.headingRow}>
-                <View style={styles.stopName}><Text style={styles.label}>{vehicle.next}</Text><Text style={styles.muted}>Simulated vehicle {vehicle.id} · Next stop</Text></View>
+                <View style={styles.stopName}><Text style={styles.label}>{vehicle.next}</Text><Text style={styles.muted}>Next stop · Simulated vehicle {vehicle.id}</Text></View>
                 <Text style={styles.link}>{vehicle.status}</Text>
               </View>
               <View style={styles.headingRow}><Text style={styles.muted}>{vehicle.speed} km/h</Text><Text style={styles.link}>View vehicle</Text></View>

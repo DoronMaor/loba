@@ -34,7 +34,7 @@ export function SelectionOption({ selected, disabled, style, surfaceStyle, surfa
   const foreground = selected ? colors.white : colors.ink;
   const target = [styles.target, !surfaceStyle && styles.option, style];
   const content = <>
-    {selected && <Animated.View testID="selection-fill" pointerEvents="none"
+    {selected && <Animated.View testID="selection-fill" pointerEvents="none" accessible={false}
       style={[styles.selection, { borderRadius: shape?.borderRadius }, motion]} />}
     {children(foreground)}
   </>;

@@ -1,3 +1,4 @@
+import { confirmSelection } from '@/components/selection-feedback';
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { profileApi, type RiderProfile, type FavoriteKind } from '@/api/profile';
@@ -40,8 +41,10 @@ export function useFavorite(kind: FavoriteKind, id: string) {
   const toggle = () => {
     if (error && !profile) { Alert.alert('Favorites unavailable', error); reload(); return; }
     void save(async () => {
-      try { return await profileApi.setFavorite(kind, id, !selected); }
-      catch (err) { Alert.alert('Could not save favorite', 'Try again.'); throw err; }
+      try { const next = await profileApi.setFavorite(kind, id, !selected);
+        if ((kind === 'line' ? next.favoriteLines : next.favoriteStations).includes(id) !== selected) confirmSelection();
+        return next; }
+      catch (err) { Alert.alert('Could not save favorite', 'Your favorite was not changed.', [{text:'Cancel',style:'cancel'},{text:'Retry',onPress:toggle}]); throw err; }
     });
   };
   return [selected, toggle] as const;
