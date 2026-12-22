@@ -208,12 +208,12 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         </View>
       )}
       {mapMode && (
-        <Animated.View entering={morph.entering} style={styles.mapCanvas}>
+        <View style={styles.mapCanvas}>
           <OpenFreeMap center={mapStart} zoom={mapStart === israelCenter ? 6 : 16} cameraMode="explore" onPickerCenter={p => setMapPoint(validPoint(p) ? p : undefined)} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <Text style={{ color: colors.dark, fontSize: 30 }}>⊕</Text>
           </View>
-        </Animated.View>
+        </View>
       )}
       <View style={[
         styles.sheet,

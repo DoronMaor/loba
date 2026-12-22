@@ -3,8 +3,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, BackHandler, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import Animated, { Easing, FadeInUp } from 'react-native-reanimated';
-import { useMorph } from '@/animations/use-morph';
 import { TripTimePicker } from './trip-time-picker';
 import { RouteHeader } from './route-header';
 import { PlanningScreen } from './planning-screen';
@@ -19,16 +17,12 @@ import { StartRideButton } from './start-ride-button';
 import { RouteItinerary } from './route-itinerary';
 
 type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
-const itineraryEnter = FadeInUp.duration(190).easing(Easing.out(Easing.cubic))
-  .withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] });
-
 export function ResultsScreen() {
   const { destinationId, origin, originId, fixKey, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; originId?: string; fixKey?: string; origin?: string; pickup?: string; dropoff?: string }>();
   const locationInputs = useMemo(() => ({
     originCoordinates: originId === 'current-location' ? readFix(fixKey) : placesClient.getMapPlace(originId)?.coordinates,
     destinationCoordinates: destinationId === 'current-location' ? readFix(fixKey) : placesClient.getMapPlace(destinationId)?.coordinates,
   }), [originId, destinationId, fixKey]);
-  const morph = useMorph();
   const [completedSearch, setCompletedSearch] = useState<string>();
   const [editing, setEditing] = useState<'origin' | 'destination'>();
   const [timeOpen, setTimeOpen] = useState(false);
@@ -135,9 +129,9 @@ export function ResultsScreen() {
               <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? 'No sample routes cover this address. Try another address or stop.' : 'No routes can arrive by this time. Choose a later arrival.'}</Text>
             )}
             {completedSearch === searchKey && (
-              <Animated.View key={completedSearch} entering={morph.entering} style={styles.cards}>
+              <View key={completedSearch} style={styles.cards}>
                 {cards}
-              </Animated.View>
+              </View>
             )}
           </>}
         </Screen>
@@ -155,10 +149,10 @@ export function ResultsScreen() {
                 dropoff,
               }} />
             }>
-            <Animated.View entering={morph.entering ? itineraryEnter : undefined} style={styles.cards}>
+            <View style={styles.cards}>
               <Text style={styles.muted}>Sample itinerary · Simulated times</Text>
               <RouteItinerary origin={trip.origin} destination={trip.destination.name} route={selectedRoute} />
-            </Animated.View>
+            </View>
           </Screen>
         </View>
       )}

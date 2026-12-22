@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { useEffect } from 'react';
+import { routeAnimation } from '@/animations/navigation';
 import { getThemedMapStyle } from '@/features/home/open-free-map-config';
 import { HomeLocationProvider } from '@/features/home/use-device-location';
 import { useFonts } from 'expo-font';
@@ -20,17 +21,14 @@ if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 0, fade: false });
 function Navigation() {
   const reduced = useReducedMotion();
   return (
-    <Stack screenOptions={{ headerShown: false, freezeOnBlur: true }}>
-      {/* Home must clear the planning sheet and update its map before Zen fades out. */}
+    <Stack screenOptions={{ headerShown: false, freezeOnBlur: true, animation: routeAnimation(reduced) }}>
+      {/* Home must clear the planning sheet and update its map before the return transition. */}
       <Stack.Screen name="index" options={{ freezeOnBlur: false }} />
       {/* Keep Android's previous native texture attached behind the opaque Results screen. */}
       <Stack.Screen name="plan/results" options={Platform.OS === 'android' ? {
         presentation: 'transparentModal', contentStyle: {backgroundColor: colors.surface},
-        animation: reduced === true ? 'none' : 'slide_from_right',
       } : {}} />
       <Stack.Screen name="journey" options={{
-        animation: reduced === false ? 'fade' : 'none',
-        animationDuration: 240,
         contentStyle: { backgroundColor: colors.dark },
       }} />
     </Stack>
