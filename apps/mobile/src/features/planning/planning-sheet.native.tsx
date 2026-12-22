@@ -1,11 +1,13 @@
 import { colors } from '@/theme';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, useBottomSheetTimingConfigs, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { restingSheetHeight, type PlanningSheetProps } from './planning-sheet-props';
 
 export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
+  const { top } = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const backAction = useRef<(() => boolean) | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -13,9 +15,12 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dis
   const animationConfigs = useBottomSheetTimingConfigs({ duration: 240 });
   const dismiss = useCallback(() => sheet.current?.close(), []);
   const handleBack = useCallback(() => {
-    if (!backAction.current?.()) dismiss();
+    if (!backAction.current?.()) {
+      if (handleOnlyDrag && expanded) setExpanded(false);
+      else dismiss();
+    }
     return true;
-  }, [dismiss]);
+  }, [dismiss, expanded, handleOnlyDrag]);
   const renderBackdrop = useCallback((props: BottomSheetBackdropProps) => (
     <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.07} pressBehavior="close">
       <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={dismissLabel} />
@@ -41,6 +46,11 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dis
         ref={sheet}
         index={open ? (expanded ? 1 : 0) : -1}
         snapPoints={snapPoints}
+        // Leave the handle below the Android status bar/cutout at the full snap.
+        topInset={handleOnlyDrag ? top : 0}
+        handleStyle={handleOnlyDrag ? styles.dragHandle : undefined}
+        enableHandlePanningGesture
+        onChange={handleOnlyDrag ? index => { if (index >= 0) setExpanded(index === 1); } : undefined}
         animationConfigs={animationConfigs}
         enableDynamicSizing={false}
         enablePanDownToClose
@@ -60,6 +70,7 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dis
 }
 
 const styles = StyleSheet.create({
+  dragHandle: { minHeight: 48, justifyContent: 'center' },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 6 },
   background: { backgroundColor: colors.bgNeutral, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
 });

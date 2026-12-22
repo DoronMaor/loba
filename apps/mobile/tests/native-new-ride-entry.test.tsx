@@ -10,14 +10,14 @@ jest.mock('@gorhom/bottom-sheet', () => {
   // Native BottomSheetContent switches React element type on this prop; React
   // consequently unmounts the entire planner when the gesture policy changes.
   const Drag = ({children}: any) => R.createElement(RN.View, null, children);
-  return {__esModule:true, default: ({children, index, enableContentPanningGesture}: any) =>
-    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index}, children)),
+  return {__esModule:true, default: ({children, index, enableContentPanningGesture, onChange, onClose, enablePanDownToClose, enableHandlePanningGesture, topInset, handleStyle}: any) =>
+    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index, onChange, onClose, enablePanDownToClose, enableHandlePanningGesture, topInset, handleStyle}, children)),
     BottomSheetScrollView: RN.ScrollView, BottomSheetTextInput: RN.TextInput,
     BottomSheetBackdrop: RN.View, useBottomSheetTimingConfigs: () => ({})};
 });
 jest.mock('expo-router', () => ({router: {push:jest.fn()}, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top:0,bottom:0})}));
+jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top:32,bottom:0})}));
 jest.mock('@/components/selection-feedback', () => ({confirmSelection: () => {}}));
 jest.mock('@/features/home/open-free-map', () => ({
   OpenFreeMap: (props: any) => require('react').createElement(require('react-native').View,{testID:'picker-map', ...props}),
@@ -54,4 +54,28 @@ test('native New Ride keeps both endpoint pickers mounted across sheet expansion
   }
   await press('Find routes');
   expect(router.push).toHaveBeenCalledWith(expect.objectContaining({pathname:'/plan/results'}));
+});
+
+test('native snap notifications stay in sync without remounting New Ride', async () => {
+  const onDismiss = jest.fn();
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
+  await render(<QueryClientProvider client={client}><NewRideSheet height={850} onDismiss={onDismiss} /></QueryClientProvider>);
+  const sheet = (index:number) => screen.getByTestId('sheet-'+index);
+  expect(sheet(0).props.topInset).toBe(32);
+  expect(sheet(0).props.handleStyle.minHeight).toBeGreaterThanOrEqual(44);
+  expect(sheet(0).props.enableHandlePanningGesture).toBe(true);
+  expect(sheet(0).props.enablePanDownToClose).toBe(true);
+  const toggle = () => screen.getByRole('switch',{name:'Private ride from transit'});
+  await fireEvent.press(toggle());
+  // Native handle has snapped up, then down; preserve the in-progress form.
+  await fireEvent(sheet(0),'change',1);
+  expect(sheet(1)).toBeVisible();
+  await fireEvent(sheet(1),'change',0);
+  expect(toggle().props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('new-ride-destination'));
+  expect(sheet(1)).toBeVisible();
+  await fireEvent(sheet(1),'change',0);
+  expect(screen.getByRole('header',{name:'Destination'})).toBeVisible();
+  await fireEvent(sheet(0),'close');
+  expect(onDismiss).toHaveBeenCalledTimes(1);
 });

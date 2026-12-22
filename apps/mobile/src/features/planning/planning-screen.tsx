@@ -199,7 +199,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
       {mode === 'form' && !inSheet && <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview /></View>}
       {mode === 'form' && !inSheet && <PlanningTop><BrandBadge /></PlanningTop>}
       {mode !== 'form' && (
-        <View style={[styles.pickerTop, { paddingTop: top + 4 }]}>
+        <View style={[styles.pickerTop, { paddingTop: (nativeSheet ? 0 : top) + 4 }]}>
           <BackButton floating={false} onPress={stepBack} />
           <View style={styles.resultBody}>
             <Text style={styles.direction}>{from ? 'FROM' : 'TO'}</Text>
