@@ -9,7 +9,7 @@ import type {Map as MapView} from '@maplibre/maplibre-react-native';
 let mockMap:ComponentProps<typeof MapView>;
 type Source = {id:string;data:unknown;animatedProps?:{data:string};onPress?:(event:unknown)=>void};
 const mockSources = new Map<string, Source>();
-const mockProjected=jest.fn(()=>null), mockPositions=jest.fn(), mockBitmap=jest.fn(()=>null), mockCamera=jest.fn();
+const mockProjected=jest.fn(()=>null), mockPositions=jest.fn(), mockMapRenders=jest.fn(), mockBitmap=jest.fn(()=>null), mockCamera=jest.fn();
 jest.mock('react-native-reanimated',()=>({
   ...require('./motion-mock'),__esModule:true,default:{createAnimatedComponent:(c:unknown)=>c},cancelAnimation:jest.fn(),
   useSharedValue:(value:number)=>require('react').useRef({value}).current,
@@ -24,9 +24,9 @@ jest.mock('@/features/home/open-free-map-config',()=>({
 jest.mock('@maplibre/maplibre-react-native',()=>{
   const React=require('react');
   return {
-    Map:(p:ComponentProps<typeof MapView>)=>{mockMap=p;return p.children;},
+    Map:(p:ComponentProps<typeof MapView>)=>{mockMapRenders();mockMap=p;return p.children;},
     Marker:()=>mockProjected(),ViewAnnotation:()=>mockBitmap(),
-    GeoJSONSource:(p:Source&{children:React.ReactNode})=>{mockSources.set(p.id,p);return p.children;},
+    GeoJSONSource:(p:Source&{children:React.ReactNode})=>{mockSources.set(p.id,p);const prev=React.useRef(undefined);if (p.id==='loba-current-location' && p.data!==prev.current){mockPositions(p.data);prev.current=p.data;} React.useEffect(()=>()=>{mockSources.delete(p.id);},[p.id]);return p.children;},
     Images:()=>null,Layer:()=>null,Camera:({ref}:{ref:unknown})=>{
       React.useImperativeHandle(ref,()=>({jumpTo:mockCamera,easeTo:mockCamera}));return null;
     },
@@ -54,9 +54,10 @@ test('location, selected station, route dots and vehicle use map-native projecti
     const selected=mockSources.get('loba-selected-station')!;
     expect(selected.data).toMatchObject({geometry:{coordinates:stops[0].coordinates},properties:{stationId:'a',iconScale:1.15}});
     const pos=mockSources.get('loba-current-location')!;
-    expect(JSON.parse(pos.animatedProps!.data)).toEqual({type:'Point',coordinates:fix});
-    expect(mockSources.get('loba-guidance-dots')?.data).toMatchObject({features:[{geometry:{coordinates:stops[2].coordinates}}]});
-    expect(mockBitmap).toHaveBeenCalled();
+    expect(pos.animatedProps).toBeUndefined();
+    expect(JSON.parse(pos.data as string)).toEqual({type:'Point',coordinates:fix});
+    expect(mockSources.get('loba-guidance')?.data).toMatchObject({features:expect.arrayContaining([expect.objectContaining({geometry:{type:'Point',coordinates:stops[2].coordinates}})])});
+    expect(mockBitmap).not.toHaveBeenCalled();
     const before=mockPositions.mock.calls.length;
     for(let i=0;i<4;i++){
       const e={nativeEvent:{center:[35+i/100,32.4],zoom:13+i,userInteraction:true}} as never;
@@ -73,6 +74,21 @@ test('location, selected station, route dots and vehicle use map-native projecti
     expect(explore).toHaveBeenCalledTimes(4);
     // Actual fixes arrive independently of map gestures.
     await v.rerender(ui([34.801,32.101]));
-    expect(mockPositions.mock.calls.length).toBeGreaterThan(before);
+    expect(mockPositions).toHaveBeenCalledTimes(before+1);
+    // End the ride: its screen-native source/layers must leave the retained map,
+    // with no lingering ViewAnnotation manager or gesture-dependent FPS commits.
+    await v.rerender(<OpenFreeMap userLocation={fix} showHeading center={fix} zoom={13} cameraMode="explore"/>);
+    expect(mockSources.has('loba-guidance')).toBe(false);
+    const cameraBefore=mockCamera.mock.calls.length, updates=mockPositions.mock.calls.length;
+    const rendersAfterEnd=mockMapRenders.mock.calls.length;
+    for(let i=0;i<20;i++){
+      const e={nativeEvent:{center:[35+i/100,32.4],zoom:13,userInteraction:true}} as never;
+      await act(()=>mockMap.onRegionWillChange?.(e));
+      await act(()=>mockMap.onRegionDidChange?.(e));
+    }
+    expect(mockPositions).toHaveBeenCalledTimes(updates);
+    expect(mockCamera).toHaveBeenCalledTimes(cameraBefore);
+    expect(mockMapRenders).toHaveBeenCalledTimes(rendersAfterEnd);
+    expect(mockBitmap).not.toHaveBeenCalled();
   } finally {await v?.unmount();spy.mockRestore();}
 });

@@ -21,6 +21,7 @@ export function mapStopLabel({ name, guidance, busLine, stationMode }: MapStop) 
 export type OpenFreeMapProps = {
   /** Only use outside a retained, rounded or sheet-transformed native container. */
   fullScreenSurface?: boolean;
+  contentInset?: {top:number;bottom:number;left:number;right:number};
   paused?: boolean;
   fallback?: ReactNode;
   interactive?: boolean;

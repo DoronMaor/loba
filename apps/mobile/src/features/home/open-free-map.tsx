@@ -1,18 +1,14 @@
 import { useMapRenderBudget } from './use-map-render-budget';
-import Reanimated, { cancelAnimation, Easing as MotionEasing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
-import { distanceMeters, fixDuration, type MapPoint } from './location-motion';
+import type { MapPoint } from './location-motion';
 import { useMapCameraMotion, type CameraMove } from './use-map-camera-motion';
-import { typeSize, typeWeight } from '@/theme/typography';
 import { mapStopLabel } from './open-free-map-config';
 import { NativeStationSymbols, useStationScreenReader } from './native-station-symbols';
 import { createStationPartition } from './station-source';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
-import { Icon } from '@/components/icon';
 import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { StyleSheet, TurboModuleRegistry, View } from 'react-native';
-import { AppText as Text } from '@/components/app-text';
 import { getNativeThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
 import { useDeviceHeading } from './use-device-heading';
@@ -67,94 +63,75 @@ const ReaderTargets = memo(function ReaderTargets({library, stops, selected, onS
   </>;
 });
 
+const guidanceImages = {
+  'loba-walk':require('../../../assets/map/guidance-walk.png'),
+  'loba-swap':require('../../../assets/map/guidance-swap.png'),
+  'loba-car':require('../../../assets/map/guidance-car.png'),
+  'loba-pin':require('../../../assets/map/guidance-pin.png'),
+  'loba-bus':require('../../../assets/map/guidance-bus.png'),
+  'loba-train':require('../../../assets/map/guidance-train.png'),
+  'loba-lightRail':require('../../../assets/map/guidance-lightRail.png'),
+  'loba-check':require('../../../assets/map/guidance-check.png'),
+  'loba-home':require('../../../assets/map/guidance-home.png'),
+  'loba-work':require('../../../assets/map/guidance-work.png'),
+  'loba-flag':require('../../../assets/map/guidance-flag.png'),
+};
+// One renderer-owned feature collection. Do not create native ViewAnnotations:
+// Android's annotation plugin otherwise lives for the whole retained map lifetime.
 const GuidanceBadges = memo(function GuidanceBadges({library,stops,zoom}: {
   library:MapLibre; stops:NonNullable<OpenFreeMapProps['stops']>; zoom:number;
 }) {
-  const {GeoJSONSource,Layer}=library;
-  const {dots,badges} = useMemo(() => {
-    const layout = layoutMarkers(stops,zoom);
-    const dots:GeoJSON.FeatureCollection<GeoJSON.Point> = {type:'FeatureCollection',features:layout.filter(({stop})=>stop.guidance?.icon==='dot').map(({stop})=>({
-      type:'Feature',geometry:{type:'Point',coordinates:stop.coordinates},properties:{color:stop.guidance!.color}
-    }))};
-    return {dots, badges:layout.filter(({stop})=>stop.guidance?.icon!=='dot')};
-  },[stops,zoom]);
-  return <>{!!dots.features.length && <GeoJSONSource id="loba-guidance-dots" data={dots}>
-    <Layer id="loba-guidance-dot" type="circle" paint={{'circle-radius':2.5,'circle-stroke-width':2,'circle-stroke-color':['get','color'],'circle-color':colors.surface,'circle-pitch-scale':'viewport'}}/>
-  </GeoJSONSource>}
-    {badges.map(entry=><GuidanceBadge key={entry.stop.id} library={library} entry={entry}/>)}
+  const {GeoJSONSource,Layer,Images}=library;
+  const data = useMemo(():GeoJSON.FeatureCollection<GeoJSON.Point> => ({
+    type:'FeatureCollection',
+    features:layoutMarkers(stops,zoom).map(({stop,diameter,iconSize,line}) => ({
+      type:'Feature', geometry:{type:'Point',coordinates:stop.coordinates},
+      properties:{color:stop.guidance?.color ?? colors.bus, dot:stop.guidance?.icon==='dot',
+        radius:stop.guidance?.icon==='dot'?2.5:stop.busLine?15:(diameter-4)/2,
+        icon:stop.guidance && stop.guidance.icon!=='dot'?'loba-'+stop.guidance.icon:'',
+        iconScale:iconSize/64, line:stop.busLine || line || '', alongside:!!line && !stop.busLine},
+    }))
+  }),[stops,zoom]);
+  if (!data.features.length) return null;
+  return <>
+    <Images images={guidanceImages}/>
+    <GeoJSONSource id="loba-guidance" data={data}>
+      <Layer id="loba-guidance-disc" type="circle" paint={{'circle-radius':['get','radius'],
+        'circle-color':['case',['==',['get','dot'],true],colors.surface,['get','color']],
+        'circle-stroke-width':2,'circle-stroke-color':['case',['==',['get','dot'],true],['get','color'],colors.surface],
+        'circle-pitch-scale':'viewport'}}/>
+      <Layer id="loba-guidance-glyph" type="symbol" filter={['!=',['get','icon'],'']} layout={{
+        'icon-image':['get','icon'],'icon-size':['get','iconScale'],'icon-allow-overlap':true,'icon-ignore-placement':true,
+      }}/>
+      <Layer id="loba-guidance-number" type="symbol" filter={['!=',['get','line'],'']} layout={{
+        'text-field':['get','line'],'text-size':12,'text-font':['Noto Sans Regular'],
+        'text-anchor':['case',['==',['get','alongside'],true],'left','center'],
+        'text-offset':['case',['==',['get','alongside'],true],['literal',[1.55,0]],['literal',[0,0]]],
+        'text-allow-overlap':true,'text-ignore-placement':true,
+      }} paint={{'text-color':colors.surface,'text-halo-color':['get','color'],'text-halo-width':2}}/>
+    </GeoJSONSource>
   </>;
 });
 
-// These few custom glyph-and-line-number badges are dynamic (unlike station
-// sprites). Android ViewAnnotation snapshots each into a native map symbol.
-function GuidanceBadge({library,entry:{stop,diameter,iconSize,line}}:{
-  library:MapLibre;entry:ReturnType<typeof layoutMarkers>[number]
-}) {
-  const {ViewAnnotation} = library;
-  const ref = useRef<import('@maplibre/maplibre-react-native').ViewAnnotationRef>(null);
-  const {guidance,busLine}=stop;
-  useEffect(()=>{ref.current?.refresh();},[guidance?.color,guidance?.icon,busLine,diameter,iconSize,line]);
-  return <ViewAnnotation ref={ref} id={'loba-badge-'+stop.id} lngLat={stop.coordinates} anchor="center">
-    <View accessible={false} style={[
-      {alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:colors.surface},
-      guidance && {width:diameter,height:diameter,borderRadius:diameter/2,backgroundColor:guidance.color},
-      !!line && {width:undefined,paddingHorizontal:5,flexDirection:'row',gap:4,borderRadius:12},
-      !!busLine && {width:36,height:25,borderRadius:8,backgroundColor:colors.bus},
-    ]}>
-      {guidance ? <><Icon name={guidance.icon} size={iconSize} color={colors.surface}/>
-        {!!line && <Text style={{color:colors.surface,fontWeight:typeWeight.extrabold,fontSize:typeSize.eyebrow}}>{line}</Text>}</> :
-        <Text style={{color:colors.surface,fontWeight:typeWeight.extrabold,fontSize:typeSize.eyebrow}}>{busLine}</Text>}
-    </View>
-  </ViewAnnotation>;
-}
-
 const headingImages = {'loba-heading':require('../../../assets/map/location-heading.png')};
-const LocationMarker = memo(function LocationMarker({ library, coordinates, showHeading, paused, boostMotion }: {
-  library: MapLibre;
-  coordinates: [number, number];
-  showHeading: boolean;
-  paused: boolean;
-  boostMotion: (duration: number) => void;
+const LocationMarker = memo(function LocationMarker({library,coordinates,showHeading,paused}: {
+  library:MapLibre; coordinates:MapPoint; showHeading:boolean; paused:boolean;
 }) {
-  const heading = useDeviceHeading(showHeading && !paused);
-  const reducedMotion = useReducedMotion();
-  const {GeoJSONSource, Layer, Images} = library;
-  const MovingSource = useMemo(() => Reanimated.createAnimatedComponent(GeoJSONSource), [GeoJSONSource]);
-  const first = useRef(coordinates).current;
-  const lng = useSharedValue(first[0]), lat = useSharedValue(first[1]);
-  const suspended = useRef(false);
-  const prev = useRef({ point: first, at: Date.now() });
-  useEffect(() => {
-    if (paused) { suspended.current = true; cancelAnimation(lng); cancelAnimation(lat); return; }
-    const now = Date.now();
-    const distance = distanceMeters(prev.current.point, coordinates);
-    if (suspended.current) {
-      suspended.current = false; prev.current = {point: coordinates, at: now};
-      lng.value = coordinates[0]; lat.value = coordinates[1]; return;
-    }
-    if (distance < 1 && reducedMotion === false) return;
-    const duration = fixDuration(distance, now - prev.current.at, reducedMotion !== false);
-    const crossDateLine = Math.abs(prev.current.point[0] - coordinates[0]) > 180;
-    prev.current = { point: coordinates, at: now };
-    if (!crossDateLine) boostMotion(duration);
-    const timing = { duration, easing: MotionEasing.linear };
-    lng.value = duration && !crossDateLine ? withTiming(coordinates[0], timing) : coordinates[0];
-    lat.value = duration && !crossDateLine ? withTiming(coordinates[1], timing) : coordinates[1];
-  }, [coordinates, paused, reducedMotion, lng, lat, boostMotion]);
-  // Only new measured fixes animate this single point on the UI thread. Camera
-  // gestures project it natively; they never enqueue per-frame JS/source updates.
-  const initialData = useMemo(() => JSON.stringify({type:'Point',coordinates:first}),[first]);
-  const animatedProps = useAnimatedProps(() => ({
-    data: JSON.stringify({type:'Point',coordinates:[lng.value,lat.value]})
-  }));
+  const heading=useDeviceHeading(showHeading && !paused);
+  const {GeoJSONSource,Layer,Images}=library;
+  // MapLibre parses/reindexes a GeoJSON source when data is set. Send one small
+  // source update per accepted measurement, never a worklet update per frame.
+  // Camera movement still projects the geographic point natively on every frame.
+  const [lng,lat]=coordinates;
+  const data=useMemo(() => JSON.stringify({type:'Point',coordinates:[lng,lat]}),[lng,lat]);
   return <>
     <Images images={headingImages}/>
-    <MovingSource id="loba-current-location" data={initialData} animatedProps={animatedProps}>
+    <GeoJSONSource id="loba-current-location" data={data}>
       <Layer id="loba-location-halo" type="circle" paint={{'circle-radius':21,'circle-color':colors.locationHalo,'circle-pitch-scale':'viewport'}}/>
       <Layer id="loba-location-shadow" type="circle" paint={{'circle-radius':12,'circle-color':colors.shadowStrong,'circle-blur':0.4,'circle-translate':[0,2],'circle-translate-anchor':'viewport','circle-pitch-scale':'viewport'}}/>
       <Layer id="loba-location-dot" type="circle" paint={{'circle-radius':8,'circle-color':colors.brandGreen,'circle-stroke-width':3,'circle-stroke-color':colors.surface,'circle-pitch-scale':'viewport'}}/>
       {heading !== undefined && <Layer id="loba-location-heading" type="symbol" layout={{'icon-image':'loba-heading','icon-rotate':heading,'icon-rotation-alignment':'map','icon-pitch-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}}/>}
-    </MovingSource>
+    </GeoJSONSource>
   </>;
 });
 
@@ -172,6 +149,7 @@ function NativeMap({
   userLocation,
   paused = false,
   fullScreenSurface = false,
+  contentInset,
   showHeading = false,
   onPress,
   cameraMode,
@@ -184,7 +162,8 @@ function NativeMap({
   const [markerZoom, setMarkerZoom] = useState(zoom);
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
-  const { suspended, fps, boostMotion, regionWillMove, regionSettled } = useMapRenderBudget(paused);
+  const { suspended, fps } = useMapRenderBudget(paused);
+  const initialView = useRef({center,zoom}).current;
   const camera = useRef<CameraRef>(null);
   const pickerReady = useRef(false);
   const pickerPending = useRef(false);
@@ -217,9 +196,9 @@ function NativeMap({
   const partitionStations = useMemo(createStationPartition, []);
   const partition = useMemo(() => partitionStations(stops, selectedStopId), [partitionStations, stops, selectedStopId]);
   const move = useCallback((target: CameraMove, duration: number) => {
-    if (duration) { boostMotion(duration); camera.current?.easeTo({ ...target, duration }); }
+    if (duration) camera.current?.easeTo({ ...target, duration });
     else camera.current?.jumpTo(target);
-  }, [boostMotion]);
+  }, []);
   const exploreLatest = useRef(onExplore);
   exploreLatest.current = onExplore;
   const expandCluster = useCallback((point: [number,number], level:number) => {
@@ -240,6 +219,7 @@ function NativeMap({
       {mapStyle && <Map
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
+        contentInset={contentInset}
         pointerEvents={suspended || (status && fallback) ? 'none' : undefined}
         accessibilityElementsHidden={suspended}
         importantForAccessibility={suspended ? 'no-hide-descendants' : 'auto'}
@@ -252,13 +232,13 @@ function NativeMap({
         touchPitch={interactive && !suspended}
         onRegionWillChange={event => {
           if (suspended) return;
-          regionWillMove(); onPickerCenter?.();
+          onPickerCenter?.();
           if (event.nativeEvent.userInteraction) onExplore?.();
         }}
         onRegionDidChange={event => {
           pickerPoint.current = event.nativeEvent.center;
           if (suspended) { coveredZoom.current = event.nativeEvent.zoom; pickerPending.current = true; return; }
-          regionSettled(); setMarkerZoom(event.nativeEvent.zoom);
+          if (partition.markers.length) setMarkerZoom(Math.round(event.nativeEvent.zoom * 2) / 2);
           if (pickerReady.current) onPickerCenter?.(pickerPoint.current);
         }}
         onDidFinishLoadingMap={() => {
@@ -271,14 +251,14 @@ function NativeMap({
           onPress?.();
         }}
       >
-        <Camera ref={camera} initialViewState={{ center, zoom }} />
+        <Camera ref={camera} initialViewState={initialView} />
         <ItineraryOverlay library={library} route={route} />
         <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader} onSelect={interactive && !suspended && onSelectStop ? handleStopSelect : undefined}
           onExpand={interactive && !suspended ? expandCluster : undefined} />
         <GuidanceBadges library={library} stops={partition.markers} zoom={markerZoom}/>
         {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onSelect={interactive && onSelectStop ? handleStopSelect : undefined}/>}
         {Array.isArray(userLocation) && userLocation.length === 2 && (
-          <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading} paused={suspended} boostMotion={boostMotion} />
+          <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading} paused={suspended} />
         )}
       </Map>}
       {/* An opaque sibling covers native SurfaceView as well as TextureView

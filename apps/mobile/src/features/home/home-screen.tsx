@@ -63,8 +63,10 @@ export function HomeScreen() {
   const {status: locationStatus, retry: retryLocation, cameraHint} = useLocationStatus();
   // Keep feeding the live marker after a pan, without moving the rider's camera.
   const [exploredFrom, setExploredFrom] = useState<[number, number]>();
+  const [exploringRide,setExploringRide] = useState(false);
   const explore = useCallback(() => {
-    if (!journey && location) setExploredFrom(previous => previous ?? location);
+    if (journey) { setExploringRide(true); return; }
+    if (location) setExploredFrom(previous => previous ?? location);
   }, [journey, location]);
   const { arrival, dismissArrival } = activeJourney;
   useEffect(() => { if (!location) setExploredFrom(undefined); }, [location]);
@@ -103,12 +105,21 @@ export function HomeScreen() {
     setReturnKey(value => value + 1);
   }, []));
   const browse = useCallback((index: number) => {
+    setExploringRide(false);
     setConfirmEndRide(false);
     setPreview(index);
   }, []);
   const [cardHeight, setCardHeight] = useState(83);
   const mapTop = top + cardHeight;
   const mapBottom = bottom + (bottomBarHeight || 132) + 48;
+  // Keep Android's GL backing texture screen-sized across starting/ending a
+  // trip. Camera padding frames the itinerary between controls without resizing GL.
+  const hasJourney = !!journey;
+  const contentInset = useMemo(() => {
+    if (Platform.OS !== 'android' || !hasJourney) return {top:0,bottom:0,left:0,right:0};
+    const offset=Math.max(-height*0.7, Math.min(height*0.7,mapTop-mapBottom));
+    return {top:Math.max(0,offset), bottom:Math.max(0,-offset),left:0,right:0};
+  },[hasJourney,mapTop,mapBottom,height]);
   const browsing = preview !== undefined && preview !== activeJourney.currentStepIndex && !alert;
   const guidance = useMemo(() => journey && activeStep ? journeyMap(
     journey.steps, activeJourney.currentStepIndex, journey.trip.origin, routeLine,
@@ -159,7 +170,7 @@ export function HomeScreen() {
       closeRideSheet();
       setSelectedStopId(undefined);
     }
-    if (!hasActiveRide) setConfirmEndRide(false);
+    if (!hasActiveRide) { setConfirmEndRide(false); setExploringRide(false); }
     if (!hasActiveRide || alert) setPreview(undefined);
   }, [hasActiveRide, arrival, closeRideSheet, alert]);
 
@@ -172,6 +183,7 @@ export function HomeScreen() {
   }
 
   function recenter() {
+    setExploringRide(false);
     if (!journey) requestPreciseLocation();
     if (!journey && !location) {
       if (locationStatus === 'denied' && Platform.OS !== 'web') void Linking.openSettings().catch(retryLocation);
@@ -198,15 +210,16 @@ export function HomeScreen() {
       <StatusBar barStyle={showSplash ? 'light-content' : 'dark-content'} />
       <View style={styles.content} pointerEvents={showRideSheet ? 'none' : 'auto'} importantForAccessibility={showSplash || showRideSheet ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={showSplash || showRideSheet}>
         <View style={StyleSheet.absoluteFill}>
-          <View style={[styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
+          <View style={Platform.OS === 'android' ? StyleSheet.absoluteFill : [styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             {cameraCenter ? <HomeMap
               key={locationStatus === 'denied' ? 'public' : approximate ? 'approximate' : 'home'}
               paused={showRideSheet || !focused}
               center={cameraCenter}
+              contentInset={Platform.OS === 'android' ? contentInset : undefined}
               onExplore={explore}
               zoom={resolvedCenter ? resolvedZoom : held?.zoom}
               plainFallback={!guidance}
-              cameraMode={guidance ? undefined : exploredFrom ? 'explore' : location ? 'follow' : undefined}
+              cameraMode={guidance ? (exploringRide ? 'explore' : undefined) : exploredFrom ? 'explore' : location ? 'follow' : undefined}
               animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}
               attribution={false}

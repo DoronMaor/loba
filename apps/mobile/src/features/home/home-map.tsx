@@ -139,6 +139,7 @@ export const HomeMap = memo(function HomeMap({
   paused = false,
   plainFallback = false,
   fullScreenSurface = false,
+  contentInset,
   attribution = true,
   interactive = true,
   center,
@@ -158,6 +159,7 @@ export const HomeMap = memo(function HomeMap({
   paused?: boolean;
   plainFallback?: boolean;
   fullScreenSurface?: boolean;
+  contentInset?: OpenFreeMapProps['contentInset'];
   attribution?: boolean;
   interactive?: boolean;
   center?: [number, number];
@@ -179,6 +181,7 @@ export const HomeMap = memo(function HomeMap({
       <OpenFreeMap
         paused={paused}
         fullScreenSurface={fullScreenSurface}
+        contentInset={contentInset}
         interactive={interactive}
         center={center}
         zoom={zoom}

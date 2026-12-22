@@ -50,11 +50,11 @@ test('native map preserves surface identity, caps motion and suppresses covered 
   const e = {nativeEvent:{center:point, zoom:13, userInteraction:true}} as Parameters<NonNullable<typeof mockProps.onRegionWillChange>>[0];
   await act(() => mockProps.onDidFinishLoadingMap?.({} as never));
   expect(mockProps.androidView).toBe('texture');
-  expect(mockProps.preferredFramesPerSecond).toBe(30);
+  expect(mockProps.preferredFramesPerSecond).toBe(60);
   await act(() => mockProps.onRegionWillChange?.(e));
   expect(mockProps.preferredFramesPerSecond).toBe(60);
   await act(() => mockProps.onRegionDidChange?.(e));
-  expect(mockProps.preferredFramesPerSecond).toBe(30);
+  expect(mockProps.preferredFramesPerSecond).toBe(60);
   await view.rerender(ui(true));
   explore.mockClear(); mockJump.mockClear();
   expect(mockProps.preferredFramesPerSecond).toBe(15);
@@ -68,7 +68,7 @@ test('native map preserves surface identity, caps motion and suppresses covered 
   expect(explore).toHaveBeenCalledTimes(0);
   expect(mockJump).toHaveBeenCalledTimes(0);
   await view.rerender(ui(false));
-  expect(mockProps.preferredFramesPerSecond).toBe(30);
+  expect(mockProps.preferredFramesPerSecond).toBe(60);
   expect(mockProps.androidView).toBe('texture');
   expect(mockMounts).toBe(1);
   await act(() => focusManager.setFocused(false));
@@ -78,19 +78,11 @@ test('native map preserves surface identity, caps motion and suppresses covered 
   expect(mockProps.androidView).toBe('surface');
 });
 
-test('GPS-marker motion boosts until the longest animation ends; concealment cancels boosts', async () => {
-  jest.useFakeTimers();
-  const h = await renderHook(({covered}: {covered:boolean}) => useMapRenderBudget(covered), {initialProps:{covered:false}});
-  await act(() => { h.result.current.boostMotion(1200); h.result.current.boostMotion(150); });
-  expect(h.result.current.fps).toBe(MAP_FPS.motion);
-  await act(() => jest.advanceTimersByTime(1199));
-  expect(h.result.current.fps).toBe(MAP_FPS.motion);
-  await act(() => jest.advanceTimersByTime(1));
-  expect(h.result.current.fps).toBe(MAP_FPS.idle);
-  await act(() => h.result.current.boostMotion(1000));
+test('foreground interaction needs no timer or React frame-rate boost', async () => {
+  const h=await renderHook(({covered}:{covered:boolean}) => useMapRenderBudget(covered),{initialProps:{covered:false}});
+  expect(h.result.current).toEqual({suspended:false,fps:MAP_FPS.visible});
   await h.rerender({covered:true});
-  expect(h.result.current.fps).toBe(MAP_FPS.covered);
-  await act(() => h.result.current.boostMotion(2000));
+  expect(h.result.current).toEqual({suspended:true,fps:MAP_FPS.covered});
   await h.rerender({covered:false});
-  expect(h.result.current.fps).toBe(MAP_FPS.idle);
+  expect(h.result.current).toEqual({suspended:false,fps:MAP_FPS.visible});
 });
