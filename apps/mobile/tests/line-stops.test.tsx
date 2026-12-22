@@ -241,3 +241,20 @@ test.each([true,false])('vehicle Back uses the caller, and only replaces Home wi
   if (history) {expect(router.back).toHaveBeenCalledTimes(1);expect(router.replace).not.toHaveBeenCalled();}
   else {expect(router.replace).toHaveBeenCalledWith('/');expect(router.back).not.toHaveBeenCalled();}
 });
+
+
+test('station board caps the first fold without dropping any supplied service',async()=>{
+  mockParams={id:'central'};
+  const actual=transitApi.getStation('central')!;
+  const board={...actual,arrivals:Array.from({length:13},(_,i)=>({...actual.arrivals[0],line:String(500+i),name:'Signed destination '+i}))};
+  const stub=jest.spyOn(transitApi,'getStation').mockReturnValue(board);
+  try {
+    await render(<StationScreen/>, {wrapper:ApiQueryProvider});
+    expect(await screen.findByText('Signed destination 11')).toBeVisible();
+    expect(screen.queryByText('Signed destination 12')).toBeNull();
+    await press('Show all lines');
+    expect(screen.getByText('Signed destination 12')).toBeVisible();
+    await press('Show fewer lines');
+    expect(screen.queryByText('Signed destination 12')).toBeNull();
+  } finally {stub.mockRestore();}
+});

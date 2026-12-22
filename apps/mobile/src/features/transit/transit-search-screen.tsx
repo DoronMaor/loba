@@ -1,9 +1,10 @@
-import { forwardChevron } from '@/theme/interface-locale';
+import { forwardChevron, interfaceIsRTL } from '@/theme/interface-locale';
+import { AtlasHeading, AtlasAction, atlasCopy as t } from '@/components/fold-atlas';
 import { ServiceBadge } from '@/components/service-badge';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
-import { transportLabels } from '@/api/transport-mode';
+import { modeName } from './transit-copy';
 import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
@@ -12,7 +13,7 @@ import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
-import { colors, radii, typography } from '@/theme';
+import { atlas, colors, radii, typography } from '@/theme';
 import { transitApi, type TransitSearchKind, type TransitSearchResult } from '@/api/transit';
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -34,8 +35,8 @@ const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSea
         ? <ServiceBadge mode={entry.mode} line={entry.id} />
         : <View style={styles.stationIcon}><StationSign mode={entry.mode} size={25} /></View>}
       <View style={styles.rowContent}>
-        <Text style={styles.rowTitle}>{entry.kind === 'lines' ? entry.from + ' → ' + entry.to : entry.name}</Text>
-        <Text style={styles.secondary}>{entry.kind === 'lines' ? entry.operator + ' · ' + transportLabels[entry.mode] : transportLabels[entry.mode] + ' · Stop ' + entry.number}</Text>
+        <Text style={styles.rowTitle}>{entry.kind === 'lines' ? entry.from + (interfaceIsRTL() ? ' ← ' : ' → ') + entry.to : entry.name}</Text>
+        <Text style={styles.secondary}>{entry.kind === 'lines' ? entry.operator + ' · ' + modeName(entry.mode) : modeName(entry.mode) + t(' · Stop ',' · תחנה ') + entry.number}</Text>
         {entry.kind === 'stations' && entry.lines.length > 0 && (
           <View style={styles.lineChips}>
             {entry.lines.map((line) => <Text key={line.id} style={[styles.lineChip, { color: line.color }]}>{line.id}</Text>)}
@@ -68,7 +69,7 @@ export function TransitSearchScreen() {
     enabled: hasQuery,
   });
   const entries = hasQuery ? (results.data ?? []) : recents[kind];
-  const placeholder = kind === 'lines' ? 'Line number or destination' : 'Station name, stop number, or line';
+  const placeholder = kind === 'lines' ? t('Line number or destination', 'מספר קו או יעד') : t('Station name, stop number, or line', 'שם תחנה, מספר תחנה או קו');
 
   const open = useCallback((entry: TransitSearchResult) => {
     transitApi.rememberSearch(entry.kind, entry.id);
@@ -79,12 +80,12 @@ export function TransitSearchScreen() {
   const renderEntry = useCallback(({ item }: { item: TransitSearchResult }) => <SearchRow entry={item} onOpen={open} />, [open]);
 
   return (
-    <Screen title="Search" scroll={false} contentStyle={styles.page}>
-      <Text style={styles.secondary}>Sample lines and stations</Text>
+    <Screen scroll={false} contentStyle={styles.page}>
+      <AtlasHeading eyebrow={t('Sample network','רשת לדוגמה')} title={t('Search','חיפוש')} detail={t('Find a line or a station.','חיפוש קו או תחנה.')} />
       <View style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => (
             <SelectionOption key={tab.id} accessibilityRole="tab" selected={tab.id === kind} onPress={() => setKind(tab.id)} style={styles.tab}>
-              {(color) => <Text style={[styles.tabLabel, { color }]}>{tab.label}</Text>}
+              {(color) => <Text style={[styles.tabLabel, { color }]}>{tab.id === 'lines' ? t('Lines','קווים') : t('Stations','תחנות')}</Text>}
             </SelectionOption>
           ))}
         </View>
@@ -103,13 +104,13 @@ export function TransitSearchScreen() {
           />
           {!!query && (
             <Animated.View entering={morph.entering} exiting={morph.exiting}>
-              <FeedbackPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQueries((previous) => ({ ...previous, [kind]: '' }))} style={styles.clear}>
+              <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Clear search','ניקוי החיפוש')} onPress={() => setQueries((previous) => ({ ...previous, [kind]: '' }))} style={styles.clear}>
                 <Text style={styles.chevron}>×</Text>
               </FeedbackPressable>
             </Animated.View>
           )}
         </View>
-        <Text accessibilityRole="header" style={styles.listHeading}>{hasQuery ? 'Results' : 'Recently searched'}</Text>
+        <Text accessibilityRole="header" style={styles.listHeading}>{hasQuery ? t('Results','תוצאות') : t('Recently searched','חיפושים אחרונים')}</Text>
         <View key={kind} style={{ flex: 1 }}>
           <FlashList
             data={entries}
@@ -117,8 +118,13 @@ export function TransitSearchScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.list}
             renderItem={renderEntry}
-            ListHeaderComponent={hasQuery && results.isError ? <FeedbackPressable accessibilityRole="button" onPress={() => void results.refetch()} style={styles.card}><Text style={styles.rowTitle}>Couldn’t load results. Retry</Text></FeedbackPressable> : null}
-            ListEmptyComponent={hasQuery && results.isError ? null : <Text style={styles.empty}>{hasQuery ? (results.isPending ? 'Searching…' : 'No matches found.') : kind === 'lines' ? 'No recent lines.' : 'No recent stations.'}</Text>}
+            ListHeaderComponent={hasQuery && results.isError ? <FeedbackPressable accessibilityRole="button" onPress={() => void results.refetch()} style={styles.card}><Text style={styles.rowTitle}>{t('Couldn’t load results. Retry','התוצאות לא נטענו. ניסיון חוזר')}</Text></FeedbackPressable> : null}
+            ListEmptyComponent={hasQuery && results.isError ? null : <View style={styles.empty}>
+              <Text style={styles.secondary}>{hasQuery ? (results.isPending ? t('Searching…','מחפש…') : t('No matches found.','לא נמצאו תוצאות.')) : kind === 'lines' ? t('No recent lines.','עדיין אין קווים אחרונים.') : t('No recent stations.','עדיין אין תחנות אחרונות.')}</Text>
+              {hasQuery && !results.isPending && <AtlasAction secondary
+                label={kind === 'lines' ? t('Search stations instead','חיפוש בתחנות במקום') : t('Search lines instead','חיפוש בקווים במקום')}
+                onPress={() => { const other = kind === 'lines' ? 'stations' : 'lines'; setQueries(previous => ({ ...previous, [other]: query })); setKind(other); }} />}
+            </View>}
           />
         </View>
     </Screen>
@@ -126,24 +132,22 @@ export function TransitSearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 13 },
+  page: { gap: atlas.rowGap, backgroundColor: atlas.paper },
   tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
   tabLabel: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.description },
   search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.surface },
   input: { flex: 1, minWidth: 0, minHeight: 45, fontSize: typeSize.body, color: colors.ink },
   clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  listHeading: { ...typography.eyebrow, fontSize: typeSize.label, color: colors.accent },
-  list: { gap: 8, paddingBottom: 16 },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 11, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  lineIcon: { minWidth: 43, height: 43, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  lineIconText: { color: colors.white, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },
-  stationIcon: { width: 43, height: 43, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  listHeading: { ...typography.eyebrow, fontSize: typeSize.label, color: atlas.muted },
+  list: { paddingBottom: 16 },
+  card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule },
+  stationIcon: { width: 43, height: 43, borderRadius: 12, backgroundColor: atlas.soft, alignItems: 'center', justifyContent: 'center' },
   rowContent: { flex: 1, gap: 4 },
   rowTitle: typography.body,
   secondary: typography.hint,
   lineChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   lineChip: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.surfaceMuted, fontSize: typeSize.eyebrow, fontWeight: typeWeight.extrabold },
   chevron: { color: colors.inkMuted, fontSize: typeSize.title },
-  empty: { ...typography.description, paddingVertical: 8 },
+  empty: { gap: atlas.rowGap, paddingVertical: 8 },
 });

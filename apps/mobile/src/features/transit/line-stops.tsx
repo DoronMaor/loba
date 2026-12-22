@@ -1,3 +1,4 @@
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { transportColors } from '@/api/transport-mode';
 import { useCallback, useMemo, useState } from 'react';
@@ -9,7 +10,7 @@ import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { transitApi, type TransitDeparture } from '@/api/transit';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { colors, radii, typography } from '@/theme';
+import { atlas, colors, radii, typography } from '@/theme';
 import type { Line } from './line-map';
 
 export function usePassages(lineId: string, stopId: string, reverse: boolean) {
@@ -30,20 +31,20 @@ function PassingTimes({ lineId, stopId, reverse }: { lineId: string; stopId: str
 function PassingRows({rows}: {rows: TransitDeparture[]}) {
   return (
     <View style={styles.times}>
-      <Text style={styles.caption}>Next times · Simulated</Text>
+      <Text style={styles.caption}>{t('Next times · Simulated','הזמנים הבאים · הדמיה')}</Text>
       <View style={styles.wrap}>
         {rows.map((row) => {
-          const live = row.status !== 'Scheduled';
-          const label = live ? 'Estimated' : 'Scheduled';
+          const estimated = row.status !== 'Scheduled';
+          const label = estimated ? t('Estimated','משוער') : t('Scheduled','מתוכנן');
           return (
-            <View key={row.time} accessible accessibilityLabel={`${row.expected}, ${label}, simulated`}
-              style={[styles.time, live && styles.live]}>
-              <Text style={[styles.value, live && styles.green]}>{row.expected}</Text>
-              <Text style={[styles.source, live && styles.green]}>{label}</Text>
+            <View key={row.time} accessible accessibilityLabel={`${row.expected}, ${label}, ${t('simulated','הדמיה')}`}
+              style={[styles.time, estimated && styles.estimate]}>
+              <Text style={[styles.value, estimated && styles.green]}>{row.expected}</Text>
+              <Text style={[styles.source, estimated && styles.green]}>{label}</Text>
             </View>
           );
         })}
-        {!rows.length && <Text style={styles.caption}>No upcoming times</Text>}
+        {!rows.length && <Text style={styles.caption}>{t('No upcoming times','אין יציאות קרובות')}</Text>}
       </View>
     </View>
   );
@@ -74,9 +75,9 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
         const current = stop.id === next;
         const stationId = stop.stationId === undefined ? stop.id : stop.stationId;
         const inRide = highlight && index >= highlight.board && index <= highlight.exit;
-        const endpoint = highlight && (index === highlight.board ? 'Board here · ' + highlight.boardAt : index === highlight.exit ? 'Get off here · ' + highlight.alightAt : undefined);
-        const detail = endpoint || (next ? current ? 'Next' : index < nextIndex ? 'Passed' : stop.minutes + ' min'
-          : stop.number ? 'Stop ' + stop.number : inRide ? 'On your ride' : 'On this service');
+        const endpoint = highlight && (index === highlight.board ? t('Board here · ','עלייה כאן · ') + highlight.boardAt : index === highlight.exit ? t('Get off here · ','ירידה כאן · ') + highlight.alightAt : undefined);
+        const detail = endpoint || (next ? current ? t('Next','התחנה הבאה') : index < nextIndex ? t('Passed','התחנה הקודמת') : (stop.minutes == null ? t('On this service','בקו הזה') : stop.minutes + t(' min',' דק׳'))
+          : stop.number ? t('Stop ','תחנה ') + stop.number : inRide ? t('On your ride','במסלול שלך') : t('On this service','בקו הזה'));
         function openStation(timetable: boolean) {
           setMenu(false);
           if (timetable && onTimetable) return onTimetable(stop.id);
@@ -89,7 +90,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
             <View style={styles.track}>
               {index > 0 && <View style={[styles.before, { backgroundColor: !highlight || index > highlight.board && index <= highlight.exit ? color : colors.border }]} />}
               {index < stops.length - 1 && <View style={[styles.after, { backgroundColor: !highlight || index >= highlight.board && index < highlight.exit ? color : colors.border }]} />}
-              <View style={[styles.node, { borderColor: color }, (current || expanded || !!endpoint) && { backgroundColor: color }]} />
+              <View style={[styles.node, { borderColor: color }, (current || !!endpoint) && { backgroundColor: color }, !!endpoint && styles.endpoint]} />
             </View>
             <View style={styles.body}>
               <View style={styles.row}>
@@ -102,19 +103,19 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
                   </View>
                   {!expanded && <Text style={styles.caption}>⌄</Text>}
                 </FeedbackPressable>
-                {expanded && (!!stationId || !!onTimetable) && <FeedbackPressable accessibilityRole="button" accessibilityLabel={'Options for ' + stop.name}
+                {expanded && (!!stationId || !!onTimetable) && <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Options for ','אפשרויות עבור ') + stop.name}
                   accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={styles.more}>
                   <Text style={styles.name}>•••</Text>
                 </FeedbackPressable>}
               </View>
               {expanded && <Animated.View entering={morph.entering}>
-                {passages ? <PassingRows rows={passages[stop.id] ?? []} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>No station details available for this planned stop.</Text>}
+                {passages ? <PassingRows rows={passages[stop.id] ?? []} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>{t('No station details available for this planned stop.','אין מידע על תחנת המסלול הזו.')}</Text>}
                 {menu && <View style={styles.wrap}>
                   {!!stationId && <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(false)}>
-                    <Text style={styles.action}>Station details</Text>
+                    <Text style={styles.action}>{t('Station details','פרטי התחנה')}</Text>
                   </FeedbackPressable>}
                   <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(true)}>
-                    <Text style={styles.action}>Timetable</Text>
+                    <Text style={styles.action}>{t('Timetable','לוח זמנים')}</Text>
                   </FeedbackPressable>
                 </View>}
               </Animated.View>}
@@ -127,7 +128,8 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
 }
 
 const styles = StyleSheet.create({
-  list: { backgroundColor: colors.surface, borderRadius: radii.lg, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border },
+  list: { backgroundColor: atlas.paper },
+  endpoint: { width: 14, height: 14, borderRadius: 3, marginTop: 22 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   track: { alignSelf: 'stretch', width: 14, alignItems: 'center' },
   before: { position: 'absolute', top: 0, height: 29, width: 3 },
@@ -143,7 +145,7 @@ const styles = StyleSheet.create({
   time: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 8, gap: 3, backgroundColor: colors.surfaceMuted, borderRadius: radii.sm },
   value: { fontSize: typeSize.body, fontWeight: typeWeight.bold, color: colors.inkMuted, writingDirection: 'ltr', fontVariant: ['tabular-nums'] },
   source: { fontSize: typeSize.tiny, color: colors.inkMuted, fontWeight: typeWeight.semibold },
-  live: { backgroundColor: colors.accentSoft },
+  estimate: { backgroundColor: colors.accentSoft },
   green: { color: colors.accent },
   option: { flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.border },
   action: { ...typography.body, fontSize: typeSize.description },

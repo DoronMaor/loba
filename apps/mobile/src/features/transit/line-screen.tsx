@@ -1,3 +1,4 @@
+import { AtlasHeading, AtlasNote, AtlasRule, atlasCopy as t } from '@/components/fold-atlas';
 import { useFavorite } from '@/features/profile/use-rider-profile';
 import { typeSize } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
@@ -11,7 +12,7 @@ import Animated from 'react-native-reanimated';
 import { type LineParams } from '@/api/planning';
 import { Screen } from '@/components/screen';
 import { Icon } from '@/components/icon';
-import { colors, radii, spacing, typography, buttons } from '@/theme';
+import { atlas, colors, radii, spacing, typography, buttons } from '@/theme';
 import { LineMap } from './line-map';
 import { LineStops, usePassages } from './line-stops';
 import { useMorph } from '@/animations/use-morph';
@@ -20,14 +21,14 @@ import { getLineService } from '@/api/line-service';
 import { useQuery } from '@tanstack/react-query';
 import { TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { transportLabels } from '@/api/transport-mode';
+import { modeName } from './transit-copy';
 
 const tabs = ['Stops', 'Departures', 'Vehicles'] as const;
 type Tab = (typeof tabs)[number];
 
 function LineDepartures({ lineId, stopId, reverse }: { lineId: string; stopId: string; reverse: boolean }) {
   const rows = usePassages(lineId, stopId, reverse);
-  return rows.length ? <Timetable rows={rows} /> : <Text style={styles.muted}>No scheduled departures for this stop.</Text>;
+  return rows.length ? <Timetable rows={rows} /> : <Text style={styles.muted}>{t('No scheduled departures for this stop.','אין יציאות מתוכננות מתחנה זו.')}</Text>;
 }
 
 export function LineScreen() {
@@ -43,11 +44,11 @@ export function LineScreen() {
     queryFn: () => getLineService({id, routeId, legId, pickup, departure}, direction) });
   const service = query.data;
   const line = service?.line;
-  if (query.isPending || query.isError) return <Screen backFallback="/search" title={query.isError ? 'Could not load line' : 'Loading line…'}>{null}</Screen>;
+  if (query.isPending || query.isError) return <Screen backFallback="/search" title={query.isError ? t('Could not load line','טעינת הקו נכשלה') : t('Loading line…','הקו בטעינה…')}>{null}</Screen>;
 
   if (!line) return (
-    <Screen backFallback="/search" title="Line not found">
-      <Text style={styles.muted}>Return to search to choose another line.</Text>
+    <Screen backFallback="/search" title={t('Line not found','הקו לא נמצא')}>
+      <Text style={styles.muted}>{t('Return to search to choose another line.','אפשר לחזור לחיפוש ולבחור קו אחר.')}</Text>
     </Screen>
   );
 
@@ -68,24 +69,25 @@ export function LineScreen() {
       <View style={styles.headingRow}>
         <ServiceBadge mode={line.mode} line={line.id} variant="heading" />
         <View style={styles.stopName}>
-          <Text accessibilityRole="header" style={styles.title}>{destination}</Text>
-          <Text style={styles.muted}>{`From ${line.from} · ${line.operator ? line.operator + ' · ' : ''} ${transportLabels[line.mode]} · ${stops.length} stops`}</Text>
+          <AtlasHeading compact eyebrow={t('Toward','לכיוון')} title={destination} />
+          <Text style={styles.muted}>{`${t('From','מ־')} ${line.from} · ${line.operator ? line.operator + ' · ' : ''} ${modeName(line.mode)} · ${stops.length} ${t('stops','תחנות')}`}</Text>
         </View>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Reverse direction" style={styles.direction}
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Reverse direction','החלפת כיוון')} accessibilityHint={t('Show the line toward ','הצגת הקו לכיוון ') + line.from} style={styles.direction}
           onPress={() => { setReverse(!reverse); setSelectedStopId(undefined); }}>
           <Icon name="swap" size={20} />
         </FeedbackPressable>
       </View>
-      <Text style={styles.muted}>Sample service · Simulated times</Text>
-      {service?.missingContext && <Text style={styles.muted}>Your planned ride is unavailable. Showing the line.</Text>}
+      <AtlasNote>{t('Sample service · Simulated times','שירות לדוגמה · הזמנים בהדמיה')}</AtlasNote>
+      {service?.missingContext && <Text style={styles.muted}>{t('Your planned ride is unavailable. Showing the line.','הנסיעה שתוכננה אינה זמינה. הקו המלא מוצג.')}</Text>}
         <TransitTabs labels={tabs} value={tab} select={setTab} />
         {tab === 'Stops' && <View>
+          <AtlasRule />
           <LineStops line={line} stops={stops} highlight={highlight} passages={service?.passages} selectedId={selectedStopId} onSelect={setSelectedStopId}
             reverse={reverse} onTimetable={(stopId) => { setSelectedStopId(stopId); setTab('Departures'); }} />
         </View>}
         {tab === 'Departures' && <View style={styles.section}>
-          <Text accessibilityRole="header" style={styles.label}>Departure stop</Text>
-          <Text style={styles.muted}>Next times · Simulated</Text>
+          <Text accessibilityRole="header" style={styles.label}>{t('Departure stop','תחנת יציאה')}</Text>
+          <Text style={styles.muted}>{t('Next times · Simulated','הזמנים הבאים · הדמיה')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stopChoices}>
             {stops.map((stop) => (
               <SelectionOption key={stop.id} selected={selected?.id === stop.id} onPress={() => setSelectedStopId(stop.id)} style={styles.stopChoice}>
@@ -95,28 +97,28 @@ export function LineScreen() {
           </ScrollView>
           {selected && service?.passages && (service.passages[selected.id]?.length
             ? <Timetable rows={service.passages[selected.id]} />
-            : <Text style={styles.muted}>No scheduled departures for this stop.</Text>)}
+            : <Text style={styles.muted}>{t('No scheduled departures for this stop.','אין יציאות מתוכננות מתחנה זו.')}</Text>)}
           {selected && !service?.passages && <LineDepartures lineId={line.id} stopId={selected.id} reverse={reverse} />}
         </View>}
         {tab === 'Vehicles' && <View style={styles.section}>
           {vehicles.map((vehicle) => (
-            <FeedbackPressable key={vehicle.id} accessibilityRole="button" accessibilityLabel={`View simulated ${transportLabels[line.mode].toLowerCase()} ${vehicle.id}, next stop ${vehicle.next}, ${vehicle.status}`} onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
+            <FeedbackPressable key={vehicle.id} accessibilityRole="button" accessibilityLabel={t('View simulated ','הצגת הדמיה של ') + modeName(line.mode).toLowerCase() + ' ' + vehicle.id + t(', next stop ',', התחנה הבאה ') + vehicle.next + ', ' + vehicle.status} onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
               <View style={styles.headingRow}>
-                <View style={styles.stopName}><Text style={styles.label}>{vehicle.next}</Text><Text style={styles.muted}>Next stop · Simulated vehicle {vehicle.id}</Text></View>
+                <View style={styles.stopName}><Text style={styles.label}>{vehicle.next}</Text><Text style={styles.muted}>{t('Next stop · Simulated vehicle','התחנה הבאה · רכב בהדמיה')} {vehicle.id}</Text></View>
                 <Text style={styles.link}>{vehicle.status}</Text>
               </View>
-              <View style={styles.headingRow}><Text style={styles.muted}>{vehicle.speed} km/h</Text><Text style={styles.link}>View vehicle</Text></View>
+              <View style={styles.headingRow}><Text style={styles.muted}>{vehicle.speed} {t('km/h','קמ״ש')}</Text><Text style={styles.link}>{t('View vehicle','פרטי הרכב')}</Text></View>
             </FeedbackPressable>
           ))}
-          {!vehicles.length && <Text style={styles.muted}>No vehicle positions available.</Text>}
+          {!vehicles.length && <Text style={styles.muted}>{t('No vehicle positions available.','אין נתוני מיקום לרכבים.')}</Text>}
         </View>}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.md, gap: spacing.sm },
-  map: { height: 156, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.mapBg, justifyContent: 'flex-end', alignItems: 'flex-end', padding: spacing.xs },
+  content: { paddingHorizontal: atlas.gutter, backgroundColor: atlas.paper, gap: atlas.rowGap },
+  map: { height: 156, marginHorizontal: -atlas.gutter, borderRadius: 0, overflow: 'hidden', backgroundColor: colors.mapBg, justifyContent: 'flex-end', alignItems: 'flex-end', padding: spacing.xs },
   mapExpanded: { height: 290 },
   favorite: { position: 'absolute', top: spacing.xs, end: spacing.xs },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
@@ -129,5 +131,5 @@ const styles = StyleSheet.create({
   label: typography.body,
   stopChoices: { gap: spacing.xs },
   stopChoice: { ...buttons.secondary, paddingHorizontal: spacing.sm },
-  vehicle: { padding: spacing.md, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
+  vehicle: { paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule },
 });

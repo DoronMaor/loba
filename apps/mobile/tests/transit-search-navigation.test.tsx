@@ -37,3 +37,17 @@ test('failed transit search offers retry without clearing the query',async()=>{
     expect(screen.getByLabelText('Line number or destination').props.value).toBe('51');
   } finally {failed.mockRestore();}
 });
+
+
+test('wrong-scope recovery transfers the original query and opens a station result',async()=>{
+  const {transitApi}=require('@/api/transit');
+  const stub=jest.spyOn(transitApi,'search').mockImplementationOnce(()=>[]);
+  try {
+    await render(<TransitSearchScreen/>,{wrapper:ApiQueryProvider});
+    await fireEvent.changeText(screen.getByLabelText('Line number or destination'),'Geha Junction');
+    await fireEvent.press(await screen.findByRole('button',{name:'Search stations instead'}));
+    expect(screen.getByLabelText('Station name, stop number, or line').props.value).toBe('Geha Junction');
+    await fireEvent.press(await screen.findByText('Geha Junction'));
+    expect(router.push).toHaveBeenCalledWith({pathname:'/station/[id]',params:{id:'geha'}});
+  } finally {stub.mockRestore();}
+});

@@ -1,13 +1,10 @@
-import { typeWeight } from '@/theme/typography';
-import { Image } from 'expo-image';
+import { AtlasAction, AtlasFact, AtlasHeading, AtlasNote, atlasCopy as t } from '@/components/fold-atlas';
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StyleSheet } from 'react-native';
-import { AppText as Text } from '@/components/app-text';
-import { colors } from '@/theme';
+import { atlas } from '@/theme';
 import type { Trip } from '@/api';
 import { journeySessions } from '@/api/journey-sessions';
-import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Screen } from '@/components/screen';
 
 export default function RideHistory() {
@@ -21,19 +18,13 @@ export default function RideHistory() {
     return () => { active = false; };
   }, [attempt]));
   return (
-    <Screen backFallback="/profile" title="My rides" contentStyle={styles.content}>
-      {failed && <FeedbackPressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={() => retry(n => n + 1)}><Text>Couldn’t load rides. Retry</Text></FeedbackPressable>}
-      {!failed && !rides && <Text>Loading rides…</Text>}
-      {rides?.map((ride) => <Text key={ride.id} style={styles.card}>{ride.destination.name} · Line {ride.line} · {ride.minutes} min</Text>)}
-      {!failed && rides?.length === 0 && <>
-        <Image source={require('../../assets/images/rides/empty-route.png')} contentFit="cover" accessible={false} style={styles.illustration} />
-        <Text>No completed rides yet. Finished rides appear here after you end a journey.</Text>
-      </>}
+    <Screen backFallback="/profile" contentStyle={styles.content}>
+      <AtlasHeading eyebrow={t('Rider notebook','פנקס הנסיעות')} title={t('My rides','הנסיעות שלי')} />
+      {failed && <AtlasAction secondary label={t('Couldn’t load rides. Retry','הנסיעות לא נטענו. ניסיון חוזר')} onPress={() => retry(n => n+1)} />}
+      {!failed && !rides && <AtlasNote>{t('Loading rides…','הנסיעות בטעינה…')}</AtlasNote>}
+      {rides?.map(ride => <AtlasFact key={ride.id} label={ride.destination.name} value={ride.minutes+t(' min',' דק׳')} detail={t('Line ','קו ')+ride.line} />)}
+      {!failed && rides?.length === 0 && <AtlasNote>{t('No completed rides yet. Finished rides appear here after you end a journey.','עדיין אין נסיעות שהסתיימו. נסיעות שהסתיימו יופיעו כאן.')}</AtlasNote>}
     </Screen>
   );
 }
-const styles = StyleSheet.create({
-  content: { alignItems: 'stretch', gap: 16 },
-  illustration: { width: '100%', height: 124, borderRadius: 18 },
-  card: { padding: 14, backgroundColor: colors.surface, borderRadius: 14, width: '100%', fontWeight: typeWeight.semibold },
-});
+const styles = StyleSheet.create({content:{backgroundColor:atlas.paper,gap:atlas.rowGap,paddingHorizontal:atlas.gutter}});

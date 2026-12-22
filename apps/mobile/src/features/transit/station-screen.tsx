@@ -1,12 +1,13 @@
 import { backChevron, forwardChevron } from '@/theme/interface-locale';
+import { AtlasAction, AtlasHeading, AtlasNote, atlasCopy as t } from '@/components/fold-atlas';
 import { ServiceBadge } from '@/components/service-badge';
 import { useFavorite } from '@/features/profile/use-rider-profile';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
-import { colors } from '@/theme';
+import { atlas, colors } from '@/theme';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,10 +17,10 @@ import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { transportLabels } from '@/api/transport-mode';
+import { modeName } from './transit-copy';
 
-const weekday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' });
-const fullDate = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+const weekday = new Intl.DateTimeFormat(t('en','he'), { weekday: 'short', timeZone: 'UTC' });
+const fullDate = new Intl.DateTimeFormat(t('en','he'), { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 function dateAt(today: string, offset: number) {
   const date = new Date(today + 'T00:00:00Z');
@@ -32,9 +33,9 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
   return (
     <View style={styles.dates}>
       <View style={styles.dateHeader}>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Previous date" disabled={value === 0} onPress={() => onSelect(value - 1)} style={[styles.dateArrow, value === 0 && styles.disabled]}><Text style={styles.arrow}>{backChevron()}</Text></FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous date','התאריך הקודם')} disabled={value === 0} onPress={() => onSelect(value - 1)} style={[styles.dateArrow, value === 0 && styles.disabled]}><Text style={styles.arrow}>{backChevron()}</Text></FeedbackPressable>
         <Text accessibilityLiveRegion="polite" style={styles.dateTitle}>{fullDate.format(dateAt(today, value))}</Text>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Next date" onPress={() => onSelect(value + 1)} style={styles.dateArrow}><Text style={styles.arrow}>{forwardChevron()}</Text></FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next date','התאריך הבא')} onPress={() => onSelect(value + 1)} style={styles.dateArrow}><Text style={styles.arrow}>{forwardChevron()}</Text></FeedbackPressable>
       </View>
       <View style={styles.week}>
         {Array.from({ length: 7 }, (_, index) => {
@@ -43,7 +44,7 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
           return (
             <SelectionOption key={offset} accessibilityLabel={fullDate.format(date)} selected={value === offset} onPress={() => onSelect(offset)} style={styles.day}>
               {(color) => <>
-                <Text style={[styles.dayLabel, { color }]}>{offset === 0 ? 'Today' : weekday.format(date)}</Text>
+                <Text style={[styles.dayLabel, { color }]}>{offset === 0 ? t('Today','היום') : weekday.format(date)}</Text>
                 <Text style={[styles.dayNumber, { color }]}>{date.getUTCDate()}</Text>
               </>}
             </SelectionOption>
@@ -60,6 +61,9 @@ export function StationScreen() {
   const [tab, setTab] = useState<'Arrivals' | 'Timetable'>(timetableLine ? 'Timetable' : 'Arrivals');
   const [line, setLine] = useState<string | undefined>(timetableLine);
   const [dayOffset, setDayOffset] = useState(0);
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width / Math.max(1, fontScale) < 320;
+  const [showAll, setShowAll] = useState(false);
   const [opposite, setOpposite] = useState(direction === '1');
   const [saved, toggleFavorite] = useFavorite('station', id);
   const query=useQuery({queryKey:['transit','station-board',id,opposite],staleTime:30_000,
@@ -70,52 +74,51 @@ export function StationScreen() {
   const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
     [station, today, serviceDay, line, tab]);
 
-  if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><BackButton floating={false} fallbackHref="/search" /><Text style={styles.title}>{query.isPending ? 'Loading station…' : query.isError ? 'Station unavailable' : 'Stop not found'}</Text>{query.isError && <FeedbackPressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={() => void query.refetch()}><Text>Retry</Text></FeedbackPressable>}</View>;
+  if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><BackButton floating={false} fallbackHref="/search" /><Text style={styles.title}>{query.isPending ? t('Loading station…','התחנה בטעינה…') : query.isError ? t('Station unavailable','התחנה לא זמינה') : t('Stop not found','התחנה לא נמצאה')}</Text>{query.isError && <FeedbackPressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={() => void query.refetch()}><Text>{t('Retry','ניסיון חוזר')}</Text></FeedbackPressable>}</View>;
 
   return (
     <TransitMapScreen center={station.coordinates} kind="stop" favorite={saved} onFavorite={toggleFavorite} map={
-        <View pointerEvents="none" style={styles.mapFocus} accessible accessibilityLabel={'Map centered on ' + station.name}>
+        <View pointerEvents="none" style={styles.mapFocus} accessible accessibilityLabel={t('Map centered on ','מרכז המפה: ') + station.name}>
           <View style={styles.halo}><View style={styles.stopMarker}><StationSign mode={station.mode} size={34} /></View></View>
         </View>
       }>
+          <View style={styles.headingRow}><Text variant="atlasKicker">{t('Station board','לוח התחנה')}</Text><Text style={styles.muted}>#{station.number}</Text></View>
+          <AtlasHeading title={station.name} detail={station.destinations.filter(item => item.lines.some(id => station.lineIds.includes(id))).map(item => item.name).join(' · ')} />
           <View style={styles.headingRow}>
-            <Text accessibilityRole="header" style={styles.title}>{station.name}</Text>
-            <Text style={styles.muted}>#{station.number}</Text>
-          </View>
-          <View style={styles.headingRow}>
-            <Text style={styles.muted}>{transportLabels[station.mode]} · {station.lineIds.join(' · ')}</Text>
-            <FeedbackPressable accessibilityRole="button" onPress={() => setOpposite(!opposite)} style={styles.direction}>
-              <Text style={styles.numberText}>{opposite ? 'Original stop' : 'Opposite stop'} ⇄</Text>
+            <Text style={styles.muted}>{modeName(station.mode)} · {station.lineIds.join(' · ')}</Text>
+            <FeedbackPressable accessibilityRole="button" onPress={() => { setShowAll(false); setOpposite(!opposite); }} style={styles.direction}>
+              <Text style={styles.numberText}>{opposite ? t('Original stop','תחנת המקור') : t('Opposite stop','התחנה בכיוון הנגדי')} ⇄</Text>
             </FeedbackPressable>
           </View>
-          <Text style={styles.muted}>Sample station · Simulated times</Text>
+          <AtlasNote>{t('Sample station · Simulated times','תחנה לדוגמה · הזמנים בהדמיה')}</AtlasNote>
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
           {tab === 'Arrivals' ? <View style={styles.section}>
-            {station.arrivals.map((arrival) => (
-              <FeedbackPressable key={arrival.line} accessibilityRole="button" accessibilityLabel={transportLabels[station.mode] + ' ' + arrival.line + ' ' + arrival.name + ' ' + arrival.via + ', in ' + arrival.minutes + ' minutes. ' + arrival.catchability} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line, ...(opposite && { direction: 'reverse' }) } })} style={styles.arrival}>
-                <View style={styles.headingRow}>
+            {(showAll ? station.arrivals : station.arrivals.slice(0,12)).map((arrival) => (
+              <FeedbackPressable key={arrival.line + ':' + arrival.name + ':' + arrival.minutes} accessibilityRole="button" accessibilityLabel={modeName(station.mode) + ' ' + arrival.line + ' ' + arrival.name + ' ' + arrival.via + t(', in ',', בעוד ') + arrival.minutes + t(' minutes. ',' דקות. ') + arrival.catchability + t('. Simulated time.','. זמן בהדמיה.')} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line, ...(opposite && { direction: 'reverse' }) } })} style={styles.arrival}>
+                <View style={[styles.headingRow,narrow && styles.stack]}>
                   <ServiceBadge mode={station.mode} line={arrival.line} />
                   <View style={styles.arrivalDestination}><Text style={styles.arrivalTitle}>{arrival.name}</Text><Text style={styles.muted}>{arrival.via}</Text></View>
-                  <Text style={styles.minutes}>{arrival.minutes}m</Text>
+                  <Text style={styles.minutes}>{arrival.minutes}{t('m',' דק׳')}</Text>
                 </View>
                 <View style={styles.headingRow}>
                   <Text style={arrival.minutes < 4 ? styles.amber : styles.green}>{arrival.catchability}</Text>
-                  <Text style={styles.muted}>Following departure · {arrival.next} min</Text>
+                  <Text style={styles.muted}>{t('Following departure','היציאה הבאה')} · {arrival.next} {t('min','דק׳')}</Text>
                 </View>
               </FeedbackPressable>
             ))}
-            {!station.arrivals.length && <Text style={styles.muted}>No upcoming arrivals.</Text>}
+            {station.arrivals.length > 12 && <AtlasAction secondary label={showAll ? t('Show fewer lines','הצגת פחות קווים') : t('Show all lines','הצגת כל הקווים')} onPress={() => setShowAll(!showAll)} />}
+            {!station.arrivals.length && <Text style={styles.muted}>{t('No upcoming arrivals.','אין הגעות קרובות.')}</Text>}
           </View> : <View style={styles.section}>
             <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />
             <View style={styles.filters}>
               {[undefined, ...station.lineIds].map((item) => (
                 <SelectionOption key={item ?? 'all'} selected={item === line} onPress={() => setLine(item)} style={styles.filter}>
-                  {(color) => <Text style={[styles.tabText, { color }]}>{item ?? 'All lines'}</Text>}
+                  {(color) => <Text style={[styles.tabText, { color }]}>{item ?? t('All lines','כל הקווים')}</Text>}
                 </SelectionOption>
               ))}
             </View>
-            {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>No scheduled departures for this date and line.</Text>}
+            {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>{t('No scheduled departures for this date and line.','אין יציאות מתוכננות בתאריך ובקו שנבחרו.')}</Text>}
           </View>}
     </TransitMapScreen>
   );
@@ -131,13 +134,13 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, color: colors.ink, fontSize: typeSize.displaySmall, fontWeight: typeWeight.extrabold },
   numberText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.hint },
   direction: { minHeight: 44, justifyContent: 'center' },
-  muted: { fontSize: typeSize.hint, color: colors.inkSubtle, flexShrink: 1 },
+  muted: { fontSize: typeSize.hint, color: atlas.muted, flexShrink: 1 },
   tabText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
-  section: { gap: 9 },
-  arrival: { borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceMuted, padding: 11, gap: 9 },
+  section: { gap: atlas.rowGap },
+  stack: { flexDirection:'column',alignItems:'flex-start' },
+  arrival: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule, paddingVertical: 12, gap: 6 },
   arrivalDestination: { flex: 1, gap: 3 },
   arrivalTitle: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },
-  line: { color: colors.white, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, overflow: 'hidden', fontWeight: typeWeight.extrabold },
   minutes: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.sectionTitle },
   amber: { color: colors.warning, fontSize: typeSize.hint },
   green: { color: colors.accent, fontSize: typeSize.hint, fontWeight: typeWeight.bold },
