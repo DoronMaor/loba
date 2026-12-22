@@ -173,8 +173,15 @@ test('quiet Home saves GPS; recenter and active ride promote without replaying c
   try {
     const intent = {current:{ride:false,pulse:()=>{}}};
     const hook = await renderHook(() => useHomeLocationAcquisition(true,true,undefined,0,undefined,intent));
-    await act(() => callbacks[0](cached(0,6)));
-    await act(() => jest.advanceTimersByTime(120_001));
+    const scheduled = jest.spyOn(global, 'setTimeout');
+    for (let i = 0; i < 10; i++) {
+      await act(() => callbacks[0](cached(0,6)));
+      await act(() => jest.advanceTimersByTime(2000));
+    }
+    // Ten stationary reports share the original two-minute idle deadline.
+    expect(scheduled.mock.calls.filter(([,delay]) => Number(delay) >= 100_000 && Number(delay) <= 120_000)).toHaveLength(1);
+    scheduled.mockRestore();
+    await act(() => jest.advanceTimersByTime(100_001));
     expect(jest.mocked(gps.watchPositionAsync).mock.calls.at(-1)![0].accuracy).toBe(gps.Accuracy.Balanced);
     expect(removes[0]).toHaveBeenCalledTimes(1);
     await act(() => { intent.current.ride = true; intent.current.pulse(); });

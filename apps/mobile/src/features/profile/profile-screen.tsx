@@ -30,14 +30,19 @@ export function ProfileScreen() {
     {!profile && !error && <AtlasNote>{t('Loading favorites…','המועדפים בטעינה…')}</AtlasNote>}
     {profile?.favoriteLines.map(id => {
       const line = transitApi.getLine(id);
+      if (!line) return <AtlasFact key={id} label={t('Saved line','קו שמור')} value={id} detail={t('Not in the current catalog','לא נמצא בקטלוג הנוכחי')} />;
       return <FeedbackPressable key={id} accessibilityRole="button" style={styles.row}
         onPress={() => router.push({ pathname:'/lines/[id]', params:{id} })}>
-        {line ? <ServiceBadge mode={line.mode} line={id} /> : <Text variant="atlasFact">{id}</Text>}
-        <Text variant="atlasBody" style={styles.grow}>{line ? line.from + (interfaceIsRTL() ? ' ← ' : ' → ') + line.to : t('Line','קו')}</Text>
+        <ServiceBadge mode={line.mode} line={id} />
+        <Text variant="atlasBody" style={styles.grow}>{line.from + (interfaceIsRTL() ? ' ← ' : ' → ') + line.to}</Text>
       </FeedbackPressable>;
     })}
-    {profile?.favoriteStations.map(id => <Preference key={id} label={transitApi.getStation(id)?.name ?? id}
-      onPress={() => router.push({ pathname:'/station/[id]', params:{id} })} />)}
+    {profile?.favoriteStations.map(id => {
+      const station = transitApi.getStation(id);
+      return station ? <Preference key={id} label={station.name}
+        onPress={() => router.push({ pathname:'/station/[id]', params:{id} })} />
+        : <AtlasFact key={id} label={t('Saved station','תחנה שמורה')} value={id} detail={t('Not in the current catalog','לא נמצא בקטלוג הנוכחי')} />;
+    })}
     {profile && !profile.favoriteLines.length && !profile.favoriteStations.length &&
       <AtlasNote>{t('Save a line or station with its star to find it here.','לחיצה על הכוכב בקו או בתחנה תוסיף אותם לכאן.')}</AtlasNote>}
     <AtlasHeading compact title={t('Preferences','העדפות')} />
@@ -62,7 +67,7 @@ export function PrivacyScreen() {
   return <Screen showBack={false} contentStyle={styles.container}>
     <View style={styles.back}><BackButton floating={false} accessibilityLabel={t('Go back','חזרה')} fallbackHref="/profile" /></View>
     <AtlasHeading eyebrow={t('Preferences','העדפות')} title={t('Privacy & data','פרטיות ונתונים')}
-      detail={t('Choose whether Loba can learn from your journeys.','אפשר לבחור אם לובה תלמד מהנסיעות שלך.')} />
+      detail={t('Choose your learning preference for this preview.','אפשר לבחור העדפת למידה לתצוגה המקדימה.')} />
     <AtlasRule />
     <View style={styles.row}>
       <View style={styles.grow}><Text variant="atlasFact">{t('Personalized learning','למידה מותאמת אישית')}</Text>
@@ -70,7 +75,7 @@ export function PrivacyScreen() {
       <Switch accessibilityLabel={t('Personalized learning','למידה מותאמת אישית')} disabled={busy || !profile}
         value={learning} onValueChange={update} trackColor={{ true: atlas.action }} />
     </View>
-    <AtlasNote>{learning ? t('Journey estimates adapt to your habits over time.','הערכות הנסיעה מותאמות בהדרגה להרגלים שלך.') : t('Journey estimates use default walking assumptions.','הערכות הנסיעה מבוססות על קצב הליכה רגיל.')}</AtlasNote>
+    <AtlasNote>{t('This preview saves your preference on this device. It does not learn your walking pace or adjust journey estimates.','ההעדפה נשמרת במכשיר הזה. התצוגה המקדימה אינה לומדת את קצב ההליכה או משנה את הערכות הנסיעה.')}</AtlasNote>
     {error && <AtlasAction label={error + t(' Retry',' ניסיון חוזר')} onPress={retry} />}
     {profile?.learning && profile.walkingPace != null && <AtlasFact label={t('Walking pace','קצב הליכה')} value={profile.walkingPace + t(' km/h',' קמ״ש')} />}
     <AtlasNote>{t('You can change this anytime. This preview uses simulated data.','אפשר לשנות זאת בכל רגע. הנתונים בתצוגה זו מדומים.')}</AtlasNote>

@@ -94,6 +94,7 @@ test('privacy stays disabled until initial load and does not report failed opt-i
   await fireEvent.press(failedRow);
   expect(write).toHaveBeenCalledTimes(2);
   expect(screen.getByText('Enabled')).toBeTruthy();
+  expect(screen.getByText(/does not learn your walking pace/)).toBeVisible();
   read.mockRestore(); write.mockRestore();
 });
 
@@ -188,4 +189,18 @@ test('opening Profile and returning from a child reuse the startup saved-place r
     expect(await screen.findByText('Updated home')).toBeTruthy();
     await view.unmount();
   } finally { reads.mockRestore(); client.clear(); }
+});
+
+test('missing favorite records keep their identity without opening a dead detail screen', async () => {
+  const { profileApi } = require('../src/api/profile');
+  const read = jest.spyOn(profileApi, 'getProfile').mockResolvedValueOnce({
+    favoriteLines: ['retired-line'], favoriteStations: ['retired-stop'], learning:false, walkingPace:null,
+  });
+  try {
+    await render(<ProfileScreen />, {wrapper: ApiQueryProvider});
+    expect(await screen.findByText('retired-line')).toBeVisible();
+    expect(screen.getByText('retired-stop')).toBeVisible();
+    expect(screen.getAllByText('Not in the current catalog')).toHaveLength(2);
+    expect(screen.queryByRole('button', {name:/retired-line|retired-stop/})).toBeNull();
+  } finally { read.mockRestore(); }
 });

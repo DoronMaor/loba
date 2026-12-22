@@ -66,7 +66,10 @@ export const fontSources = {
   IBMPlexSansHebrew700: require('../../assets/fonts/IBMPlexSansHebrew700.ttf'),
 } as const;
 
-export const hasHebrew = (text: string) => /[\u0590-\u05ff\ufb1d-\ufb4f]/.test(text);
+const hebrewCharacter = /[\u0590-\u05ff\ufb1d-\ufb4f]/;
+const hebrewRun = new RegExp(`(${hebrewCharacter.source}+(?:[ \\t]+${hebrewCharacter.source}+)*)`, 'g');
+export const hasHebrew = (text: string) => hebrewCharacter.test(text);
+export const splitHebrewRuns = (text: string) => text.split(hebrewRun);
 export function faceFor(hebrew: boolean, weight: TextStyle['fontWeight'] = 'normal'): TextStyle {
   const numeric = weight === 'bold' ? 700 : Number(weight) || 400;
   const mapped = Math.min(hebrew ? 700 : 900, Math.max(400, Math.round(numeric / 100) * 100));

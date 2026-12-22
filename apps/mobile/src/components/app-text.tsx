@@ -1,6 +1,6 @@
 import { Children, createContext, useContext, type ReactNode } from 'react';
 import { StyleSheet, Text as NativeText, type StyleProp, type TextProps, type TextStyle } from 'react-native';
-import { faceFor, hasHebrew, typography, typeWeight } from '@/theme/typography';
+import { faceFor, hasHebrew, splitHebrewRuns, typography, typeWeight } from '@/theme/typography';
 
 export const FontAvailability = createContext(true);
 const ParentWeight = createContext<TextStyle['fontWeight']>(typeWeight.regular);
@@ -24,7 +24,7 @@ export function useAppText(children: ReactNode, style?: StyleProp<TextStyle>) {
   const apply = available && !flat?.fontFamily;
   const runs = (child: ReactNode) => {
     if (!apply || wholeHebrew || typeof child !== 'string' || !hasHebrew(child)) return child;
-    return child.split(/([\u0590-\u05ff\ufb1d-\ufb4f]+(?:[ \t]+[\u0590-\u05ff\ufb1d-\ufb4f]+)*)/g).map((part,i) =>
+    return splitHebrewRuns(child).map((part,i) =>
       hasHebrew(part) ? <NativeText key={i} style={faceFor(true, weight)}>{part}</NativeText> : part);
   };
   const content = typeof children === 'string' ? runs(children) : Children.map(children, runs);

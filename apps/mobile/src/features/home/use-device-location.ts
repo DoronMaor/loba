@@ -70,8 +70,14 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
     let sub: LocationSubscription | undefined;
 
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
-    function stop() {
+    let scheduledDeadline: number | undefined;
+    function clearIdleTimer() {
       clearTimeout(idleTimer);
+      idleTimer = undefined;
+      scheduledDeadline = undefined;
+    }
+    function stop() {
+      clearIdleTimer();
       if (intent) intent.current.pulse = () => {};
       ++epoch;
       running = false;
@@ -142,10 +148,22 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
         let revision = 0;
         function refresh() {
           if (epoch !== token) return;
-          clearTimeout(idleTimer);
-          const left = policy.idleAt() - Date.now();
+          const deadline = policy.idleAt();
+          const left = deadline - Date.now();
           const idle = approximate || (!intent?.current.ride && left <= 0);
-          if (!approximate && !intent?.current.ride && left > 0 && Number.isFinite(left)) idleTimer = setTimeout(refresh,left);
+          const nextDeadline = !approximate && !intent?.current.ride && left > 0 && Number.isFinite(left)
+            ? deadline : undefined;
+          if (nextDeadline !== scheduledDeadline) {
+            clearIdleTimer();
+            if (nextDeadline !== undefined) {
+              scheduledDeadline = nextDeadline;
+              idleTimer = setTimeout(() => {
+                scheduledDeadline = undefined;
+                idleTimer = undefined;
+                refresh();
+              }, left);
+            }
+          }
           const tier = idle ? 'idle' : 'precise';
           if (tier === desired) return;
           desired = tier;
