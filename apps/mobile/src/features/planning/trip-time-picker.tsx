@@ -1,7 +1,9 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors, radii, typography } from '@/theme';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, currentMinute, dayLabel, parseTime, type TripTime } from '@/api/trip-time';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -125,13 +127,13 @@ const TimeForm = memo(function TimeForm({ schedule, stage, dismiss }: {
 const styles = StyleSheet.create({
   body: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 12, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  heading: { fontSize: 26, fontWeight: '800', color: colors.ink },
+  heading: { fontSize: typeSize.display, fontWeight: typeWeight.extrabold, color: colors.ink },
   label: typography.body,
   link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   choice: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   day: { flexBasis: '22%', flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: radii.sm, backgroundColor: colors.surface },
-  date: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  date: { fontSize: typeSize.label, fontWeight: typeWeight.semibold, color: colors.ink },
   clock: { flexDirection: 'row', direction: 'ltr', alignItems: 'center', justifyContent: 'center', gap: 10 },
   selection: { position: 'absolute', top: wheelRowHeight, height: wheelRowHeight, width: 216, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
   error: { color: colors.danger, textAlign: 'center' },

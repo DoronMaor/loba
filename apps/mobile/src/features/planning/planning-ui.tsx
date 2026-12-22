@@ -1,3 +1,4 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { savedPlaceLabels, savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
 import { Icon } from '@/components/icon';
 import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
@@ -6,7 +7,8 @@ import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { RideNavigationMark } from './ride-navigation-mark';
@@ -104,8 +106,8 @@ const styles = StyleSheet.create({
   pickerChoice: { flex: 1, flexDirection: 'row', justifyContent: 'flex-start', gap: 9, paddingHorizontal: 12, minHeight: 52, borderRadius: 14 },
   unset: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, minHeight: 52,
     borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.controlBorder },
-  unsetLabel: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
-  savedLabel: { color: colors.ink, fontWeight: '700', fontSize: 13 },
+  unsetLabel: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
+  savedLabel: { color: colors.ink, fontWeight: typeWeight.bold, fontSize: typeSize.label },
   viewport: { flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
   top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: radii.lg, backgroundColor: colors.surface, minHeight: 50, paddingHorizontal: 14, gap: 10 },
   inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },

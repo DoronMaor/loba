@@ -1,5 +1,7 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { router, type Href } from 'expo-router';
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buttons, colors, typography } from '@/theme';
 import { FeedbackPressable } from './feedback-pressable';
@@ -59,8 +61,8 @@ const styles = StyleSheet.create({
   },
   floatingText: {
     color: colors.ink,
-    fontSize: 26,
-    fontWeight: '500',
+    fontSize: typeSize.display,
+    fontWeight: typeWeight.medium,
     lineHeight: 28,
     marginTop: -2,
   },
@@ -73,9 +75,9 @@ const styles = StyleSheet.create({
   },
   inlineText: {
     ...typography.bigTitle,
-    fontSize: 36,
+    fontSize: typeSize.hero,
     lineHeight: 36,
-    fontWeight: '400',
+    fontWeight: typeWeight.regular,
     includeFontPadding: false,
     marginTop: -2,
   },

@@ -1,5 +1,7 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { memo, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, Text, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, type ViewStyle } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { colors } from '@/theme';
 import { wheelRowHeight, wrapRow, type WheelProps } from './wheel-geometry';
 
@@ -91,6 +93,6 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: Whe
 const styles = StyleSheet.create({
   wheel: { width: 86, height: wheelRowHeight * 3, flexGrow: 0, flexShrink: 0 },
   row: { position: 'absolute', width: '100%', height: wheelRowHeight, lineHeight: wheelRowHeight,
-    textAlign: 'center', fontSize: 20, color: colors.inkSubtle, fontVariant: ['tabular-nums'] },
-  selected: { fontSize: 28, fontWeight: '700', color: colors.ink },
+    textAlign: 'center', fontSize: typeSize.heading, color: colors.inkSubtle, fontVariant: ['tabular-nums'] },
+  selected: { fontSize: typeSize.displayMedium, fontWeight: typeWeight.bold, color: colors.ink },
 });

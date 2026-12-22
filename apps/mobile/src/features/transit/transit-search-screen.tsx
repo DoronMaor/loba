@@ -1,10 +1,13 @@
+import { useInputTypeface } from '@/components/app-text';
+import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { transportLabels } from '@/api/transport-mode';
 import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
-import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { colors, radii, typography } from '@/theme';
@@ -55,6 +58,7 @@ export function TransitSearchScreen() {
   }, []));
 
   const query = queries[kind];
+  const inputFace = useInputTypeface(query, styles.input);
   const hasQuery = query.trim().length > 0;
   const results = useQuery({
     queryKey: ['transit-search', kind, query.trim()],
@@ -94,7 +98,7 @@ export function TransitSearchScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
-            style={styles.input}
+            style={[styles.input, inputFace]}
           />
           {!!query && (
             <Animated.View entering={morph.entering} exiting={morph.exiting}>
@@ -123,21 +127,21 @@ const styles = StyleSheet.create({
   page: { gap: 13 },
   tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
-  tabLabel: { color: colors.inkMuted, fontWeight: '700', fontSize: 14 },
+  tabLabel: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.description },
   search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.surface },
-  input: { flex: 1, minWidth: 0, minHeight: 45, fontSize: 15, color: colors.ink },
+  input: { flex: 1, minWidth: 0, minHeight: 45, fontSize: typeSize.body, color: colors.ink },
   clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  listHeading: { ...typography.eyebrow, fontSize: 13, color: colors.accent },
+  listHeading: { ...typography.eyebrow, fontSize: typeSize.label, color: colors.accent },
   list: { gap: 8, paddingBottom: 16 },
   card: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 11, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   lineIcon: { minWidth: 43, height: 43, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  lineIconText: { color: colors.white, fontWeight: '800', fontSize: 14 },
+  lineIconText: { color: colors.white, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },
   stationIcon: { width: 43, height: 43, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   rowContent: { flex: 1, gap: 4 },
   rowTitle: typography.body,
   secondary: typography.hint,
   lineChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  lineChip: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.surfaceMuted, fontSize: 11, fontWeight: '800' },
-  chevron: { color: colors.inkMuted, fontSize: 24 },
+  lineChip: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.surfaceMuted, fontSize: typeSize.eyebrow, fontWeight: typeWeight.extrabold },
+  chevron: { color: colors.inkMuted, fontSize: typeSize.title },
   empty: { ...typography.description, paddingVertical: 8 },
 });

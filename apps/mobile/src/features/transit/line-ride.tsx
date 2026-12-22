@@ -1,4 +1,6 @@
-import { I18nManager, StyleSheet, Text, View } from 'react-native';
+import { typeWeight } from '@/theme/typography';
+import { I18nManager, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import type { getLineRide } from '@/api/planning';
 import { dayLabel, minute } from '@/api/trip-time';
 import { colors, radii, spacing, typography } from '@/theme';
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 7, borderWidth: 2, backgroundColor: colors.surface, borderColor: colors.borderSoft },
   endpoint: { width: 14, height: 14, borderWidth: 3 },
   body: { flex: 1, gap: 3, paddingVertical: 7 },
-  action: { ...typography.hint, fontWeight: '700' },
+  action: { ...typography.hint, fontWeight: typeWeight.bold },
   time: { ...typography.cardTitle, fontVariant: ['tabular-nums'], writingDirection: 'ltr' },
   tail: { ...connector, top: 0, bottom: 0 },
   transfer: { flex: 1, backgroundColor: colors.accentSoft, padding: spacing.sm, borderRadius: radii.sm, marginVertical: spacing.xs, gap: 3 },

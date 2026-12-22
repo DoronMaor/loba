@@ -1,7 +1,9 @@
+import { typeWeight } from '@/theme/typography';
 import { Image } from 'expo-image';
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { colors } from '@/theme';
 import { mockApi, type Trip } from '@/api';
 import { Screen } from '@/components/screen';
@@ -26,5 +28,5 @@ export default function RideHistory() {
 const styles = StyleSheet.create({
   content: { alignItems: 'flex-start', gap: 16 },
   illustration: { width: '100%', height: 124, borderRadius: 18 },
-  card: { padding: 14, backgroundColor: colors.surface, borderRadius: 14, width: '100%', fontWeight: '600' },
+  card: { padding: 14, backgroundColor: colors.surface, borderRadius: 14, width: '100%', fontWeight: typeWeight.semibold },
 });

@@ -1,3 +1,4 @@
+import { faceFor, hasHebrew, typeSize, typeWeight } from '@/theme/typography';
 import { StationSign } from '@/components/station-sign';
 import { createPortal } from 'react-dom';
 import { layoutMarkers } from './marker-layout';
@@ -62,8 +63,8 @@ export function OpenFreeMap({
         border: `2px solid ${colors.surface}`,
         backgroundColor: stop.guidance?.color ?? colors.bus,
         color: colors.surface,
-        fontSize: '12px',
-        fontWeight: '700',
+        fontSize: `${typeSize.hint}px`,
+        ...faceFor(hasHebrew(line ?? stop.busLine ?? ''), typeWeight.bold),
         cursor: passive ? 'default' : 'pointer',
         display: 'flex',
         alignItems: 'center',
@@ -76,7 +77,7 @@ export function OpenFreeMap({
         el.title = stop.name;
         Object.assign(el.style, {
           boxSizing: 'border-box', width: vehicle ? 'auto' : `${diameter}px`, height: `${diameter}px`,
-          borderWidth: '2px', fontSize: '11px', borderRadius: vehicle ? '12px' : '50%', padding: vehicle ? '0 5px' : '0', gap: '4px',
+          borderWidth: '2px', fontSize: `${typeSize.eyebrow}px`, borderRadius: vehicle ? '12px' : '50%', padding: vehicle ? '0 5px' : '0', gap: '4px',
         });
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 32 32');

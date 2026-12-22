@@ -1,4 +1,4 @@
-import type { TextStyle, ViewStyle } from 'react-native';
+import type { ViewStyle } from 'react-native';
 
 import palette from '../../palette.json';
 
@@ -29,17 +29,7 @@ export const spacing = {
   xl: 24,
 } as const;
 
-export const typography = {
-  bigTitle: { fontSize: 32, fontWeight: '800', color: colors.ink },
-  title: { fontSize: 24, fontWeight: '800', color: colors.ink },
-  sectionTitle: { fontSize: 19, fontWeight: '700', color: colors.ink },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  body: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  description: { fontSize: 14, color: colors.inkMuted },
-  hint: { fontSize: 12, color: colors.inkSubtle },
-  eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7, color: colors.inkSubtle },
-  buttonLabel: { fontSize: 16, fontWeight: '700', color: colors.white },
-} satisfies Record<string, TextStyle>;
+export { typography, typeSize, typeWeight } from './typography';
 
 export const buttons = {
   primary: {

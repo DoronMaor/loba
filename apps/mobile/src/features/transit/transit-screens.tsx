@@ -1,9 +1,11 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { ExpandMapButton } from './map-actions';
 import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useMemo, useState, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineMap } from './line-map';
 import { LineStops } from './line-stops';
@@ -63,13 +65,13 @@ const s = StyleSheet.create({
   dark: { backgroundColor: colors.ink },
   hero: { paddingHorizontal: 14, paddingVertical: 12, gap: 10, borderRadius: 18 },
   hit: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
-  heading: { fontSize: 24, color: colors.ink, fontWeight: '800' },
-  title: { color: colors.ink, fontSize: 15, fontWeight: '700' },
-  caption: { color: colors.inkSubtle, fontSize: 10 },
-  secondary: { color: colors.inkSubtle, fontSize: 12 },
-  white: { color: colors.surface, fontWeight: '700' },
-  green: { color: colors.accent, fontSize: 12, fontWeight: '600' },
-  amber: { color: colors.warning, fontSize: 12 },
+  heading: { fontSize: typeSize.title, color: colors.ink, fontWeight: typeWeight.extrabold },
+  title: { color: colors.ink, fontSize: typeSize.body, fontWeight: typeWeight.bold },
+  caption: { color: colors.inkSubtle, fontSize: typeSize.tiny },
+  secondary: { color: colors.inkSubtle, fontSize: typeSize.hint },
+  white: { color: colors.surface, fontWeight: typeWeight.bold },
+  green: { color: colors.accent, fontSize: typeSize.hint, fontWeight: typeWeight.semibold },
+  amber: { color: colors.warning, fontSize: typeSize.hint },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 },
   map: { height: 174, borderRadius: 16, overflow: 'hidden' },
   expanded: { height: 285 },

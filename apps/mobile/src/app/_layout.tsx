@@ -1,3 +1,6 @@
+import { useFonts } from 'expo-font';
+import { fontSources } from '@/theme/typography';
+import { FontAvailability } from '@/components/app-text';
 import { colors } from '@/theme';
 import { Stack, usePathname } from 'expo-router';
 import { isRunningInExpoGo } from 'expo';
@@ -27,15 +30,19 @@ function Navigation() {
 
 export default function RootLayout() {
   const pathname = usePathname();
+  const [loaded, error] = useFonts(fontSources);
+  if (!loaded && !error) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
       if (pathname !== '/') SplashScreen.hide();
     }}>
+      <FontAvailability.Provider value={loaded}>
       <ApiQueryProvider>
         <ActiveJourneyProvider>
           <MotionPreferences><Navigation /></MotionPreferences>
         </ActiveJourneyProvider>
       </ApiQueryProvider>
+      </FontAvailability.Provider>
     </GestureHandlerRootView>
   );
 }

@@ -1,8 +1,10 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
 import { isRail } from '@/api/transport-mode';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -219,13 +221,13 @@ const styles = StyleSheet.create({
   arrival: { alignItems: 'flex-end', flexShrink: 1 },
   time: { ...typography.cardTitle, fontVariant: ['tabular-nums'], color: colors.white },
   meta: { ...typography.description, color: colors.onDarkMuted },
-  status: { ...typography.description, fontWeight: '600', color: green, textAlign: 'center' },
+  status: { ...typography.description, fontWeight: typeWeight.semibold, color: green, textAlign: 'center' },
   warning: { color: colors.warningBright },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   instructions: { alignItems: 'center', gap: spacing.xs },
   heading: { ...typography.bigTitle, color: colors.white, textAlign: 'center' },
   place: { ...typography.sectionTitle, color: colors.white, textAlign: 'center' },
-  caption: { ...typography.description, color: colors.onDarkMuted, textAlign: 'center', fontSize: 15 },
+  caption: { ...typography.description, color: colors.onDarkMuted, textAlign: 'center', fontSize: typeSize.body },
   cardTitle: { ...typography.cardTitle, color: colors.white },
   simRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs, flexWrap: 'wrap' },
   tools: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },

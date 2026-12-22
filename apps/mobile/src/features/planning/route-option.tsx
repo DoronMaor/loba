@@ -1,6 +1,8 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
 import { isRail, transportLabels } from '@/api/transport-mode';
-import { I18nManager, StyleSheet, Text, View } from 'react-native';
+import { I18nManager, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import type { PreviewRoute } from '@/api/planning';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
@@ -95,8 +97,8 @@ const styles = StyleSheet.create({
   arrival: { ...typography.cardTitle, fontVariant: ['tabular-nums'] },
   steps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  separator: { color: colors.inkSubtle, fontSize: 18, marginEnd: 3 },
-  note: { ...typography.description, fontSize: 13 },
-  warning: { ...typography.description, fontSize: 13, lineHeight: 18 },
-  caution: { color: colors.warning, fontWeight: '600' },
+  separator: { color: colors.inkSubtle, fontSize: typeSize.lead, marginEnd: 3 },
+  note: { ...typography.description, fontSize: typeSize.label },
+  warning: { ...typography.description, fontSize: typeSize.label, lineHeight: 18 },
+  caution: { color: colors.warning, fontWeight: typeWeight.semibold },
 });

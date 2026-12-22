@@ -1,10 +1,12 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { mapStopLabel } from './open-free-map-config';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { Icon } from '@/components/icon';
 import { Component, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { Animated, Easing, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
+import { Animated, Easing, StyleSheet, TurboModuleRegistry, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Svg, { Path } from 'react-native-svg';
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -74,9 +76,9 @@ const StopMarkers = memo(function StopMarkers({
             {stop.guidance ? (
               <>
                 {stop.guidance.icon !== 'dot' && <Icon name={stop.guidance.icon} size={iconSize} color={colors.surface} />}
-                {!!line && <Text style={{ color: colors.surface, fontWeight: '800', fontSize: 11 }}>{line}</Text>}
+                {!!line && <Text style={{ color: colors.surface, fontWeight: typeWeight.extrabold, fontSize: typeSize.eyebrow }}>{line}</Text>}
               </>
-            ) : stop.busLine ? <Text style={{ color: colors.surface, fontWeight: '800', fontSize: 11 }}>{stop.busLine}</Text> : <StationSign mode={stop.stationMode ?? 'bus'} size={stop.stationMode ? 32 : 24} />}
+            ) : stop.busLine ? <Text style={{ color: colors.surface, fontWeight: typeWeight.extrabold, fontSize: typeSize.eyebrow }}>{stop.busLine}</Text> : <StationSign mode={stop.stationMode ?? 'bus'} size={stop.stationMode ? 32 : 24} />}
           </View>
         </Marker>
       ))}

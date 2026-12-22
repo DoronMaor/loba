@@ -1,6 +1,9 @@
+import { AnimatedAppText } from '@/components/animated-app-text';
+import { typeSize, typeWeight } from '@/theme/typography';
 import { isRail, transportColors } from '@/api/transport-mode';
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { I18nManager, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { I18nManager, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { useReducedMotion } from '@/animations/motion-preferences';
@@ -137,12 +140,12 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, recenter
                   {entry.line && <Text style={styles.line}>{entry.kind === 'bus' ? busLine ?? entry.line : entry.line}</Text>}
                 </View>
                 <View style={styles.stepCopy}>
-                  <Animated.Text
+                  <AnimatedAppText
                     key={!preview && entryIndex === currentStepIndex ? 'active:' + entry.action : 'step'}
                     entering={!preview && entryIndex === currentStepIndex && morph.entering ? highlightStep : undefined}
                     numberOfLines={2} style={[styles.stepTitle, entry.action === 'Get off next' && styles.exitTitle]}>
                     {compactTitle(entry, busLine)}
-                  </Animated.Text>
+                  </AnimatedAppText>
                 </View>
                 {entryIndex === currentStepIndex && remainingMinutes !== undefined
                   ? <Text style={styles.time}>{remainingMinutes} min left</Text>
@@ -256,14 +259,14 @@ const styles = StyleSheet.create({
   pager: { direction: 'ltr', flexGrow: 0 },
   step: { direction: I18nManager.isRTL ? 'rtl' : 'ltr', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: 39, gap: 8 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 7, height: 29 },
-  line: { color: colors.white, fontSize: 14, fontWeight: '800' },
+  line: { color: colors.white, fontSize: typeSize.description, fontWeight: typeWeight.extrabold },
   stepCopy: { flex: 1 },
-  stepTitle: { color: colors.white, fontSize: 15, fontWeight: '700' },
+  stepTitle: { color: colors.white, fontSize: typeSize.body, fontWeight: typeWeight.bold },
   exitTitle: { color: colors.warningBright },
-  time: { color: colors.accentBright, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  meta: { fontSize: 12, color: colors.border, marginStart: 6, fontVariant: ['tabular-nums'] },
-  chevron: { fontSize: 12, color: colors.border },
-  description: { ...typography.description, fontSize: 13 },
+  time: { color: colors.accentBright, fontSize: typeSize.label, fontWeight: typeWeight.bold, fontVariant: ['tabular-nums'] },
+  meta: { fontSize: typeSize.hint, color: colors.border, marginStart: 6, fontVariant: ['tabular-nums'] },
+  chevron: { fontSize: typeSize.hint, color: colors.border },
+  description: { ...typography.description, fontSize: typeSize.label },
   navigation: { flexDirection: 'row', alignItems: 'center' },
   progress: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
   segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: colors.inkMuted },
@@ -271,8 +274,8 @@ const styles = StyleSheet.create({
   focus: { backgroundColor: colors.accentBright, height: 6, flex: 1.5 },
   activeSegment: { ...StyleSheet.absoluteFill, borderRadius: 3, backgroundColor: colors.accentBright },
   control: { minHeight: 44, width: 46, justifyContent: 'center', alignItems: 'center' },
-  arrow: { fontSize: 26, color: colors.white, lineHeight: 28 },
-  controlText: { ...typography.body, color: colors.accent, fontSize: 14 },
+  arrow: { fontSize: typeSize.display, color: colors.white, lineHeight: 28 },
+  controlText: { ...typography.body, color: colors.accent, fontSize: typeSize.description },
   disabled: { color: colors.inkMuted },
   itinerary: { flexShrink: 1, overflow: 'hidden', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.lg },
   itineraryContent: { padding: spacing.sm },

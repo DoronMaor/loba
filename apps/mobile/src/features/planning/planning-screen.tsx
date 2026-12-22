@@ -1,3 +1,5 @@
+import { useInputTypeface } from '@/components/app-text';
+import { typeSize, typeWeight } from '@/theme/typography';
 import { savedPlaceLabels, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
@@ -9,7 +11,8 @@ import { useQuery } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/selection-feedback';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, BackHandler, Keyboard, PanResponder, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Keyboard, PanResponder, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
@@ -64,6 +67,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [origin, setOrigin] = useState<Place>(currentLocation);
   const [destination, setDestination] = useState<Place>();
   const [query, setQuery] = useState('');
+  const inputFace = useInputTypeface(query, styles.input);
   const [saved, setSaved] = useState<SavedPlaces>({});
   const [mapChoices, setMapChoices] = useState<Place[]>([]);
   const [filter, setFilter] = useState<Filter>('All');
@@ -211,7 +215,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               returnKeyType="search"
               value={query}
               onChangeText={(text: string) => { setQuery(text); if (!text.trim()) setFilter('All'); }}
-              style={styles.input}
+              style={[styles.input, inputFace]}
             />
             {query.length > 0 && (
               <FeedbackPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => { setQuery(''); setFilter('All'); }} style={styles.clearSearch}>
@@ -313,12 +317,12 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
 const styles = StyleSheet.create({
   pickerTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8, paddingBottom: 10 },
-  direction: { fontSize: 12, fontWeight: '800', letterSpacing: 1.3, color: colors.inkMuted },
-  title: { fontSize: 23, fontWeight: '800', color: colors.ink },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.ink, paddingTop: 8 },
+  direction: { fontSize: typeSize.hint, fontWeight: typeWeight.extrabold, letterSpacing: 1.3, color: colors.inkMuted },
+  title: { fontSize: typeSize.compactDisplay, fontWeight: typeWeight.extrabold, color: colors.ink },
+  sectionTitle: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: colors.ink, paddingTop: 8 },
   shortcuts: { gap: 10 },
   action: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
-  actionText: { fontSize: 15, fontWeight: '600', color: colors.accent },
+  actionText: { fontSize: typeSize.body, fontWeight: typeWeight.semibold, color: colors.accent },
   sheet: { marginTop: 'auto', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bgNeutral, paddingTop: 10 },
   fillSheet: { paddingTop: 0, flex: 1, marginTop: 0, minHeight: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   standaloneForm: { maxHeight: '75%' },
@@ -329,16 +333,16 @@ const styles = StyleSheet.create({
   handle: { width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: colors.controlBorder },
   content: { gap: 12, paddingTop: 12, paddingHorizontal: 18 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  heading: { fontSize: 26, fontWeight: '800', color: colors.ink },
-  close: { fontSize: 30, color: colors.ink },
+  heading: { fontSize: typeSize.display, fontWeight: typeWeight.extrabold, color: colors.ink },
+  close: { fontSize: typeSize.heroSmall, color: colors.ink },
   endpointGroup: { gap: 4 },
   field: { borderRadius: 14, backgroundColor: colors.surfaceMuted, padding: 12, gap: 5 },
-  label: { fontSize: 11, fontWeight: '700', color: colors.inkSubtle },
-  value: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  input: { flex: 1, minHeight: 45, color: colors.ink, fontSize: 16 },
+  label: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, color: colors.inkSubtle },
+  value: { fontSize: typeSize.body, fontWeight: typeWeight.bold, color: colors.ink },
+  input: { flex: 1, minHeight: 45, color: colors.ink, fontSize: typeSize.cardTitle },
   searchField: { marginHorizontal: 18, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface },
   clearSearch: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  muted: { fontSize: 13, color: colors.inkSubtle },
+  muted: { fontSize: typeSize.label, color: colors.inkSubtle },
   chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },

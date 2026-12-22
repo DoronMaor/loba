@@ -1,6 +1,8 @@
+import { typeWeight } from '@/theme/typography';
 import { transportColors, transportLabels } from '@/api/transport-mode';
 import { router } from 'expo-router';
-import { I18nManager, StyleSheet, Text, View } from 'react-native';
+import { I18nManager, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import type { PreviewRoute, RouteLeg } from '@/api/planning';
 import { dayLabel } from '@/api/trip-time';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -127,7 +129,7 @@ const styles = StyleSheet.create({
   endpoint: { backgroundColor: colors.ink },
   line: { flex: 1, width: 2, backgroundColor: colors.borderSoft },
   stop: { flex: 1, gap: 2, paddingVertical: spacing.xs },
-  action: { ...typography.hint, fontWeight: '600' },
+  action: { ...typography.hint, fontWeight: typeWeight.semibold },
   place: typography.body,
   time: { ...typography.body, fontVariant: ['tabular-nums'], writingDirection: 'ltr' },
   service: { flex: 1, flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
@@ -138,6 +140,6 @@ const styles = StyleSheet.create({
   connection: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs },
   transfer: { backgroundColor: colors.accentSoft, paddingHorizontal: spacing.sm, borderRadius: radii.sm, marginVertical: 4 },
   note: { ...typography.description, flex: 1 },
-  transferText: { color: colors.accent, fontWeight: '600' },
+  transferText: { color: colors.accent, fontWeight: typeWeight.semibold },
   delay: { ...typography.hint, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
 });

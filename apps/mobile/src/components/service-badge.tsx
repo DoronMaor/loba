@@ -1,4 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { typeWeight } from '@/theme/typography';
+import { StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { transportColors, transportLabels, type TransportMode } from '@/api/transport-mode';
 import { Icon } from '@/components/icon';
 import { colors, radii, spacing, typography } from '@/theme';
@@ -22,6 +24,6 @@ const styles = StyleSheet.create({
   heading: { paddingHorizontal: spacing.sm, paddingVertical: 8 },
   guidance: { paddingHorizontal: spacing.sm, paddingVertical: 5 },
   trainOutline: { borderColor: colors.white, borderWidth: 1 },
-  line: { ...typography.body, fontWeight: '700' },
+  line: { ...typography.body, fontWeight: typeWeight.bold },
   onColor: { color: colors.white, writingDirection: 'ltr' },
 });

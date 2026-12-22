@@ -1,9 +1,12 @@
+import { AnimatedAppText } from '@/components/animated-app-text';
+import { typeSize } from '@/theme/typography';
 import { buttons, colors, radii, spacing, typography } from '@/theme';
 import { useRef, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Svg, { Line } from 'react-native-svg';
 import { clock, dayLabel, type TripTime } from '@/api/trip-time';
 import { BackButton } from '@/components/back-button';
@@ -49,8 +52,8 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
             style={styles.field} onPress={() => edit('origin')}>
             <View style={styles.dot} />
             <View style={styles.place}>
-              <Animated.Text key={origin} entering={swapped ? morph.entering : undefined}
-                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{origin}</Animated.Text>
+              <AnimatedAppText key={origin} entering={swapped ? morph.entering : undefined}
+                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{origin}</AnimatedAppText>
             </View>
           </FeedbackPressable>
           <View pointerEvents="none" style={styles.endpointSeparator}>
@@ -63,8 +66,8 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
             style={styles.field} onPress={() => edit('destination')}>
             <Icon name="pin" size={21} color={colors.accent} />
             <View style={styles.place}>
-              <Animated.Text key={destination} entering={swapped ? morph.entering : undefined}
-                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{destination}</Animated.Text>
+              <AnimatedAppText key={destination} entering={swapped ? morph.entering : undefined}
+                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{destination}</AnimatedAppText>
             </View>
           </FeedbackPressable>
           <View pointerEvents="none" style={styles.divider} />
@@ -104,6 +107,6 @@ const styles = StyleSheet.create({
   place: { flex: 1 },
   swap: { ...buttons.secondary, position: 'absolute', end: spacing.xs, width: 44, borderRadius: radii.pill },
   time: { ...buttons.secondary, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radii.pill, flexShrink: 1 },
-  timeText: { ...typography.body, fontSize: 14, flexShrink: 1 },
-  arrow: { fontSize: 16, color: colors.inkMuted },
+  timeText: { ...typography.body, fontSize: typeSize.description, flexShrink: 1 },
+  arrow: { fontSize: typeSize.cardTitle, color: colors.inkMuted },
 });

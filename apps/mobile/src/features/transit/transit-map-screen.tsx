@@ -1,7 +1,9 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { FavoriteMapButton } from './map-actions';
@@ -50,5 +52,5 @@ const styles = StyleSheet.create({
   sheet: { minHeight: 380, flexGrow: 1, padding: 16, gap: 12, borderTopLeftRadius: 27, borderTopRightRadius: 27, backgroundColor: colors.bg },
   tabs: { flexDirection: 'row', padding: 3, gap: 4, borderRadius: 14, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  tabText: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
+  tabText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
 });

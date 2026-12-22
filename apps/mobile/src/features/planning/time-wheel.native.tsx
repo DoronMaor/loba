@@ -1,3 +1,5 @@
+import { useInputTypeface } from '@/components/app-text';
+import { typeSize, typeWeight } from '@/theme/typography';
 import { memo, useRef } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -16,6 +18,7 @@ const slots = [-2, -1, 0, 1, 2];
 function WheelSlot({ slot, initial, count, position }: {
   slot: number; initial: number; count: number; position: SharedValue<number>;
 }) {
+  const inputFace = useInputTypeface("", styles.number);
   const props = useAnimatedProps(() => {
     const n = wrapRow(Math.round(position.value) + slot, count);
     const text = n < 10 ? '0' + n : String(n);
@@ -32,7 +35,7 @@ function WheelSlot({ slot, initial, count, position }: {
   return (
     <NumberText accessible={false} editable={false} caretHidden maxFontSizeMultiplier={1.3}
       defaultValue={String(wrapRow(initial + slot, count)).padStart(2, '0')}
-      animatedProps={props} style={[styles.number, style]} />
+      animatedProps={props} style={[styles.number, inputFace, style]} />
   );
 }
 
@@ -90,6 +93,6 @@ const styles = StyleSheet.create({
   number: {
     position: 'absolute', top: wheelRowHeight, height: wheelRowHeight, width: '100%', padding: 0,
     textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false,
-    color: colors.ink, fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'],
+    color: colors.ink, fontSize: typeSize.displayMedium, fontWeight: typeWeight.bold, fontVariant: ['tabular-nums'],
   },
 });

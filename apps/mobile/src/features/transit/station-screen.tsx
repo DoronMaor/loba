@@ -1,8 +1,11 @@
+import { AnimatedAppText } from '@/components/animated-app-text';
+import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
@@ -88,7 +91,7 @@ export function StationScreen() {
             </FeedbackPressable>
           </View>
           <Text style={styles.muted}>Sample station · Simulated times</Text>
-          {showNumber && <Animated.Text entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.stopInfo}>Stop number {station.number}</Animated.Text>}
+          {showNumber && <AnimatedAppText entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.stopInfo}>Stop number {station.number}</AnimatedAppText>}
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
           {tab === 'Arrivals' ? <Animated.View key="arrivals" entering={morph.entering} style={styles.section}>
@@ -123,35 +126,35 @@ export function StationScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mapBg },
-  arrow: { color: colors.ink, fontSize: 26, fontWeight: '500' },
+  arrow: { color: colors.ink, fontSize: typeSize.display, fontWeight: typeWeight.medium },
   mapFocus: { height: 160, alignItems: 'center', justifyContent: 'center' },
   halo: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.halo },
   stopMarker: { width: 49, height: 49, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: `0px 4px 16px ${colors.shadow}` },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  title: { flexShrink: 1, color: colors.ink, fontSize: 25, fontWeight: '800' },
+  title: { flexShrink: 1, color: colors.ink, fontSize: typeSize.displaySmall, fontWeight: typeWeight.extrabold },
   number: { minHeight: 35, paddingHorizontal: 10, borderRadius: 14, justifyContent: 'center', backgroundColor: colors.surfaceMuted },
-  numberText: { color: colors.inkMuted, fontWeight: '700', fontSize: 12 },
+  numberText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.hint },
   direction: { minHeight: 36, justifyContent: 'center' },
   stopInfo: { color: colors.inkMuted, backgroundColor: colors.surfaceMuted, padding: 8, borderRadius: 8 },
-  muted: { fontSize: 12, color: colors.inkSubtle, flexShrink: 1 },
-  tabText: { color: colors.inkMuted, fontWeight: '700', fontSize: 13 },
+  muted: { fontSize: typeSize.hint, color: colors.inkSubtle, flexShrink: 1 },
+  tabText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
   section: { gap: 9 },
   arrival: { borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceMuted, padding: 11, gap: 9 },
   arrivalDestination: { flex: 1, gap: 3 },
-  arrivalTitle: { color: colors.ink, fontWeight: '800', fontSize: 14 },
-  line: { color: colors.white, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, overflow: 'hidden', fontWeight: '800' },
-  minutes: { color: colors.ink, fontWeight: '800', fontSize: 19 },
-  amber: { color: colors.warning, fontSize: 12 },
-  green: { color: colors.accent, fontSize: 12, fontWeight: '700' },
+  arrivalTitle: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },
+  line: { color: colors.white, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, overflow: 'hidden', fontWeight: typeWeight.extrabold },
+  minutes: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.sectionTitle },
+  amber: { color: colors.warning, fontSize: typeSize.hint },
+  green: { color: colors.accent, fontSize: typeSize.hint, fontWeight: typeWeight.bold },
   dates: { gap: 5, padding: 8, backgroundColor: colors.surfaceMuted, borderRadius: 14 },
   dateHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dateTitle: { color: colors.ink, fontWeight: '800', fontSize: 14 },
+  dateTitle: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },
   dateArrow: { minWidth: 38, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.35 },
   week: { flexDirection: 'row', gap: 3 },
   day: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 9, gap: 3 },
-  dayLabel: { color: colors.inkSubtle, fontSize: 10 },
-  dayNumber: { color: colors.ink, fontWeight: '800', fontSize: 14 },
+  dayLabel: { color: colors.inkSubtle, fontSize: typeSize.tiny },
+  dayNumber: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.description },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   filter: { paddingHorizontal: 9, justifyContent: 'center', borderRadius: 9, backgroundColor: colors.surfaceMuted },
 });

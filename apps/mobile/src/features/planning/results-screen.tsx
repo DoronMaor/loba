@@ -1,7 +1,8 @@
 import { currentMinute, type TripTime } from '@/api/trip-time';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, BackHandler, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Platform, StatusBar, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated, { Easing, FadeInUp } from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { TripTimePicker } from './trip-time-picker';

@@ -1,7 +1,9 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
 import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useReducedMotion } from '@/animations/motion-preferences';
@@ -142,14 +144,14 @@ const styles = StyleSheet.create({
   rowActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   icon: { alignItems: 'center', justifyContent: 'center' },
   iconActive: { opacity: 0.95 },
-  label: { fontSize: 11, fontWeight: '700', color: colors.ink },
+  label: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, color: colors.ink },
   labelActive: { color: colors.white },
   clip: { overflow: 'hidden' },
   revealBody: { flexShrink: 0, width: '100%', maxWidth: 330, paddingTop: 7 },
   sliderArea: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.ink },
   sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  caption: { color: colors.borderSoft, fontSize: 13, fontWeight: '600' },
-  value: { color: colors.white, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  caption: { color: colors.borderSoft, fontSize: typeSize.label, fontWeight: typeWeight.semibold },
+  value: { color: colors.white, fontSize: typeSize.cardTitle, fontWeight: typeWeight.extrabold, fontVariant: ['tabular-nums'] },
   touchTrack: { height: 44, paddingHorizontal: trackInset, justifyContent: 'center' },
   track: { height: 4, backgroundColor: colors.inkMuted, borderRadius: 4 },
   fill: { height: 4, backgroundColor: colors.accentBright, borderRadius: 4 },

@@ -1,4 +1,6 @@
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { typeSize } from '@/theme/typography';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { buttons, colors, radii, typography } from '@/theme';
 
@@ -20,8 +22,8 @@ export function ExpandMapButton({ expanded, onPress, style }: Action & { expande
 
 const styles = StyleSheet.create({
   favoriteButton: { ...buttons.iconCircle, width: 48, height: 48, borderRadius: radii.pill },
-  star: { fontSize: 22, color: colors.ink },
+  star: { fontSize: typeSize.headingLarge, color: colors.ink },
   selected: { color: colors.accent },
   expandButton: { ...buttons.secondary, backgroundColor: colors.surface, borderRadius: radii.pill },
-  label: { ...typography.body, fontSize: 14 },
+  label: { ...typography.body, fontSize: typeSize.description },
 });

@@ -1,9 +1,11 @@
+import { typeSize } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
 import { ExpandMapButton, FavoriteMapButton } from './map-actions';
 import { SelectionOption } from '@/components/selection-option';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { getLineRide, type LineParams } from '@/api/planning';
 import { Screen } from '@/components/screen';
@@ -121,10 +123,10 @@ const styles = StyleSheet.create({
   favorite: { position: 'absolute', top: spacing.xs, end: spacing.xs },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
   title: typography.sectionTitle,
-  muted: { ...typography.description, fontSize: 13, flexShrink: 1 },
+  muted: { ...typography.description, fontSize: typeSize.label, flexShrink: 1 },
   direction: { ...buttons.iconCircle, width: 44, height: 44, borderRadius: radii.pill },
   toggle: buttons.secondary,
-  link: { ...typography.body, fontSize: 14 },
+  link: { ...typography.body, fontSize: typeSize.description },
   section: { gap: spacing.sm },
   stopName: { flex: 1, gap: 3 },
   label: typography.body,

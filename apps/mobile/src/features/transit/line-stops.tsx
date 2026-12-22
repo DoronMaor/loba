@@ -1,7 +1,9 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { transportColors } from '@/api/transport-mode';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { transitApi } from '@/api/transit';
@@ -119,15 +121,15 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 2 },
   toggle: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 58, paddingVertical: 7 },
   name: typography.body,
-  caption: { ...typography.description, fontSize: 12 },
+  caption: { ...typography.description, fontSize: typeSize.hint },
   more: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.surfaceMuted },
   times: { gap: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingBottom: 12 },
   time: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 8, gap: 3, backgroundColor: colors.surfaceMuted, borderRadius: radii.sm },
-  value: { fontSize: 15, fontWeight: '700', color: colors.inkMuted, fontVariant: ['tabular-nums'] },
-  source: { fontSize: 10, color: colors.inkMuted, fontWeight: '600' },
+  value: { fontSize: typeSize.body, fontWeight: typeWeight.bold, color: colors.inkMuted, fontVariant: ['tabular-nums'] },
+  source: { fontSize: typeSize.tiny, color: colors.inkMuted, fontWeight: typeWeight.semibold },
   live: { backgroundColor: colors.accentSoft },
   green: { color: colors.accent },
   option: { flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.border },
-  action: { ...typography.body, fontSize: 14 },
+  action: { ...typography.body, fontSize: typeSize.description },
 });

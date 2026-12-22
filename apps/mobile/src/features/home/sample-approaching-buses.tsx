@@ -1,6 +1,8 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Svg, { Polyline } from 'react-native-svg';
 
 import { transitApi, type ApproachingBus } from '@/api/transit';
@@ -59,6 +61,6 @@ const styles = StyleSheet.create({
     position: 'absolute', width: 32, height: 24, marginLeft: -16, marginTop: -12,
     alignItems: 'center', justifyContent: 'center', borderRadius: 7, borderWidth: 1.5, borderColor: colors.surface,
   },
-  line: { color: colors.surface, fontSize: 11, fontWeight: '800' },
+  line: { color: colors.surface, fontSize: typeSize.eyebrow, fontWeight: typeWeight.extrabold },
   selected: { borderColor: colors.dark, borderWidth: 2 },
 });

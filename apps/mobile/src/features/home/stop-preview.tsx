@@ -1,6 +1,8 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { transitApi, type ApproachingBus } from '@/api/transit';
@@ -67,12 +69,12 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nameBlock: { flex: 1, gap: 2 },
-  name: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  meta: { color: colors.inkSubtle, fontSize: 12 },
+  name: { color: colors.ink, fontSize: typeSize.cardTitle, fontWeight: typeWeight.extrabold },
+  meta: { color: colors.inkSubtle, fontSize: typeSize.hint },
   departure: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 28 },
-  line: { minWidth: 31, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.surfaceMuted, fontWeight: '800', fontSize: 12 },
-  destination: { flex: 1, color: colors.inkMuted, fontSize: 13 },
-  minutes: { color: colors.ink, fontWeight: '800', fontSize: 13 },
+  line: { minWidth: 31, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.surfaceMuted, fontWeight: typeWeight.extrabold, fontSize: typeSize.hint },
+  destination: { flex: 1, color: colors.inkMuted, fontSize: typeSize.label },
+  minutes: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.label },
   open: { justifyContent: 'center', alignItems: 'center', minHeight: 48, paddingHorizontal: 6 },
-  openText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
+  openText: { color: colors.accent, fontWeight: typeWeight.extrabold, fontSize: typeSize.label },
 });

@@ -1,8 +1,11 @@
+import { AnimatedAppText } from '@/components/animated-app-text';
+import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useMorph } from '@/animations/use-morph';
@@ -72,8 +75,9 @@ export function ProfileScreen() {
         <Preference label="Notifications" value="Journey alerts" onPress={() => setNotice('Device notifications are not connected.')} />
         <Preference label="Language" value="English" onPress={() => setNotice('This preview is in English.')} />
         <Preference label="Privacy & data" onPress={() => router.push('/profile/privacy')} />
+        <Preference label="Font licenses" onPress={() => router.push('/profile/font-licenses')} />
         <Preference label="Help & feedback" onPress={() => setNotice('Help and feedback are not connected in this preview.')} />
-        {notice && <Animated.Text entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.subtitle}>{notice}</Animated.Text>}
+        {notice && <AnimatedAppText entering={morph.entering} exiting={morph.exiting} accessibilityLiveRegion="polite" style={styles.subtitle}>{notice}</AnimatedAppText>}
     </Screen>
   );
 }
@@ -126,31 +130,31 @@ const styles = StyleSheet.create({
   container: { paddingHorizontal: 18, paddingBottom: 28, gap: 14, width: '100%', maxWidth: 490, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-  chevron: { fontSize: 36, color: colors.dark },
-  avatar: { borderRadius: 23, height: 44, width: 44, backgroundColor: colors.border, textAlign: 'center', textAlignVertical: 'center', lineHeight: 44, fontWeight: '800' },
-  title: { color: colors.dark, fontSize: 40, fontWeight: '900', letterSpacing: -1.9 },
-  subtitle: { color: colors.inkMuted, fontSize: 15 },
-  green: { color: colors.accentBright, fontWeight: '600' },
+  chevron: { fontSize: typeSize.hero, color: colors.dark },
+  avatar: { borderRadius: 23, height: 44, width: 44, backgroundColor: colors.border, textAlign: 'center', textAlignVertical: 'center', lineHeight: 44, fontWeight: typeWeight.extrabold },
+  title: { color: colors.dark, fontSize: typeSize.heroLarge, fontWeight: typeWeight.heavy, letterSpacing: -1.9 },
+  subtitle: { color: colors.inkMuted, fontSize: typeSize.body },
+  green: { color: colors.accentBright, fontWeight: typeWeight.semibold },
   white: { color: colors.surface },
   intelligence: { borderRadius: 20, backgroundColor: colors.ink, padding: 16, gap: 12 },
-  eyebrow: { color: colors.onDarkMuted, fontWeight: '600', letterSpacing: 1 },
+  eyebrow: { color: colors.onDarkMuted, fontWeight: typeWeight.semibold, letterSpacing: 1 },
   paceRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   pace: { width: 100, height: 100, borderRadius: 50, borderColor: colors.accentBright, borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
-  speed: { color: colors.surface, fontSize: 32, fontWeight: '800' },
-  cardTitle: { color: colors.surface, fontSize: 22, fontWeight: '800' },
-  muted: { color: colors.onDarkMuted, fontSize: 15, lineHeight: 22 },
+  speed: { color: colors.surface, fontSize: typeSize.bigTitle, fontWeight: typeWeight.extrabold },
+  cardTitle: { color: colors.surface, fontSize: typeSize.headingLarge, fontWeight: typeWeight.extrabold },
+  muted: { color: colors.onDarkMuted, fontSize: typeSize.body, lineHeight: 22 },
   grow: { flex: 1, gap: 5 },
-  section: { fontSize: 22, color: colors.dark, fontWeight: '800' },
+  section: { fontSize: typeSize.headingLarge, color: colors.dark, fontWeight: typeWeight.extrabold },
   network: { height: 108, borderRadius: 18, overflow: 'hidden', justifyContent: 'flex-end' },
   networkLabels: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: '12%', paddingBottom: 12 },
-  chip: { backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: 6, borderRadius: 8, fontWeight: '800' },
+  chip: { backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: 6, borderRadius: 8, fontWeight: typeWeight.extrabold },
   networkStats: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: 18, padding: 16, gap: 12 },
-  rowTitle: { fontSize: 15, color: colors.dark, fontWeight: '700' },
-  rowTitleLight: { fontSize: 16, color: colors.surface, fontWeight: '700' },
+  rowTitle: { fontSize: typeSize.body, color: colors.dark, fontWeight: typeWeight.bold },
+  rowTitleLight: { fontSize: typeSize.cardTitle, color: colors.surface, fontWeight: typeWeight.bold },
   lineRow: { flexDirection: 'row', gap: 5 },
-  line: { color: colors.surface, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, fontWeight: '800' },
+  line: { color: colors.surface, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, fontWeight: typeWeight.extrabold },
   preference: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.controlBorder },
-  arrow: { fontSize: 24, color: colors.inkMuted },
+  arrow: { fontSize: typeSize.title, color: colors.inkMuted },
   shield: { alignSelf: 'center', marginVertical: 20 },
   privacyCard: { borderRadius: 18, padding: 14, backgroundColor: colors.darkCard, gap: 12 },
   continue: { borderRadius: 28, backgroundColor: colors.bgNeutral, padding: 16, alignItems: 'center', marginTop: 9 },

@@ -1,6 +1,8 @@
+import { typeWeight } from '@/theme/typography';
 import { useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { playHaptic } from '@/components/selection-feedback';
 import { useActiveJourney, type StartJourneyParams } from '@/features/journey/active-journey-context';
@@ -63,6 +65,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 10,
   },
   indicator: { width: 22, height: 22 },
-  label: { ...typography.buttonLabel, fontWeight: '600' },
+  label: { ...typography.buttonLabel, fontWeight: typeWeight.semibold },
   error: { ...typography.description, color: colors.warning, textAlign: 'center', marginBottom: 6 },
 });

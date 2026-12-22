@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import { colors, spacing, typography } from '@/theme';
 import { getPreviewRoute } from '@/api/planning';
 import { Screen } from '@/components/screen';

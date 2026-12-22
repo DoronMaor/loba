@@ -1,9 +1,11 @@
+import { typeSize, typeWeight } from '@/theme/typography';
 import { colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection, playHaptic } from '@/components/selection-feedback';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -29,7 +31,6 @@ const actions = {
   'My rides': '/rides',
   Search: '/search',
   Profile: '/profile',
-  'Font Lab': '/font-lab',
 } as const;
 
 type Action = keyof typeof actions;
@@ -175,12 +176,6 @@ export function HomeScreen() {
           <View pointerEvents="box-none" style={[styles.topBar, { top, left: 15 + insets.left, right: 15 + insets.right }]}>
             <View pointerEvents="none"><BrandBadge style={[styles.brand, showSplash && styles.hidden]} /></View>
             <View pointerEvents="box-none" style={styles.headerActions}>
-              {!showSplash && !showRideSheet && (
-                <FeedbackPressable accessibilityRole="button" accessibilityLabel="Font Lab" accessibilityHint="Compare English and Hebrew fonts"
-                  onPress={() => open('Font Lab')} style={styles.fontLab}>
-                  <Text style={styles.fontLabLabel}>Font Lab</Text>
-                </FeedbackPressable>
-              )}
               <FeedbackPressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => open('Profile')} style={styles.round}>
                 <Icon name="profile" size={29} />
               </FeedbackPressable>
@@ -331,15 +326,13 @@ const styles = StyleSheet.create({
   map: { position: 'absolute', top: -68, bottom: -68, right: -68, left: -68 },
   topBar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  fontLab: { minHeight: 44, minWidth: 44, flexShrink: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: colors.surface, boxShadow: `0px 2px 8px ${colors.shadowLight}` },
-  fontLabLabel: { ...typography.body, textAlign: 'center' },
   brand: { boxShadow: `0px 6px 16px ${colors.shadowLight}` },
   hidden: { opacity: 0 },
   round: { width: 54, height: 54, borderRadius: 30, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 6px 19px ${colors.shadow}` },
   feedBadge: { position: 'absolute', maxWidth: '67%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.surface, borderRadius: 14, boxShadow: `0px 2px 8px ${colors.shadowLight}` },
   feedDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
   warningDot: { backgroundColor: colors.warning },
-  feedText: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: colors.ink },
+  feedText: { flexShrink: 1, fontSize: typeSize.hint, fontWeight: typeWeight.semibold, color: colors.ink },
   follow: { backgroundColor: colors.accent },
   recenter: { position: 'absolute' },
   previewPosition: { position: 'absolute', left: 0, right: 0 },
@@ -352,12 +345,12 @@ const styles = StyleSheet.create({
   endRideCircle: { backgroundColor: colors.dangerSoft },
   rideSideAction: { width: '30%', maxWidth: 100 },
   confirmEndCircle: { backgroundColor: colors.danger },
-  confirmEndLabel: { color: colors.danger, fontSize: 14, textAlign: 'center' },
-  actionLabel: { fontSize: 16, fontWeight: '700', color: colors.dark },
+  confirmEndLabel: { color: colors.danger, fontSize: typeSize.description, textAlign: 'center' },
+  actionLabel: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: colors.dark },
   stop: { position: 'absolute', width: 25, height: 25, marginLeft: -12.5, marginTop: -12.5, justifyContent: 'center', alignItems: 'center' },
   stopSelected: { backgroundColor: colors.accentSoft, borderRadius: 15, boxShadow: `0px 0px 0px 4px ${colors.halo}` },
   attribution: { position: 'absolute', flexDirection: 'row', gap: 6 },
-  credit: { color: colors.dark, fontSize: 9, fontWeight: '500' },
+  credit: { color: colors.dark, fontSize: typeSize.micro, fontWeight: typeWeight.medium },
   activeRideBannerWrap: { position: 'absolute', zIndex: 4 },
   activeRideBanner: {
     flexDirection: 'row',
@@ -372,8 +365,8 @@ const styles = StyleSheet.create({
     boxShadow: `0px 6px 18px ${colors.shadow}`,
   },
   activeRideCopy: { flex: 1, gap: 1 },
-  activeRideMeta: { fontSize: 12, color: colors.onDarkMuted, marginTop: 3 },
-  activeRideTitle: { color: colors.surface, fontSize: 14, fontWeight: '700' },
-  activeRideSub: { color: colors.accentBright, fontSize: 12, fontWeight: '600' },
-  activeRideChevron: { color: colors.accentBright, fontSize: 22, fontWeight: '600' },
+  activeRideMeta: { fontSize: typeSize.hint, color: colors.onDarkMuted, marginTop: 3 },
+  activeRideTitle: { color: colors.surface, fontSize: typeSize.description, fontWeight: typeWeight.bold },
+  activeRideSub: { color: colors.accentBright, fontSize: typeSize.hint, fontWeight: typeWeight.semibold },
+  activeRideChevron: { color: colors.accentBright, fontSize: typeSize.headingLarge, fontWeight: typeWeight.semibold },
 });

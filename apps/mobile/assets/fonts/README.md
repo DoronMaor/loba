@@ -1,0 +1,5 @@
+Unmodified static Inter (400–900) and IBM Plex Sans Hebrew (400–700) from @expo-google-fonts/inter 0.4.3 and @expo-google-fonts/ibm-plex-sans-hebrew 0.4.1. Full OFL notices ship in licenses.json, accessible in Profile → Font licenses. Hebrew uses the heaviest available face for 800/900.
+
+For app copy use AppText (or AnimatedAppText), and useInputTypeface for native inputs. The single source of truth is src/theme/typography.ts: asset registration, script/weight resolution, sizes, and semantic text variants. Feature styles can change color, alignment and layout; reference a shared variant or type token rather than adding new font sizes or weights. Only add a new token when an existing role does not fit.
+
+Font assets are registered once at startup. Labels retain their original text, order and accessibility: mixed English/Hebrew labels select typefaces by run, and mixed editable values select IBM Plex Sans Hebrew for the entire field to preserve IME composition. Platform keyboards/alerts and externally rendered basemap tiles/glyphs keep their own fonts; app-controlled map markers use the product styles.
