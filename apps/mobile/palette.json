@@ -38,5 +38,14 @@
   "shadowStrong": "#10201955",
   "scrim": "#15181512",
   "overlay": "#10151a70",
-  "routeMuted": "#68727b"
+  "routeMuted": "#68727b",
+  "atlasPaper": "#fafbf5",
+  "atlasInk": "#162922",
+  "atlasMuted": "#465b52",
+  "atlasRule": "#cad2c7",
+  "atlasSoft": "#e9ece2",
+  "atlasAction": "#14583f",
+  "atlasWarning": "#643238",
+  "atlasWarningSurface": "#f2e7e1",
+  "atlasWarningRule": "#883c3f"
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/theme';
+import { atlas, colors, spacing } from '@/theme';
 import { BackButton } from './back-button';
 
 export type ScreenVariant = 'page' | 'floating';
@@ -46,7 +46,7 @@ export function Screen({
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             {showBack && <BackButton floating={false} dark={dark} fallbackHref={backFallback} onPress={onBackPress} />}
-            {title ? <Text accessibilityRole="header" variant="bigTitle" style={[styles.title, dark && styles.darkText]}>{title}</Text> : null}
+            {title ? <Text accessibilityRole="header" variant="atlasDecision" style={[styles.title, dark && styles.darkText]}>{title}</Text> : null}
           </View>
           {header}
         </View>
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   viewport: {
     flex: 1,
     alignSelf: 'center',
-    backgroundColor: colors.bg,
+    backgroundColor: atlas.paper,
   },
   dark: {
     backgroundColor: colors.darkElevated,
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   content: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: atlas.gutter,
     gap: spacing.md,
   },
   header: {
@@ -112,7 +112,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   title: {
-    lineHeight: 36,
     includeFontPadding: false,
     flexShrink: 1,
   },
@@ -120,10 +119,10 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   footer: {
-    paddingHorizontal: 16,
+    paddingHorizontal: atlas.gutter,
     paddingTop: 10,
-    backgroundColor: colors.bgNeutral,
+    backgroundColor: atlas.paper,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSoft,
+    borderColor: atlas.rule,
   },
 });

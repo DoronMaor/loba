@@ -29,6 +29,16 @@ export const spacing = {
   xl: 24,
 } as const;
 
+// Fold Atlas roles are scoped to editorial/decision surfaces. A line color, a
+// selected control, a live observation, and a primary action are different jobs.
+export const atlas = {
+  paper: palette.atlasPaper, ink: palette.atlasInk, muted: palette.atlasMuted,
+  rule: palette.atlasRule, soft: palette.atlasSoft, action: palette.atlasAction,
+  onAction: palette.surface, warning: palette.atlasWarning,
+  warningSurface: palette.atlasWarningSurface, warningRule: palette.atlasWarningRule,
+  gutter: spacing.lg, sectionGap: spacing.xl, rowGap: spacing.sm, radius: 12, touch: 48,
+} as const;
+
 export { typography, typeSize, typeWeight } from './typography';
 
 export const buttons = {

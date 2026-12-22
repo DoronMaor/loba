@@ -61,3 +61,9 @@ test('private ride slider and thumb remain visible on the neutral New Ride surfa
   expect(contrast(colors.dark, colors.controlBorder)).toBeGreaterThanOrEqual(3);
   expect(contrast(colors.dark, colors.surface)).toBeGreaterThanOrEqual(3);
 });
+
+test('Fold Atlas reading surfaces, labels and commitment stay legible', () => {
+  checkContrast([colors.atlasInk, colors.atlasMuted], [colors.atlasPaper, colors.atlasSoft]);
+  checkContrast([colors.atlasWarning], [colors.atlasWarningSurface]);
+  checkContrast([colors.white], [colors.atlasAction]);
+});

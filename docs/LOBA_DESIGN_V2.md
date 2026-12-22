@@ -1,6 +1,6 @@
 # Loba 2.0 · Find the right door
 
-**Decision draft • Android first • design and prototypes only.** Three proposals, one journey, one set of facts. No visual direction has been approved and this document does not supersede [the shipping design](DESIGN.md) or [the navigation and interaction guide](apple_design.md) until Doron chooses. The prototypes are illustrations, not transit advice, real departure boards, purchases, or a build of the app.
+**Approved direction: A · Fold Atlas (Android first).** Doron selected the [Fold Atlas board](design-v2/concept-a.svg) and [walkthrough](design-v2/concept-a.html) for production. Signal Index and Relay remain archived comparisons, not additional themes. The three design studies below retain their original sample itinerary and independent critique; none is real transit advice or a live timetable. Where the visual study and the running app differ, preserve real controls, typed API data, gesture ownership and honest evidence. See the [shipping design contract](DESIGN.md) and [navigation and interaction guide](apple_design.md).
 
 **Review the options:** [A · Fold Atlas](design-v2/concept-a.svg) · [B · Signal Index](design-v2/concept-b.svg) · [C · Relay](design-v2/concept-c.svg) · [interactive gallery](design-v2/index.html). Open HTML in a browser, not the GitHub source viewer.
 
@@ -82,7 +82,7 @@ Open the [prototype switcher](design-v2/index.html) locally after downloading th
 | **B · Signal Index** · [board](design-v2/concept-b.svg) / [demo](design-v2/concept-b.html) | A pocket departure board: strong horizontal registers, clock column, compact fares and a large signed service face. | Compare is the easiest to scan: 08:52/09:00/09:05 stay aligned without the reader doing arithmetic. The boarding plaque resembles something a commuter could recognize outside. | Repeating the register can make exit or transfer look like just another timetable. Dense Hebrew at large type must reflow to labeled pairs, not clip into columns. No arbitrary agency color can imply successful boarding. |
 | **C · Relay / מסירה** · [board](design-v2/concept-c.svg) / [demo](design-v2/concept-c.html) | One action owns each page. The deep-green sign names the destination at boarding; at transfer the bus, walk and rail become one sequence; on the vehicle the intended exit becomes the hero. | The rider can put the phone away after reading the sign. At the end, getting off at 08:55 and arriving at Work at 09:00 cannot easily be confused. | The featured walkthrough overpowers the direct option. Do not ship that emphasis as a recommendation. At comparison, put options on equal visual footing and use the risk explanation to earn any emphasis. |
 
-**Director's recommendation: test C first, with B as the challenger.** The reason is the change in the reader's job, not polish: “Savidor Center” should dominate when looking for a bus, but “HaKomemiyut” should dominate on the tram. Relay changes hierarchy at that exact moment. Signal Index wins the frequent-rider comparison task; Fold Atlas wins when the question is “where am I changing?” Don't average the three skins. If C loses the sign-recognition or misunderstood-exit test, switch the lead, don't just recolor it. Doron chooses whether and which to take forward.
+**Historical review, prior to selection: test C first, with B as the challenger.** The reason is the change in the reader's job, not polish: “Savidor Center” should dominate when looking for a bus, but “HaKomemiyut” should dominate on the tram. Relay changes hierarchy at that exact moment. Signal Index wins the frequent-rider comparison task; Fold Atlas wins when the question is “where am I changing?” Don't average the three skins. If C loses the sign-recognition or misunderstood-exit test, switch the lead, don't just recolor it. Doron subsequently chose Fold Atlas for its map-to-field-note progression; this earlier critique stays here for comparison.
 
 ### What the independent reviews changed
 
@@ -111,7 +111,7 @@ The [engineering review](design-v2/engineering-review.md) found that a leg endpo
 
 Run discovery with actual Hebrew names and a long two-line headsign, sunlight, a bag in one hand and the sound off; measure first answer before asking for opinions. Include an occasional traveler, an unfamiliar interchange and someone who uses screen reading/enlarged type. The studies and prototype renders are design evidence, not usability results.
 
-## After Doron chooses — not before
+## Production milestones for the approved Fold Atlas direction
 
 1. **Baseline and contract.** Capture a device baseline and a test matrix; settle typed sign, timing basis, transfer allowance and missing-data semantics. Keep a working fallback while the backend remains generated. Engineering and accessibility reviewers sign off before the first UI slice.
 2. **Small vertical slice.** Implement only the winning vocabulary through New Ride → Compare → Boarding using the shared controls and sign component, not a parallel theme. Verify both languages, quote reuse, undo and Back. Demonstrate on Android; commit/push this verified milestone independently.

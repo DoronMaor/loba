@@ -35,6 +35,13 @@ export const typeWeight = {
 } as const;
 
 export const typography = {
+  // The atlas field-note hierarchy. In Hebrew keep natural tracking and use
+  // the installed Plex weights; never compress a long station or destination.
+  atlasDecision: { fontSize: typeSize.bigTitle, fontWeight: typeWeight.bold, color: palette.atlasInk },
+  atlasSubhead: { fontSize: typeSize.title, fontWeight: typeWeight.bold, color: palette.atlasInk },
+  atlasKicker: { fontSize: typeSize.hint, fontWeight: typeWeight.bold, color: palette.atlasMuted },
+  atlasBody: { fontSize: typeSize.body, fontWeight: typeWeight.regular, color: palette.atlasMuted },
+  atlasFact: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.semibold, color: palette.atlasInk },
   bigTitle: { fontSize: typeSize.bigTitle, fontWeight: typeWeight.extrabold, color: palette.ink },
   title: { fontSize: typeSize.title, fontWeight: typeWeight.extrabold, color: palette.ink },
   sectionTitle: { fontSize: typeSize.sectionTitle, fontWeight: typeWeight.bold, color: palette.ink },

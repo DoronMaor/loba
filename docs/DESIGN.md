@@ -1,5 +1,7 @@
 # Design specification
 
+**Selected design: [Fold Atlas](design-v2/concept-a.md).** Use the [approved Loba 2.0 direction](LOBA_DESIGN_V2.md) for the map-to-field-note hierarchy. Normal reading order is geographic context, one primary decision, then the next real action. Preserve actual map permission state, ETA provenance, signed direction when supplied, existing route identity and Back behavior. The UI must not copy the prototype’s sample timetable, printed coordinates or schematic streets into production.
+
 ## Mandatory mobile color rules
 
 These rules apply to every native and web screen, including loading, empty, error, pressed, selected and disabled states.
