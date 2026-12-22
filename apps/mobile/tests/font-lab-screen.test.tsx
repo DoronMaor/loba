@@ -25,8 +25,8 @@ test('separate picks update only the matching direction and face and are passed 
   expect(screen.getByText('- / -')).toBeTruthy();
   expect(screen.getByLabelText('English: Rubik')).toBeTruthy();
   expect(screen.getByLabelText('Hebrew: Assistant')).toBeTruthy();
-  expect(screen.getByLabelText('English: DM Serif Text')).toBeTruthy();
-  expect(screen.getByLabelText('Hebrew: David Libre')).toBeTruthy();
+  expect(screen.getByLabelText('English: Inter')).toBeTruthy();
+  expect(screen.getByLabelText('Hebrew: Heebo')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Hebrew: Rubik'));
   expect(screen.getByText('התחנה הבאה: העירייה')).toHaveStyle({ writingDirection: 'rtl', fontFamily: 'LobaLabRubik' });
   expect(screen.getByText('- / Rubik')).toBeTruthy();
@@ -50,8 +50,8 @@ test('ten bundled fonts per script plus System, with offline production notices'
   await render(<FontLabScreen />);
   expect(screen.getAllByLabelText(/^English: /)).toHaveLength(11);
   expect(screen.getAllByLabelText(/^Hebrew: /)).toHaveLength(11);
-  await fireEvent.press(screen.getByLabelText('Hebrew: Gveret Levin'));
-  expect(screen.getByText('התחנה הבאה: העירייה')).toHaveStyle({fontFamily: 'LobaLabGveretLevin'});
+  await fireEvent.press(screen.getByLabelText('Hebrew: IBM Plex Sans Hebrew'));
+  expect(screen.getByText('התחנה הבאה: העירייה')).toHaveStyle({fontFamily: 'LobaLabIBMPlexSansHebrew'});
   await fireEvent.press(screen.getByText('Font licenses'));
-  expect(screen.getAllByText(/SIL OPEN FONT LICENSE/i)).toHaveLength(11);
+  expect(screen.getAllByText(/SIL OPEN FONT LICENSE/i)).toHaveLength(14);
 });
