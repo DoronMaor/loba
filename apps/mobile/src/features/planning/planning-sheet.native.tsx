@@ -5,7 +5,7 @@ import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, useBottomSheetTimingConfigs, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { restingSheetHeight, type PlanningSheetProps } from './planning-sheet-props';
 
-export function PlanningSheet({ open = true, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
+export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
   const sheet = useRef<BottomSheet>(null);
   const backAction = useRef<(() => boolean) | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -44,7 +44,9 @@ export function PlanningSheet({ open = true, height, dismissLabel, onDismiss, ch
         animationConfigs={animationConfigs}
         enableDynamicSizing={false}
         enablePanDownToClose
-        enableContentPanningGesture={!expanded}
+        // Changing this prop remounts BottomSheetContent’s entire child tree.
+        // Keep drag on the handle in New Ride; content owns its taps and map pans.
+        enableContentPanningGesture={!handleOnlyDrag}
         keyboardBehavior="extend"
         keyboardBlurBehavior="none"
         backdropComponent={renderBackdrop}

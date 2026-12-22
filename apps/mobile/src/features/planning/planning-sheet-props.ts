@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 
 export type PlanningSheetProps = {
   open?: boolean;
+  handleOnlyDrag?: boolean;
   height: number;
   dismissLabel: string;
   onDismiss: () => void;

@@ -1,0 +1,55 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { NewRideSheet } from '@/features/planning/new-ride-sheet';
+jest.mock('@/features/planning/planning-sheet', () => jest.requireActual('../src/features/planning/planning-sheet.native'));
+jest.mock('@/features/planning/planning-sheet-controls', () => jest.requireActual('../src/features/planning/planning-sheet-controls.native'));
+jest.mock('@gorhom/bottom-sheet', () => {
+  const R = require('react'), RN = require('react-native');
+  // Native BottomSheetContent switches React element type on this prop; React
+  // consequently unmounts the entire planner when the gesture policy changes.
+  const Drag = ({children}: any) => R.createElement(RN.View, null, children);
+  return {__esModule:true, default: ({children, index, enableContentPanningGesture}: any) =>
+    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index}, children)),
+    BottomSheetScrollView: RN.ScrollView, BottomSheetTextInput: RN.TextInput,
+    BottomSheetBackdrop: RN.View, useBottomSheetTimingConfigs: () => ({})};
+});
+jest.mock('expo-router', () => ({router: {push:jest.fn()}, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
+jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top:0,bottom:0})}));
+jest.mock('@/components/selection-feedback', () => ({confirmSelection: () => {}}));
+jest.mock('@/features/home/open-free-map', () => ({
+  OpenFreeMap: (props: any) => require('react').createElement(require('react-native').View,{testID:'picker-map', ...props}),
+}));
+test('native New Ride keeps both endpoint pickers mounted across sheet expansion', async () => {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
+  await render(<QueryClientProvider client={client}><NewRideSheet height={850} onDismiss={jest.fn()} /></QueryClientProvider>);
+  const press = async (name:string) => fireEvent.press(await screen.findByRole('button',{name}));
+  for (const direction of ['to','from']) {
+    const toggle = screen.getByRole('switch',{name:'Private ride '+direction+' transit'});
+    await fireEvent.press(toggle);
+    expect(toggle.props.accessibilityState.checked).toBe(true);
+    if (direction === 'to') {
+      const slider = screen.getByRole('adjustable');
+      await fireEvent(slider, 'accessibilityAction', {nativeEvent:{actionName:'increment'}});
+      expect(slider.props.accessibilityValue.now).toBe(20);
+    }
+  }
+  for (const [slot, target] of [['Home','starting point'],['Work','destination']]) {
+    await press('Set '+slot+' for '+target);
+    expect(screen.getByRole('header',{name:'Set '+slot})).toBeVisible();
+    await press('Back');
+  }
+  for (const field of ['origin','destination']) {
+    await fireEvent.press(screen.getByTestId('new-ride-'+field));
+    expect(await screen.findByTestId('sheet-1')).toBeVisible();
+    expect(screen.getByRole('header',{name:field==='origin'?'Starting point':'Destination'})).toBeVisible();
+    await fireEvent.press(screen.getByText('Choose on map'));
+    await fireEvent(screen.getByTestId('picker-map'),'pickerCenter',[35.2,31.9]);
+    await fireEvent.press(screen.getByRole('button',{name:field==='origin'?'Set starting point':'Set destination'}));
+    expect(await screen.findByTestId('sheet-0')).toBeVisible();
+    expect(screen.getByTestId('new-ride-'+field)).toHaveTextContent(/Dropped pin/);
+  }
+  await press('Find routes');
+  expect(router.push).toHaveBeenCalledWith(expect.objectContaining({pathname:'/plan/results'}));
+});

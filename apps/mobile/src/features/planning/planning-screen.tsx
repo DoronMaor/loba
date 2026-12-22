@@ -9,7 +9,7 @@ import { colors } from '@/theme';
 import { RouteMapPreview } from './route-map-preview';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { BackButton } from '@/components/back-button';
-import { SheetScroll, SheetInput } from './planning-sheet-controls';
+import { SheetInput } from './planning-sheet-controls';
 import { savedPlacesQuery } from '@/api/saved-places-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/selection-feedback';
@@ -154,7 +154,6 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   });
 
   const SearchInput = nativeSheet ? SheetInput : TextInput;
-  const FormScroll = nativeSheet ? SheetScroll : ScrollView;
   const searchMode = mode === 'search';
   const mapMode = mode === 'map';
   const from = field === 'origin';
@@ -220,7 +219,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             )}
           </View>
         )}
-        <FormScroll key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
+        <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
             <View style={styles.row}><Text accessibilityRole="header" style={styles.heading}>New ride</Text></View>
             <View testID="new-ride-origin-group" style={styles.endpointGroup}>
@@ -305,7 +304,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!mapPoint || saving}
               onPress={() => { if (mapPoint) void placesClient.resolveMapPoint(mapPoint).then(place => place && chooseResult(place)); }} />
           </> : null}
-        </FormScroll>
+        </ScrollView>
       </View>
     </PlanningViewport>
   );
