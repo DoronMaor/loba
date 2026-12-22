@@ -1,8 +1,11 @@
+import { useMapRenderBudget } from './use-map-render-budget';
 import Reanimated, { cancelAnimation, Easing as MotionEasing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import { distanceMeters, fixDuration, type MapPoint } from './location-motion';
 import { useMapCameraMotion, type CameraMove } from './use-map-camera-motion';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { mapStopLabel } from './open-free-map-config';
+import { NativeStationSymbols, useStationScreenReader } from './native-station-symbols';
+import { createStationPartition } from './station-source';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { Icon } from '@/components/icon';
@@ -13,7 +16,7 @@ import { AppText as Text } from '@/components/app-text';
 import Svg, { Path } from 'react-native-svg';
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { getThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
+import { getNativeThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
 import { useDeviceHeading } from './use-device-heading';
 import { useReducedMotion } from '@/animations/motion-preferences';
@@ -40,6 +43,14 @@ function loadMapLibre(): MapLibre | undefined {
   }
 }
 
+const ItineraryOverlay = memo(function ItineraryOverlay({library, route}: {library: MapLibre; route?: OpenFreeMapProps['route']}) {
+  if (!route) return null;
+  const {GeoJSONSource,Layer} = library;
+  return <GeoJSONSource id="itinerary" data={route.sources.itinerary.data as GeoJSON.FeatureCollection}>
+    {route.layers.map(layer => layer.type === 'line' && layer.source === 'itinerary' ? <Layer key={layer.id} {...layer}/> : null)}
+  </GeoJSONSource>;
+});
+
 const StopMarkers = memo(function StopMarkers({
   Marker,
   zoom,
@@ -55,7 +66,7 @@ const StopMarkers = memo(function StopMarkers({
 }) {
   return (
     <>
-      {layoutMarkers(stops?.filter(stop => stop.coordinates?.length === 2), zoom).map(({ stop, diameter, iconSize, line }) => (
+      {layoutMarkers(stops, zoom).map(({ stop, diameter, iconSize, line }) => (
         <Marker
           key={stop.id}
           lngLat={stop.coordinates}
@@ -65,6 +76,7 @@ const StopMarkers = memo(function StopMarkers({
             accessible
             accessibilityRole={stop.busLine || stop.guidance || !onSelect ? 'image' : 'button'}
             accessibilityLabel={mapStopLabel(stop)}
+            onAccessibilityTap={!stop.guidance && !stop.busLine && onSelect ? () => onSelect(stop.id) : undefined}
             accessibilityState={stop.busLine || stop.guidance ? undefined : { selected: selectedStopId === stop.id }}
             style={[
               { width: stop.stationMode ? 44 : 28, height: stop.stationMode ? 44 : 28, alignItems: 'center', justifyContent: 'center' },
@@ -89,11 +101,12 @@ const StopMarkers = memo(function StopMarkers({
   );
 });
 
-function LocationMarker({ Marker, coordinates, showHeading, paused }: {
+function LocationMarker({ Marker, coordinates, showHeading, paused, boostMotion }: {
   Marker: MapLibre['Marker'];
   coordinates: [number, number];
   showHeading: boolean;
   paused: boolean;
+  boostMotion: (duration: number) => void;
 }) {
   const heading = useDeviceHeading(showHeading && !paused);
   const reducedMotion = useReducedMotion();
@@ -114,10 +127,11 @@ function LocationMarker({ Marker, coordinates, showHeading, paused }: {
     const duration = fixDuration(distance, now - prev.current.at, reducedMotion !== false);
     const crossDateLine = Math.abs(prev.current.point[0] - coordinates[0]) > 180;
     prev.current = { point: coordinates, at: now };
+    if (!crossDateLine) boostMotion(duration);
     const timing = { duration, easing: MotionEasing.linear };
     lng.value = duration && !crossDateLine ? withTiming(coordinates[0], timing) : coordinates[0];
     lat.value = duration && !crossDateLine ? withTiming(coordinates[1], timing) : coordinates[1];
-  }, [coordinates, paused, reducedMotion, lng, lat]);
+  }, [coordinates, paused, reducedMotion, lng, lat, boostMotion]);
   const animatedProps = useAnimatedProps(() => ({ lngLat: [lng.value, lat.value] as MapPoint }));
   const [angle] = useState(() => new Animated.Value(0));
   const [rotation] = useState(() => angle.interpolate({
@@ -184,6 +198,7 @@ function NativeMap({
   onSelectStop,
   userLocation,
   paused = false,
+  fullScreenSurface = false,
   showHeading = false,
   onPress,
   cameraMode,
@@ -191,32 +206,54 @@ function NativeMap({
   recenterKey,
   onExplore, onPickerCenter,
 }: OpenFreeMapProps & { library: MapLibre; onRetry: () => void }) {
-  const { Map, Camera, GeoJSONSource, Layer, Marker } = library;
+  const { Map, Camera, Marker } = library;
   const [status, setStatus] = useState('Loading map…');
   const [markerZoom, setMarkerZoom] = useState(zoom);
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
+  const { suspended, fps, boostMotion, regionWillMove, regionSettled } = useMapRenderBudget(paused);
   const camera = useRef<CameraRef>(null);
   const pickerReady = useRef(false);
+  const pickerPending = useRef(false);
+  const coveredZoom = useRef<number | undefined>(undefined);
   const pickerPoint = useRef(center);
   const lastMarkerPress = useRef(0);
+  useEffect(() => {
+    if (suspended) return;
+    if (coveredZoom.current !== undefined) {
+      setMarkerZoom(coveredZoom.current);
+      coveredZoom.current = undefined;
+    }
+    if (pickerPending.current && pickerReady.current) {
+      pickerPending.current = false; onPickerCenter?.(pickerPoint.current);
+    }
+  }, [suspended, onPickerCenter]);
   const handleStopSelect = useCallback((id: string) => {
     lastMarkerPress.current = Date.now();
     onSelectStop?.(id);
   }, [onSelectStop]);
   useEffect(() => {
     let active = true;
-    void getThemedMapStyle().then((style) => {
-      if (active) setMapStyle(typeof style === 'string' ? style : JSON.stringify(style));
+    void getNativeThemedMapStyle().then((style) => {
+      if (active) setMapStyle(style);
     });
     return () => { active = false; };
   }, []);
   const reducedMotion = useReducedMotion();
+  const reader = useStationScreenReader();
+  const partitionStations = useMemo(createStationPartition, []);
+  const partition = useMemo(() => partitionStations(stops, selectedStopId, reader), [partitionStations, stops, selectedStopId, reader]);
   const move = useCallback((target: CameraMove, duration: number) => {
-    if (duration) camera.current?.easeTo({ ...target, duration });
+    if (duration) { boostMotion(duration); camera.current?.easeTo({ ...target, duration }); }
     else camera.current?.jumpTo(target);
-  }, []);
-  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !paused, move);
+  }, [boostMotion]);
+  const exploreLatest = useRef(onExplore);
+  exploreLatest.current = onExplore;
+  const expandCluster = useCallback((point: [number,number], level:number) => {
+    exploreLatest.current?.();
+    move({center:point,zoom:level}, reducedMotion === false ? 250 : 0);
+  }, [move, reducedMotion]);
+  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !suspended, move);
   useEffect(() => {
     const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
       ? 'The map is taking longer than expected.'
@@ -224,46 +261,61 @@ function NativeMap({
     return () => clearTimeout(timeout);
   }, []);
   if (failed) return <>{fallback}<OpenFreeMapStatus message="Map could not load." onRetry={onRetry} /></>;
-  const routeLayers = route?.layers.filter((layer) => layer.type === 'line' && layer.source === 'itinerary');
+
   return (
     <>
-      {status && fallback}
       {mapStyle && <Map
-        style={[StyleSheet.absoluteFill, status && fallback ? { opacity: 0 } : undefined]}
+        style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
-        pointerEvents={status && fallback ? 'none' : undefined}
-        androidView="texture"
+        pointerEvents={suspended || (status && fallback) ? 'none' : undefined}
+        accessibilityElementsHidden={suspended}
+        importantForAccessibility={suspended ? 'no-hide-descendants' : 'auto'}
+        androidView={fullScreenSurface ? 'surface' : 'texture'}
+        preferredFramesPerSecond={fps}
         attribution={attribution}
-        dragPan={interactive}
-        touchZoom={interactive}
-        touchRotate={interactive}
-        touchPitch={interactive}
-        onRegionWillChange={event => { onPickerCenter?.(); if (event.nativeEvent.userInteraction) onExplore?.(); }}
-        onRegionDidChange={event => { setMarkerZoom(event.nativeEvent.zoom); pickerPoint.current = event.nativeEvent.center; if (pickerReady.current) onPickerCenter?.(pickerPoint.current); }}
-        onDidFinishLoadingMap={() => { setStatus(''); pickerReady.current = true; onPickerCenter?.(pickerPoint.current); }}
+        dragPan={interactive && !suspended}
+        touchZoom={interactive && !suspended}
+        touchRotate={interactive && !suspended}
+        touchPitch={interactive && !suspended}
+        onRegionWillChange={event => {
+          if (suspended) return;
+          regionWillMove(); onPickerCenter?.();
+          if (event.nativeEvent.userInteraction) onExplore?.();
+        }}
+        onRegionDidChange={event => {
+          pickerPoint.current = event.nativeEvent.center;
+          if (suspended) { coveredZoom.current = event.nativeEvent.zoom; pickerPending.current = true; return; }
+          regionSettled(); setMarkerZoom(event.nativeEvent.zoom);
+          if (pickerReady.current) onPickerCenter?.(pickerPoint.current);
+        }}
+        onDidFinishLoadingMap={() => {
+          setStatus(''); pickerReady.current = true;
+          if (suspended) pickerPending.current = true; else onPickerCenter?.(pickerPoint.current);
+        }}
         onDidFailLoadingMap={() => { pickerReady.current = false; onPickerCenter?.(); setFailed(true); }}
         onPress={() => {
-          if (Date.now() - lastMarkerPress.current < 150) return;
+          if (suspended || Date.now() - lastMarkerPress.current < 150) return;
           onPress?.();
         }}
       >
         <Camera ref={camera} initialViewState={{ center, zoom }} />
-        {route && routeLayers && (
-          <GeoJSONSource id="itinerary" data={route.sources.itinerary.data as GeoJSON.FeatureCollection}>
-            {routeLayers.map((layer) => layer.type === 'line' && <Layer key={layer.id} {...layer} />)}
-          </GeoJSONSource>
-        )}
+        <ItineraryOverlay library={library} route={route} />
+        <NativeStationSymbols library={library} data={partition.data} onSelect={interactive && !suspended && onSelectStop ? handleStopSelect : undefined}
+          onExpand={interactive && !suspended ? expandCluster : undefined} />
         <StopMarkers
           Marker={Marker}
           zoom={markerZoom}
-          stops={stops}
+          stops={partition.markers}
           selectedStopId={selectedStopId}
-          onSelect={onSelectStop ? handleStopSelect : undefined}
+          onSelect={interactive && !suspended && onSelectStop ? handleStopSelect : undefined}
         />
         {Array.isArray(userLocation) && userLocation.length === 2 && (
-          <LocationMarker Marker={Marker} coordinates={userLocation} showHeading={showHeading} paused={paused} />
+          <LocationMarker Marker={Marker} coordinates={userLocation} showHeading={showHeading} paused={suspended} boostMotion={boostMotion} />
         )}
       </Map>}
+      {/* An opaque sibling covers native SurfaceView as well as TextureView
+          while loading, without depending on view alpha or replacing the renderer. */}
+      {status && fallback && <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]}>{fallback}</View>}
       {status && !fallback && <OpenFreeMapStatus message={status} onRetry={status.startsWith('Loading') ? undefined : onRetry} />}
     </>
   );

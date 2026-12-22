@@ -1,3 +1,4 @@
+import { projectSnapshot } from './map-snapshot-cache';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
 import { iconPaint, iconPaths } from '@/components/icon';
@@ -66,14 +67,12 @@ export const IllustratedMap = memo(function IllustratedMap() {
 import type { createRouteMapStyle } from '@/api/route-map';
 import type { MapStop, OpenFreeMapProps } from './open-free-map-config';
 
-export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation, plain = false }:
-  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop' | 'userLocation'> & {plain?: boolean}) {
+export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation, plain = false, transparent = false }:
+  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop' | 'userLocation'> & {plain?: boolean; transparent?: boolean}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const scale = 512 * 2 ** zoom / 360;
-  const [lng, lat] = center;
+
   function project([x, y]: number[]) {
-    return [size.width / 2 + (x - lng) * scale,
-      size.height / 2 + (lat - y) * scale / Math.cos(lat * Math.PI / 180)];
+    return projectSnapshot([x, y], center, zoom, size.width, size.height);
   }
   const dot = userLocation && project(userLocation);
   const segments = route?.sources.itinerary.data.features.map(({ properties, geometry }) => ({
@@ -83,7 +82,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
-      {plain ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]} /> : <IllustratedMap />}
+      {transparent ? null : plain ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]} /> : <IllustratedMap />}
       {route && size.width > 0 && (
         <Svg pointerEvents="none" width="100%" height="100%">
           {segments?.map(({ d, outlineWidth }, i) => (
@@ -139,6 +138,7 @@ const fallbackStyles = StyleSheet.create({
 export const HomeMap = memo(function HomeMap({
   paused = false,
   plainFallback = false,
+  fullScreenSurface = false,
   attribution = true,
   interactive = true,
   center,
@@ -157,6 +157,7 @@ export const HomeMap = memo(function HomeMap({
 }: {
   paused?: boolean;
   plainFallback?: boolean;
+  fullScreenSurface?: boolean;
   attribution?: boolean;
   interactive?: boolean;
   center?: [number, number];
@@ -177,6 +178,7 @@ export const HomeMap = memo(function HomeMap({
     <View pointerEvents={interactive ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
       <OpenFreeMap
         paused={paused}
+        fullScreenSurface={fullScreenSurface}
         interactive={interactive}
         center={center}
         zoom={zoom}

@@ -77,12 +77,10 @@ test('expanding and closing the route keeps only one active map renderer', async
   const {routes} = await listPreviewRoutes('azrieli', {});
   const view=await render(<JourneyMapPreview route={routes[0]} origin="Home" destination="Azrieli" />);
   await fireEvent(screen.getByTestId('inline-route-map-frame'),'layout',{nativeEvent:{layout:{width:340,height:220}}});
-  expect(mockActiveMaps.size).toBe(1);
-  const inline=[...mockActiveMaps][0];
+  expect(mockActiveMaps.size).toBe(0); // Inline: no MapLibre view.
   await fireEvent.press(screen.getByLabelText('Expand route map'));
   expect(mockActiveMaps.size).toBe(1);
-  expect(mockActiveMaps.has(inline)).toBe(false);
   await fireEvent.press(screen.getByLabelText('Close route map'));
-  expect(mockActiveMaps.size).toBe(1);
+  expect(mockActiveMaps.size).toBe(0);
   await view.unmount(); expect(mockActiveMaps.size).toBe(0);
 });

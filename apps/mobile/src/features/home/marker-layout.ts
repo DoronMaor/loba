@@ -16,14 +16,17 @@ function distance(a: MapStop, b: MapStop, zoom: number) {
 export function layoutMarkers(stops: readonly MapStop[] = [], zoom: number) {
   const minDiameter = 30;
   const size = Math.max(minDiameter, Math.min(36, Math.round(34 + zoom - 13)));
+  // Only the few expanded guidance badges can change each other's footprint.
+  // Hundreds of line dots and ordinary station signs never enter this scan.
+  const badges = stops.filter(s => s.guidance && s.guidance.icon !== 'dot');
   // Keep every marker on its coordinates. Overlap affects paint order only.
   return stops.map(stop => {
     if (!stop.guidance) return { stop, diameter: 28, iconSize: 0, line: '' };
     if (stop.guidance.icon === 'dot') return { stop, diameter: 9, iconSize: 0, line: '' };
 
     let room = Infinity;
-    for (const other of stops) {
-      if (other !== stop && other.guidance && other.guidance.icon !== 'dot') {
+    for (const other of badges) {
+      if (other !== stop) {
         room = Math.min(room, distance(stop, other, zoom));
       }
     }

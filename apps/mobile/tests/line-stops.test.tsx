@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ApiQueryProvider } from '../src/api/query-provider';
 import { transitApi } from '../src/api/transit';
-import { HomeMap } from '../src/features/home/home-map';
+import { StaticMapPreview } from '../src/features/home/static-map-preview';
 import { LineScreen } from '../src/features/transit/line-screen';
 import { StationScreen } from '../src/features/transit/station-screen';
 import { JourneyScreen } from '../src/features/transit/transit-screens';
@@ -17,7 +17,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]),
 }));
 jest.mock('../src/components/screen', () => ({ Screen: require('react-native').View }));
-jest.mock('../src/features/home/home-map', () => ({ HomeMap: jest.fn(() => null) }));
+jest.mock('../src/features/home/static-map-preview', () => ({ StaticMapPreview: jest.fn(() => null) }));
 jest.mock('../src/features/transit/transit-search-screen', () => ({ transportLabels: { bus: 'Bus' } }));
 jest.mock('../src/animations/use-morph', () => ({ useMorph: () => ({}) }));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
@@ -87,7 +87,7 @@ test('line map uses the journey renderer and moves its pin with the expanded sto
   await screen.findByRole("button", { name: /^Central Station,/ });
   await fireEvent(screen.getByTestId('line-map'), 'layout', { nativeEvent: { layout: { width: 360, height: 156 } } });
   await press(/^Geha Junction,/);
-  const map = jest.mocked(HomeMap).mock.calls.at(-1)![0];
+  const map = jest.mocked(StaticMapPreview).mock.calls.at(-1)![0];
   expect(map.stops?.find((stop) => stop.guidance?.icon === 'pin')?.id).toBe('geha');
   expect(map.route?.sources.itinerary.data.features[0].geometry.coordinates).toEqual(
     transitApi.getLine('51')!.stops.map((stop) => stop.coordinates),

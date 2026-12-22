@@ -27,7 +27,7 @@ function marker(id: string, coordinates: Point, label: string, name: string, col
 }
 
 // Preview coordinates belong to the simulated trip, never to the device's GPS trace.
-export function rideGuidance(steps: JourneyStep[], index: number, origin: string, reroute: string | undefined,
+function guidanceParts(steps: JourneyStep[], index: number, origin: string, reroute: string | undefined,
   feed: JourneyFeedStatus, width: number, height: number) {
   const step = steps[index];
   const previous = steps[index - 1];
@@ -90,16 +90,27 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
   const zoom = Math.min(17.5, Math.log2(scale * 360 / 512));
   const coordinates = walking ? [start, [start[0], end[1]] as Point, end] : [start, end];
   const kind = transit ?? 'footpath';
-  const route = dx + dy > 0 ? createRouteMapStyle([{ kind, coordinates }]) : undefined;
-  return { markers, route, center, zoom, title, detail, line };
+  const segment = dx + dy > 0 ? { kind, coordinates } as const : undefined;
+  return { markers, segment, center, zoom, title, detail, line };
 }
 
-// Keep the overview and the highlighted segment in the same sample coordinate system.
-export function journeyMap(steps: JourneyStep[], current: number, origin: string, reroute: string | undefined,
-  feed: JourneyFeedStatus, width: number, height: number, preview?: number) {
-  const index = preview !== undefined && steps[preview] ? preview : current;
-  const focus = rideGuidance(steps, index, origin, reroute, index === current ? feed : 'scheduled', width, height);
-  const points = [coordsFor(origin), ...steps.map((step) => step.coordinates)];
+export function rideGuidance(...args: Parameters<typeof guidanceParts>) {
+  const {segment, ...focus} = guidanceParts(...args);
+  return {...focus, route: segment ? createRouteMapStyle([segment]) : undefined};
+}
+
+// The step array is immutable. Keep just the last geometry per journey, without
+// retaining a journey after navigation. Camera size and vehicle data are not keys.
+type Segment = ReturnType<typeof guidanceParts>['segment'];
+const previousRoutes = new WeakMap<JourneyStep[], {
+  origin: string; index: number; segment?: Segment; route: ReturnType<typeof createRouteMapStyle>;
+}>();
+function journeyRoute(steps: JourneyStep[], points: Point[], origin: string, index: number, segment: Segment) {
+  const cached = previousRoutes.get(steps);
+  if (cached && cached.origin === origin && cached.index === index && cached.segment?.kind === segment?.kind
+    && cached.segment?.coordinates.length === segment?.coordinates.length
+    && (!segment || segment.coordinates.every(([x,y], i) =>
+      cached.segment?.coordinates[i][0] === x && cached.segment.coordinates[i][1] === y))) return cached.route;
   const legs = steps.flatMap((step, i) => {
     const start = points[i], end = points[i + 1];
     if (start[0] === end[0] && start[1] === end[1]) return [];
@@ -107,6 +118,18 @@ export function journeyMap(steps: JourneyStep[], current: number, origin: string
     const coordinates = kind === 'footpath' ? [start, [start[0], end[1]] as Point, end] : [start, end];
     return [{ kind, coordinates, muted: true }];
   });
+  const route = createRouteMapStyle(segment ? [...legs, segment] : legs);
+  previousRoutes.set(steps, {origin, index, segment, route});
+  return route;
+}
+
+// Keep the overview and the highlighted segment in the same sample coordinate system.
+export function journeyMap(steps: JourneyStep[], current: number, origin: string, reroute: string | undefined,
+  feed: JourneyFeedStatus, width: number, height: number, preview?: number) {
+  const index = preview !== undefined && steps[preview] ? preview : current;
+  const {segment, ...focus} = guidanceParts(steps, index, origin, reroute, index === current ? feed : 'scheduled', width, height);
+  const points = [coordsFor(origin), ...steps.map((step) => step.coordinates)];
+  const route = journeyRoute(steps, points, origin, index, segment);
   const destination = steps[steps.length - 1];
   const icon = destination.stopName === 'Home' ? 'home' : destination.stopName === 'Work' ? 'work' : 'flag';
   const finish: MapStop = {
@@ -117,10 +140,6 @@ export function journeyMap(steps: JourneyStep[], current: number, origin: string
   const markers = focus.markers.filter(({ coordinates }) =>
     coordinates[0] !== finish.coordinates[0] || coordinates[1] !== finish.coordinates[1]);
   markers.push(finish);
-  const selected = focus.route?.sources.itinerary.data.features[0];
-  const route = createRouteMapStyle(selected ? [...legs, {
-    kind: selected.properties.kind, coordinates: selected.geometry.coordinates,
-  }] : legs);
   if (preview !== undefined) return { ...focus, markers, route };
 
   points.push(...focus.markers.map((marker) => marker.coordinates));

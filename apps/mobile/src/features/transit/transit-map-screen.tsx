@@ -7,7 +7,7 @@ import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { FavoriteMapButton } from './map-actions';
-import { HomeMap } from '@/features/home/home-map';
+import { StaticMapPreview } from '@/features/home/static-map-preview';
 
 export function TransitMapScreen({ children, map, center, favorite, onFavorite, kind }: {
   children: ReactNode;
@@ -20,13 +20,12 @@ export function TransitMapScreen({ children, map, center, favorite, onFavorite, 
   const { top, bottom } = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
-      <HomeMap interactive={false} center={center} />
       <ScrollView contentContainerStyle={[styles.page, { paddingTop: top + 8, paddingBottom: bottom }]}>
         <View style={styles.mapHeader}>
           <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
           <FavoriteMapButton kind={kind} favorite={favorite} onPress={onFavorite} />
         </View>
-        {map}
+        <View><StaticMapPreview center={center} />{map}</View>
         <View style={styles.sheet}>{children}</View>
       </ScrollView>
     </View>

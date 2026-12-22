@@ -73,7 +73,7 @@ export function StationScreen() {
 
   return (
     <TransitMapScreen center={station.coordinates} kind="stop" favorite={saved} onFavorite={toggleFavorite} map={
-        <View style={styles.mapFocus} accessible accessibilityLabel={'Map centered on ' + station.name}>
+        <View pointerEvents="none" style={styles.mapFocus} accessible accessibilityLabel={'Map centered on ' + station.name}>
           <View style={styles.halo}><View style={styles.stopMarker}><StationSign mode={station.mode} size={34} /></View></View>
         </View>
       }>

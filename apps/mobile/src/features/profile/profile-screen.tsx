@@ -1,5 +1,5 @@
 import { ServiceBadge } from '@/components/service-badge';
-import { HomeMap } from '@/features/home/home-map';
+import { IllustratedMap } from '@/features/home/home-map';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -54,7 +54,7 @@ export function ProfileScreen() {
         <Text accessibilityRole="header" style={styles.section}>Your network</Text>
         <Text style={styles.subtitle}>Saved places · schematic</Text>
         <View style={styles.network}>
-          <HomeMap interactive={false} />
+          <IllustratedMap />
           <Svg width="100%" height="100%" viewBox="0 0 340 105" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
             <Path opacity={places?.work && places?.home ? 1 : 0.25} d="M62 43 210 65 275 43" fill="none" stroke={colors.accent} strokeDasharray="7 5" strokeWidth={3} />
             <Circle opacity={places?.home ? 1 : 0.35} cx={62} cy={43} r={8} fill={colors.accent} stroke={colors.surface} strokeWidth={3} />

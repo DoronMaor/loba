@@ -47,7 +47,7 @@ export function JourneyScreen() {
   return <Screen>
     <View style={[s.hero, s.dark]}><BackButton floating={false} dark /><Text accessibilityRole="header" style={s.white}>{line.id} · {line.to}</Text></View>
     <View style={[s.map, expanded && s.expanded]}>
-      <LineMap line={line} selectedId={selected ?? line.stops[nextIndex]?.id} />
+      <LineMap expanded={expanded} line={line} selectedId={selected ?? line.stops[nextIndex]?.id} />
       <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} style={s.mapButton} />
     </View>
     <Text accessibilityRole="header" style={s.heading}>Next stop · {vehicle.next}</Text>

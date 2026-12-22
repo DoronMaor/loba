@@ -61,7 +61,7 @@ export function LineScreen() {
   return (
     <Screen variant="floating" backFallback="/search" contentStyle={styles.content}>
       <Animated.View layout={morph.layout} style={[styles.map, expanded && styles.mapExpanded]}>
-        <LineMap line={line} highlight={highlight} selectedId={focusedStop} />
+        <LineMap expanded={expanded} line={line} highlight={highlight} selectedId={focusedStop} />
         <FavoriteMapButton kind="line" favorite={saved} onPress={toggleFavorite} style={styles.favorite} />
         <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} />
       </Animated.View>
