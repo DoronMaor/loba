@@ -49,6 +49,7 @@ export function ProfileScreen() {
             </View>
           </View>
         </FeedbackPressable>
+        <Preference label="My rides" onPress={() => router.push('/rides')} />
         <Text accessibilityRole="header" style={styles.section}>Your network</Text>
         <View style={styles.network}>
           <HomeMap interactive={false} />

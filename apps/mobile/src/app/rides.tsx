@@ -16,7 +16,7 @@ export default function RideHistory() {
     return () => { active = false; };
   }, []));
   return (
-    <Screen title="My rides" contentStyle={styles.content}>
+    <Screen backFallback="/profile" title="My rides" contentStyle={styles.content}>
       {rides?.map((ride) => <Text key={ride.id} style={styles.card}>{ride.destination.name} · Line {ride.line} · {ride.minutes} min</Text>)}
       {rides?.length === 0 && <>
         <Image source={require('../../assets/images/rides/empty-route.png')} contentFit="cover" accessible={false} style={styles.illustration} />

@@ -28,7 +28,6 @@ import { useActiveJourney } from '@/features/journey/active-journey-context';
 
 
 const actions = {
-  'My rides': '/rides',
   Search: '/search',
   Profile: '/profile',
 } as const;
@@ -175,11 +174,6 @@ export function HomeScreen() {
         {!hasActiveRide && (
           <View pointerEvents="box-none" style={[styles.topBar, { top, left: 15 + insets.left, right: 15 + insets.right }]}>
             <View pointerEvents="none"><BrandBadge style={[styles.brand, showSplash && styles.hidden]} /></View>
-            <View pointerEvents="box-none" style={styles.headerActions}>
-              <FeedbackPressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => open('Profile')} style={styles.round}>
-                <Icon name="profile" size={29} />
-              </FeedbackPressable>
-            </View>
           </View>
         )}
 
@@ -265,14 +259,14 @@ export function HomeScreen() {
                 setConfirmEndRide(false);
                 playHaptic('light');
                 activeJourney.endJourney();
-              } : () => open('My rides')}
+              } : () => open('Profile')}
               style={[styles.action, hasActiveRide && styles.rideSideAction]}
             >
               <View style={[styles.round, styles.secondary, hasActiveRide && styles.endRideCircle, hasActiveRide && confirmEndRide && styles.confirmEndCircle]}>
-                <Icon name={hasActiveRide ? 'stop' : 'calendar'} size={31} color={hasActiveRide ? confirmEndRide ? colors.surface : colors.danger : undefined} />
+                <Icon name={hasActiveRide ? 'stop' : 'profile'} size={31} color={hasActiveRide ? confirmEndRide ? colors.surface : colors.danger : undefined} />
               </View>
               <Text style={[styles.actionLabel, hasActiveRide && confirmEndRide && styles.confirmEndLabel]}>
-                {hasActiveRide ? confirmEndRide ? 'Are you sure?' : 'End ride' : 'My rides'}
+                {hasActiveRide ? confirmEndRide ? 'Are you sure?' : 'End ride' : 'Profile'}
               </Text>
             </FeedbackPressable>
             <FeedbackPressable testID={hasActiveRide ? 'home-active-ride' : 'home-new-ride'} accessibilityRole="button"
@@ -325,7 +319,6 @@ const styles = StyleSheet.create({
   content: { flex: 1, overflow: 'hidden' },
   map: { position: 'absolute', top: -68, bottom: -68, right: -68, left: -68 },
   topBar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   brand: { boxShadow: `0px 6px 16px ${colors.shadowLight}` },
   hidden: { opacity: 0 },
   round: { width: 54, height: 54, borderRadius: 30, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 6px 19px ${colors.shadow}` },
