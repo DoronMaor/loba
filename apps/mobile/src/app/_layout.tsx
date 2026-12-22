@@ -1,3 +1,4 @@
+import { HomeLocationProvider } from '@/features/home/use-device-location';
 import { useFonts } from 'expo-font';
 import { fontSources } from '@/theme/typography';
 import { FontAvailability } from '@/components/app-text';
@@ -31,18 +32,22 @@ function Navigation() {
 export default function RootLayout() {
   const pathname = usePathname();
   const [loaded, error] = useFonts(fontSources);
-  if (!loaded && !error) return null;
+  const ready = loaded || !!error;
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
-      if (pathname !== '/') SplashScreen.hide();
-    }}>
-      <FontAvailability.Provider value={loaded}>
-      <ApiQueryProvider>
-        <ActiveJourneyProvider>
-          <MotionPreferences><Navigation /></MotionPreferences>
-        </ActiveJourneyProvider>
-      </ApiQueryProvider>
-      </FontAvailability.Provider>
-    </GestureHandlerRootView>
+    <HomeLocationProvider enabled={pathname === '/'} canPrompt={ready}>
+      {ready ? (
+        <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
+          if (pathname !== '/') SplashScreen.hide();
+        }}>
+          <FontAvailability.Provider value={loaded}>
+            <ApiQueryProvider>
+              <ActiveJourneyProvider>
+                <MotionPreferences><Navigation /></MotionPreferences>
+              </ActiveJourneyProvider>
+            </ApiQueryProvider>
+          </FontAvailability.Provider>
+        </GestureHandlerRootView>
+      ) : null}
+    </HomeLocationProvider>
   );
 }

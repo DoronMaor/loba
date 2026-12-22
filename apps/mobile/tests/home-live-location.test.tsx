@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import * as gps from 'expo-location';
-import { useDeviceLocation } from '@/features/home/use-device-location';
+import { useHomeLocationAcquisition } from '@/features/home/use-device-location';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => () => void) => require('react').useEffect(effect, [effect]),
@@ -35,7 +35,7 @@ afterEach(() => jest.restoreAllMocks());
 test('movement keeps updating with a slow cache; stale callbacks never overwrite live fixes', async () => {
   let cache!: (fix:gps.LocationObject) => void;
   jest.mocked(gps.getLastKnownPositionAsync).mockReturnValueOnce(new Promise(resolve => {cache=resolve}));
-  const {result,unmount} = await renderHook(() => useDeviceLocation(true));
+  const {result,unmount} = await renderHook(() => useHomeLocationAcquisition(true, true));
   expect(callbacks).toHaveLength(1);
   await act(() => callbacks[0](point(34,32)));
   await act(() => callbacks[0](point(34.0001,32.0002)));
@@ -44,7 +44,8 @@ test('movement keeps updating with a slow cache; stale callbacks never overwrite
   await act(() => onState('background'));
   expect(removes[0]).toHaveBeenCalledTimes(1);
   await act(() => callbacks[0](point(33,31)));
-  expect(result.current).toEqual([34.0001,32.0002]);
+  // No old foreground fix is presented as current while reacquiring on return.
+  expect(result.current).toBeUndefined();
   await act(() => onState('active'));
   expect(callbacks).toHaveLength(2);
   await act(() => callbacks[1](point(34.0003,32.0004)));
@@ -55,11 +56,11 @@ test('movement keeps updating with a slow cache; stale callbacks never overwrite
 
 test('a failed cache does not prevent watching, and permission denial never starts a watch', async () => {
   jest.mocked(gps.getLastKnownPositionAsync).mockRejectedValueOnce(new Error('cache unavailable'));
-  const hook = await renderHook(() => useDeviceLocation(true));
+  const hook = await renderHook(() => useHomeLocationAcquisition(true, true));
   expect(callbacks).toHaveLength(1);
   await hook.unmount();
   jest.mocked(gps.getForegroundPermissionsAsync).mockResolvedValue(granted(false));
-  const denied = await renderHook(() => useDeviceLocation(true));
+  const denied = await renderHook(() => useHomeLocationAcquisition(true, true));
   expect(denied.result.current).toBeUndefined();
   expect(callbacks).toHaveLength(1);
   expect(gps.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
@@ -69,9 +70,49 @@ test('a failed cache does not prevent watching, and permission denial never star
 test('removes a watch which finishes starting after blur', async () => {
   let resolve!: (watch: gps.LocationSubscription) => void;
   jest.mocked(gps.watchPositionAsync).mockReturnValueOnce(new Promise(r => {resolve=r}));
-  const hook = await renderHook(() => useDeviceLocation(true));
+  const hook = await renderHook(() => useHomeLocationAcquisition(true, true));
   await hook.unmount();
   const remove = jest.fn();
   await act(() => resolve({ remove }));
   expect(remove).toHaveBeenCalledTimes(1);
+});
+
+const cached = (age: number, accuracy: number) => ({
+  ...point(34.5, 31.9), timestamp: Date.now() - age,
+  coords: {...point(34.5, 31.9).coords, accuracy},
+});
+
+test('warm launch: publish a recent accurate point before UI is ready without restarting the live watch', async () => {
+  jest.mocked(gps.getLastKnownPositionAsync).mockResolvedValue(cached(5000, 16));
+  const view = await renderHook(({ready}: {ready: boolean}) => useHomeLocationAcquisition(true, ready),
+    {initialProps:{ready:false}});
+  expect(view.result.current).toEqual([34.5,31.9]);
+  await view.rerender({ready:true});
+  expect(callbacks).toHaveLength(1);
+  await act(() => callbacks[0](point(34.51,31.91)));
+  expect(view.result.current).toEqual([34.51,31.91]);
+  await view.unmount();
+});
+test.each([[65_000, 5], [2000, 2000]])('reject unusable cached fix (%d ms, %d m)', async (age, accuracy) => {
+  jest.mocked(gps.getLastKnownPositionAsync).mockResolvedValue(cached(age, accuracy));
+  const view = await renderHook(() => useHomeLocationAcquisition(true, false));
+  expect(view.result.current).toBeUndefined();
+  expect(callbacks).toHaveLength(1);
+  await view.unmount();
+});
+test('first run waits for UI before prompting, and other routes do not acquire', async () => {
+  jest.mocked(gps.getForegroundPermissionsAsync).mockResolvedValue({...granted(false),canAskAgain:true});
+  jest.mocked(gps.requestForegroundPermissionsAsync).mockResolvedValue(granted(true));
+  const view = await renderHook(({home,ready}: {home:boolean;ready:boolean}) => useHomeLocationAcquisition(home,ready),
+    {initialProps:{home:false,ready:false}});
+  expect(gps.getForegroundPermissionsAsync).not.toHaveBeenCalled();
+  await view.rerender({home:true,ready:false});
+  expect(gps.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(callbacks).toHaveLength(0);
+  await view.rerender({home:true,ready:true});
+  expect(gps.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(callbacks).toHaveLength(1);
+  await view.rerender({home:false,ready:true});
+  expect(removes[0]).toHaveBeenCalledTimes(1);
+  await view.unmount();
 });
