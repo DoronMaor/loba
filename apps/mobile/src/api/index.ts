@@ -2,6 +2,7 @@ import { createSavedPlaceStore } from './saved-place-store';
 import { savedPlaceStorage } from './saved-place-storage';
 
 import { findPin, makePin, validPoint, type Point } from './map-pins';
+import { reverseAddress } from './reverse-address';
 import { rehovotStopCoords } from './mock-stop-coordinates';
 export interface Place { id: string; name: string; detail: string; coordinates?: [number, number] }
 export interface Trip { id: string; destination: Place; minutes: number; line: string; origin: string; originPlace?: Place; stops: string[] }
@@ -43,8 +44,14 @@ export const mockApi = {
   getMapPlace(id?: string): Place | undefined { return places.find(place => place.id === id) ?? findPin(id); },
   async resolveMapPoint(point: Point): Promise<Place | undefined> {
     if (!validPoint(point)) return;
-    return places.find(place => place.coordinates && Math.abs(point[0]-place.coordinates[0]) < 1e-7 &&
-      Math.abs(point[1]-place.coordinates[1]) < 1e-7) ?? makePin(point);
+    const exact = places.find(place => place.coordinates && Math.abs(point[0]-place.coordinates[0]) < 1e-7 &&
+      Math.abs(point[1]-place.coordinates[1]) < 1e-7);
+    const address = exact ? (/\d/.test(exact.detail) || /blvd|street|st\./i.test(exact.detail) ? exact.detail : exact.name) : await reverseAddress(point);
+    if (!address) return;
+    const hits = await mockApi.searchPlaces(address);
+    // An identical street name in a distant city is not the pin's address.
+    return hits.find(p => p.coordinates && Math.abs(point[0]-p.coordinates[0]) < .0002 &&
+      Math.abs(point[1]-p.coordinates[1]) < .0002 && (p.name === address || p.detail === address)) ?? makePin(point, address);
   },
   async searchPlaces(query: string): Promise<Place[]> {
     const filter = query.trim().toLocaleLowerCase();

@@ -1,3 +1,4 @@
+jest.mock('@/api/reverse-address', () => ({ reverseAddress: jest.fn(async () => '10 Example Street, Jerusalem') }));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -74,6 +75,7 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   await press('Choose on map');
   expect(button('Save Work')).toBeDisabled();
   await fireEvent(screen.getByTestId('map-camera'), 'pickerCenter', [34.8081,31.9114]);
+  await screen.findByText('Mada St. 10');
   expect(button('Save Work')).toBeEnabled();
   await press('Save Work');
   expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Mada St. 10$/);
@@ -161,6 +163,7 @@ test.each(['origin', 'destination'] as const)('confirms only the settled coordin
   await fireEvent(map, 'pickerCenter', undefined);
   expect(button(label)).toBeDisabled();
   await fireEvent(map, 'pickerCenter', [35.02, 32.05]);
+  await screen.findByText('10 Example Street, Jerusalem');
   await press(label);
   expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({coordinates:[35.02,32.05]}));
   const pin = onChoose.mock.calls[0][0];
@@ -190,4 +193,20 @@ test('New Ride private pickup reveals an adjustable duration and keeps it on reo
   expect(screen.queryByRole('adjustable')).toBeNull();
   await toggle();
   expect(slider().props.accessibilityValue.now).toBe(initial + 5);
+});
+
+test('an unavailable address stays unselected and manual search remains available', async () => {
+  const geocoder = jest.spyOn(mockApi, 'resolveMapPoint').mockRejectedValue(new Error('offline'));
+  const onChoose = jest.fn();
+  await setup(<PlanningScreen picker={{field:'destination', onChoose, onBack:jest.fn()}} />);
+  await press('Choose on map');
+  await fireEvent(screen.getByTestId('map-camera'), 'pickerCenter', [35,32]);
+  await screen.findByText('No address found. Move the pin or search by name.');
+  expect(button('Set destination')).toBeDisabled();
+  await press('Retry address lookup');
+  await screen.findByText('No address found. Move the pin or search by name.');
+  expect(geocoder).toHaveBeenCalledTimes(2);
+  await press('Search by name');
+  expect(screen.getByPlaceholderText('Place, address or stop')).toBeVisible();
+  expect(onChoose).not.toHaveBeenCalled();
 });

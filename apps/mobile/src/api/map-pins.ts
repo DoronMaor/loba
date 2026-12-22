@@ -6,11 +6,11 @@ export const validPoint = (p: unknown): p is Point => Array.isArray(p) && p.leng
 const pins = new Map<string, Place>();
 const session = Math.random().toString(36).slice(2);
 let serial = 0;
-export function restorePin(id: unknown, point: unknown) {
+export function restorePin(id: unknown, point: unknown, label?: unknown) {
   if (typeof id !== 'string' || !/^pin-[a-z0-9]+-[0-9]+$/.test(id) || !validPoint(point)) return;
-  const place: Place = { id, name: 'Dropped pin', detail: point[1].toFixed(5) + ', ' + point[0].toFixed(5), coordinates: [...point] };
+  const place: Place = { id, name: typeof label === 'string' && label.trim() ? label.trim() : 'Saved location', detail: '', coordinates: [...point] };
   pins.set(id, place);
   return place;
 }
 export const findPin = (id: unknown) => typeof id === 'string' ? pins.get(id) : undefined;
-export const makePin = (point: Point) => restorePin('pin-' + session + '-' + ++serial, point);
+export const makePin = (point: Point, address: string) => restorePin('pin-' + session + '-' + ++serial, point, address);

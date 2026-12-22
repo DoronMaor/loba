@@ -13,7 +13,7 @@ import { SheetInput } from './planning-sheet-controls';
 import { savedPlacesQuery } from '@/api/saved-places-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/selection-feedback';
-import { useCallback, useImperativeHandle, useLayoutEffect, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
@@ -80,6 +80,18 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const { data: saved, isError: savedError, refetch: retrySaved } = useQuery(savedPlacesQuery);
   const [mapStart, setMapStart] = useState<Point>(israelCenter);
   const [mapPoint, setMapPoint] = useState<Point>();
+  const [addressLookup, setAddressLookup] = useState<{point: Point; place?: Place}>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (mode !== 'map' || !mapPoint) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void placesClient.resolveMapPoint(mapPoint).then(place => { if (active) setAddressLookup({point:mapPoint,place}); },
+        () => { if (active) setAddressLookup({point:mapPoint}); });
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [mode, mapPoint, attempt]);
+  const settled = addressLookup?.point === mapPoint ? addressLookup : undefined;
   const [filter, setFilter] = useState<Filter>('All');
   const [pickup, setPickup] = useState(false);
   const [dropoff, setDropoff] = useState(false);
@@ -248,7 +260,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               disabled={!destination}
               onPress={() => {
                 if (!destination) return;
-                router.push({ pathname: '/plan/results', params: { ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
+                router.push({ pathname: '/plan/results', params: { ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
               }}
             />
           </> : null}
@@ -299,10 +311,14 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
           </> : null}
           {mode === 'map' ? <>
             <Text style={styles.label}>{from ? 'STARTING POINT' : 'DESTINATION'}</Text>
-            <Text style={styles.heading}>Move the map under the crosshair</Text>
-            <Text style={styles.muted}>{mapPoint ? mapPoint[1].toFixed(5) + ', ' + mapPoint[0].toFixed(5) : 'Waiting for the map…'}</Text>
-            <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!mapPoint || saving}
-              onPress={() => { if (mapPoint) void placesClient.resolveMapPoint(mapPoint).then(place => place && chooseResult(place)); }} />
+            <Text style={styles.heading}>{settled?.place?.name ?? 'Move the map under the crosshair'}</Text>
+            <Text style={styles.muted}>{settled ? settled.place ? settled.place.detail : 'No address found. Move the pin or search by name.' : mapPoint ? 'Finding address…' : 'Waiting for the map…'}</Text>
+            <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!settled?.place || saving}
+              onPress={() => { if (settled?.place) void chooseResult(settled.place); }} />
+            {settled && !settled.place && <>
+              <PlanningButton label="Retry address lookup" onPress={() => { setAddressLookup(undefined); setAttempt(n => n+1); }} />
+              <PlanningButton label="Search by name" onPress={() => setMode('search')} />
+            </>}
           </> : null}
         </ScrollView>
       </View>

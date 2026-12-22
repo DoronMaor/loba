@@ -87,7 +87,7 @@ export function ResultsScreen() {
       selectedId: editing === 'origin' ? originId : destinationId,
       onBack: () => setEditing(undefined),
       onChoose: (place) => {
-        router.setParams(editing === 'origin' ? { originId: place.id, origin: place.name } : { destinationId: place.id });
+        router.setParams(editing === 'origin' ? { originId: place.id, origin: place.id.startsWith('pin-') ? '' : place.name } : { destinationId: place.id });
         setEditing(undefined);
       },
     }} />;
@@ -105,13 +105,13 @@ export function ResultsScreen() {
             <RouteHeader origin={trip.origin} destination={trip.destination.name} schedule={schedule}
               expanded={timeOpen} openTime={() => setTimeOpen(true)} edit={setEditing}
               swap={() => router.setParams({
-                originId: trip.destination.id, origin: trip.destination.name,
+                originId: trip.destination.id, origin: trip.destination.id.startsWith('pin-') ? '' : trip.destination.name,
                 destinationId: originId ?? 'current-location',
               })} />
             <Text style={styles.muted}>Sample routes · Simulated times</Text>
             {completedSearch !== searchKey && <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />}
             {completedSearch === searchKey && !first && (
-              <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? 'No sample routes cover this pin. Choose another point or search for a stop.' : 'No routes can arrive by this time. Choose a later arrival.'}</Text>
+              <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? 'No sample routes cover this address. Try another address or stop.' : 'No routes can arrive by this time. Choose a later arrival.'}</Text>
             )}
             {completedSearch === searchKey && (
               <Animated.View key={completedSearch} entering={morph.entering} style={styles.cards}>

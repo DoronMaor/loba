@@ -1,3 +1,4 @@
+jest.mock('@/api/reverse-address', () => ({ reverseAddress: jest.fn(async () => '10 Example Street, Jerusalem') }));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -46,9 +47,10 @@ test('native New Ride keeps both endpoint pickers mounted across sheet expansion
     expect(screen.getByRole('header',{name:field==='origin'?'Starting point':'Destination'})).toBeVisible();
     await fireEvent.press(screen.getByText('Choose on map'));
     await fireEvent(screen.getByTestId('picker-map'),'pickerCenter',[35.2,31.9]);
+    await screen.findByText('10 Example Street, Jerusalem');
     await fireEvent.press(screen.getByRole('button',{name:field==='origin'?'Set starting point':'Set destination'}));
     expect(await screen.findByTestId('sheet-0')).toBeVisible();
-    expect(screen.getByTestId('new-ride-'+field)).toHaveTextContent(/Dropped pin/);
+    expect(screen.getByTestId('new-ride-'+field)).toHaveTextContent(/10 Example Street/);
   }
   await press('Find routes');
   expect(router.push).toHaveBeenCalledWith(expect.objectContaining({pathname:'/plan/results'}));

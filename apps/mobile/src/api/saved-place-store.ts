@@ -21,7 +21,7 @@ export function createSavedPlaceStore(places: readonly Place[], storage: {
       for (const slot of savedPlaceSlots) {
         const entry = (parsed as Record<string, unknown>)[slot];
         const place = entry && typeof entry === 'object' && 'id' in entry && 'coordinates' in entry
-          ? restorePin(entry.id, entry.coordinates) : placeFor(entry);
+          ? restorePin(entry.id, entry.coordinates, 'name' in entry ? entry.name : undefined) : placeFor(entry);
         if (place) ids[slot] = place.id;
       }
     }).catch(() => { /* Invalid or unavailable local storage: keep session state. */ });
@@ -41,7 +41,7 @@ export function createSavedPlaceStore(places: readonly Place[], storage: {
     await load();
     ids = { ...ids, [slot]: place.id };
     const content = JSON.stringify(Object.fromEntries(Object.entries(ids).map(([slot, id]) => {
-      const pin = findPin(id); return [slot, pin ? { id, coordinates: pin.coordinates } : id];
+      const pin = findPin(id); return [slot, pin ? { id, coordinates: pin.coordinates, name: pin.name } : id];
     })));
     // Serialize rapid saves; only explicitly saved pins retain coordinates. Never save a browsing trail.
     pendingWrite = pendingWrite.then(() => storage.write(content)).catch(() => {});
