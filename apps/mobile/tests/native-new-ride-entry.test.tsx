@@ -46,7 +46,7 @@ test('native New Ride keeps both endpoint pickers mounted across sheet expansion
     expect(await screen.findByTestId('sheet-1')).toBeVisible();
     expect(screen.getByRole('header',{name:field==='origin'?'Starting point':'Destination'})).toBeVisible();
     await fireEvent.press(screen.getByText('Choose on map'));
-    await fireEvent(screen.getByTestId('picker-map'),'pickerCenter',[35.2,31.9]);
+    await fireEvent(screen.getByTestId('picker-map'),'pickerCenter',field==='origin' ? [35.2,31.9] : [35.3,31.8]);
     await screen.findByText('10 Example Street, Jerusalem');
     await fireEvent.press(screen.getByRole('button',{name:field==='origin'?'Set starting point':'Set destination'}));
     expect(await screen.findByTestId('sheet-0')).toBeVisible();

@@ -30,6 +30,7 @@ import { PrivateRideControl } from './private-ride-control';
 import { PlanningButton, PlanningTop, PlanningViewport, SavedPlaceShortcuts } from './planning-ui';
 
 type Place = Awaited<ReturnType<typeof placesClient.searchPlaces>>[number];
+type Endpoint = { manual?: Place; shortcut?: { slot: SavedPlaceSlot; place: Place } };
 type Mode = 'form' | 'search' | 'map';
 type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 
@@ -72,8 +73,14 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const { cameraHint } = useLocationStatus();
   const deviceFix = useDeviceLocation(true);
   const [currentLocation] = useState(placesClient.getCurrentLocation);
-  const [origin, setOrigin] = useState<Place>(currentLocation);
-  const [destination, setDestination] = useState<Place>();
+  const [endpoints, setEndpoints] = useState<Record<typeof field, Endpoint>>({
+    origin: { manual: currentLocation }, destination: {},
+  });
+  const origin = endpoints.origin.shortcut?.place ?? endpoints.origin.manual ?? currentLocation;
+  const destination = endpoints.destination.shortcut?.place ?? endpoints.destination.manual;
+  const sameEndpoint = !!destination && (origin.id === destination.id ||
+    (!!origin.coordinates && !!destination.coordinates &&
+      origin.coordinates.every((coordinate, axis) => coordinate === destination.coordinates![axis])));
   const [query, setQuery] = useState('');
   const inputFace = useInputTypeface(query, styles.input);
   const client = useQueryClient();
@@ -119,18 +126,24 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     setMode('search');
   }
 
-  function choose(place: Place, target = field) {
+  function choose(place: Place, target = field, slot?: SavedPlaceSlot) {
     confirmSelection();
     Keyboard.dismiss();
     if (picker) return picker.onChoose(place);
-    if (target === 'origin') setOrigin(place);
-    else setDestination(place);
+    setEndpoints(previous => {
+      const endpoint = previous[target];
+      // Shortcuts overlay (never overwrite) the rider's last manually chosen endpoint.
+      const next: Endpoint = !slot ? { manual: place }
+        : endpoint.shortcut?.slot === slot ? { manual: endpoint.manual }
+        : { manual: endpoint.manual, shortcut: { slot, place } };
+      return { ...previous, [target]: next };
+    });
     setMode('form');
   }
 
   function shortcut(slot: SavedPlaceSlot, target: typeof field) {
     const place = saved?.[slot];
-    if (place) choose(place, target);
+    if (place) choose(place, target, slot);
   }
 
   function beginSetup(slot: SavedPlaceSlot, target = field) {
@@ -150,7 +163,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
       if (!value) return;
       client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous => ({ ...previous, [setupSlot]: value }));
       setSetup(undefined);
-      choose(value);
+      choose(value, field, setupSlot);
       return;
     }
     choose(place);
@@ -243,23 +256,24 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                 </View>
               </FeedbackPressable>
               <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
-                <SavedPlaceShortcuts field="origin" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')}
+                <SavedPlaceShortcuts field="origin" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.origin.shortcut?.slot} choose={(slot) => shortcut(slot, 'origin')}
                   setup={(slot) => beginSetup(slot, 'origin')} />
               </PrivateRideControl>
             </View>
             <View testID="new-ride-destination-group" style={styles.endpointGroup}>
               <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>TO</Text><Text style={styles.value}>{destination?.name ?? 'Where to?'}</Text></FeedbackPressable>
               <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
-                <SavedPlaceShortcuts field="destination" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')}
+                <SavedPlaceShortcuts field="destination" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.destination.shortcut?.slot} choose={(slot) => shortcut(slot, 'destination')}
                   setup={(slot) => beginSetup(slot, 'destination')} />
               </PrivateRideControl>
             </View>
+            {sameEndpoint && <Text accessibilityLiveRegion="polite" style={styles.label}>Choose a different starting point or destination.</Text>}
             <PlanningButton
               label="Find routes"
               showNavigationMark
-              disabled={!destination}
+              disabled={!destination || sameEndpoint}
               onPress={() => {
-                if (!destination) return;
+                if (!destination || sameEndpoint) return;
                 router.push({ pathname: '/plan/results', params: { ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
               }}
             />
@@ -274,7 +288,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                     <Text style={styles.actionText}>Current location</Text>
                   </FeedbackPressable>
                 )}
-                <SavedPlaceShortcuts field={field} saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={selectedId}
+                <SavedPlaceShortcuts field={field} saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={picker?.selectedId} activeSlot={endpoints[field].shortcut?.slot}
                   choose={(slot) => shortcut(slot, field)} setup={beginSetup} />
               </View>
             )}

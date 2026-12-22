@@ -210,3 +210,60 @@ test('an unavailable address stays unselected and manual search remains availabl
   expect(screen.getByPlaceholderText('Place, address or stop')).toBeVisible();
   expect(onChoose).not.toHaveBeenCalled();
 });
+
+test('Home and Work overlay only their own endpoint and restore the last manual choice', async () => {
+  await setup();
+  const field = (name: 'origin' | 'destination') => screen.getByTestId('new-ride-' + name);
+  const tap = (id: string) => fireEvent.press(screen.getByTestId(id));
+
+  // Saving from a genuinely empty destination also enables the shortcut.
+  await tap('destination-unset-home');
+  await fireEvent.press(await screen.findByText('Weizmann Institute'));
+  await tap('destination-home');
+  expect(field('destination')).toHaveTextContent(/Where to\?$/);
+  expect(button('Find routes')).toBeDisabled();
+
+  await tap('origin-unset-work');
+  await fireEvent.press(await screen.findByText('Rehovot Mall'));
+  await tap('origin-home');
+  await tap('origin-home');
+  expect(field('origin')).toHaveTextContent(/Current location$/);
+
+  // Even when the manually chosen address is saved, it isn't itself a shortcut.
+  await fireEvent.press(field('destination'));
+  await fireEvent.press(await screen.findByText('Rehovot Mall'));
+  expect(screen.getByTestId('destination-work')).toHaveProp("accessibilityState", expect.objectContaining({ selected: false }));
+  await tap('destination-home');
+  await tap('destination-work');
+  await tap('destination-work');
+  expect(field('destination')).toHaveTextContent(/Rehovot Mall$/);
+
+  await tap('destination-work');
+  await fireEvent.press(field('destination'));
+  await fireEvent.press(await screen.findByText('Weizmann Institute'));
+  await tap('destination-work');
+  await tap('destination-work');
+  expect(field('destination')).toHaveTextContent(/Weizmann Institute$/);
+  expect(field('origin')).toHaveTextContent(/Current location$/);
+});
+
+test('Home and Work can share an address without selecting four chips or routing to itself', async () => {
+  await setup();
+  const tap = (id: string) => fireEvent.press(screen.getByTestId(id));
+  const pickMall = async () => fireEvent.press(await screen.findByText('Rehovot Mall'));
+  const selected = (field: string, slot: string, value: boolean) =>
+    expect(screen.getByTestId(field + '-' + slot)).toHaveProp('accessibilityState', expect.objectContaining({ selected: value }));
+  await tap('origin-unset-home'); await pickMall();
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Where to\?$/);
+  await tap('destination-unset-work'); await pickMall();
+  selected('origin', 'home', true); selected('origin', 'work', false);
+  selected('destination', 'home', false); selected('destination', 'work', true);
+  expect(button('Find routes')).toBeDisabled();
+  expect(screen.getByText('Choose a different starting point or destination.')).toBeVisible();
+  await tap('new-ride-origin'); await pickMall();
+  selected('origin', 'work', false); selected('origin', 'home', false);
+  expect(button('Find routes')).toBeDisabled();
+  await tap('destination-work');
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Where to\?$/);
+  selected('destination', 'work', false); selected('destination', 'home', false);
+});

@@ -50,11 +50,12 @@ export function PlanningButton({ label, onPress, disabled, showNavigationMark }:
   );
 }
 
-export function SavedPlaceShortcuts({ field, saved, retry, selectedId, choose, setup, iconOnly = false }: {
+export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlot, choose, setup, iconOnly = false }: {
   field: 'origin' | 'destination';
   saved?: SavedPlaces;
   retry?: () => void;
   selectedId?: string;
+  activeSlot?: SavedPlaceSlot;
   choose: (slot: SavedPlaceSlot) => void;
   setup: (slot: SavedPlaceSlot) => void;
   iconOnly?: boolean;
@@ -79,7 +80,7 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, choose, s
         const place = saved[slot];
         const targetId = field + (place ? '-' : '-unset-') + slot;
         if (iconOnly) return <ExpandableRideChip key={slot} testID={targetId} surfaceID={targetId + '-surface'}
-          active={!!place && selectedId === place.id} dashed={!place} label={label}
+          active={!!place && activeSlot === slot} dashed={!place} label={label}
           accessibilityLabel={place ? `Use ${label} for ${fieldName}: ${place.name}` : `Set ${label} for ${fieldName}`}
           onPress={() => place ? choose(slot) : setup(slot)}>{color => <Icon name={slot} size={15} color={color} />}</ExpandableRideChip>;
         if (!place) return (
@@ -91,7 +92,7 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, choose, s
           </FeedbackPressable>
         );
         return (
-          <SelectionOption key={slot} testID={targetId} selected={selectedId === place.id}
+          <SelectionOption key={slot} testID={targetId} selected={activeSlot === slot || selectedId === place.id}
             accessibilityLabel={`Use ${label} for ${fieldName}: ${place.name}`}
             style={styles.pickerChoice}
 
