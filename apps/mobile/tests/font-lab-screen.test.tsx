@@ -45,3 +45,13 @@ test.each(['loading', 'error'])('only the system face can be picked during %s', 
   await fireEvent.press(screen.getByLabelText('English: System'));
   expect(screen.getByText('System / -')).toBeTruthy();
 });
+
+test('ten bundled fonts per script plus System, with offline production notices', async () => {
+  await render(<FontLabScreen />);
+  expect(screen.getAllByLabelText(/^English: /)).toHaveLength(11);
+  expect(screen.getAllByLabelText(/^Hebrew: /)).toHaveLength(11);
+  await fireEvent.press(screen.getByLabelText('Hebrew: Gveret Levin'));
+  expect(screen.getByText('התחנה הבאה: העירייה')).toHaveStyle({fontFamily: 'LobaLabGveretLevin'});
+  await fireEvent.press(screen.getByText('Font licenses'));
+  expect(screen.getAllByText(/SIL OPEN FONT LICENSE/i)).toHaveLength(11);
+});

@@ -11,3 +11,5 @@ Unmodified, static Regular (400) TrueType files from the Google Fonts catalog. T
 | [Rubik-Regular.ttf](https://fonts.gstatic.com/s/rubik/v31/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4iFVUUw.ttf) | English + Hebrew | [Rubik-OFL.txt](Rubik-OFL.txt) |
 
 Assistant and Rubik are version-pinned static Latin + Hebrew builds from the Google Fonts API, downloaded for bundling in the app. The Font Lab does not make runtime font requests.
+
+Added from the same pinned Google Fonts revision: Alef, Bellefair, Secular One, Suez One, Amatic SC, Gveret Levin. Gveret Levin is offered only for Hebrew. David Libre also supports English. Open **Font licenses** in the lab to see all original notices offline.

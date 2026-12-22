@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { SelectionOption } from '@/components/selection-option';
 import { colors, radii, spacing, typography } from '@/theme';
 import { englishFonts, hebrewFonts, useFontLabFonts, type FontOption } from './font-candidates';
 import { FontLabResults } from './font-lab-results';
+
+import notices from "../../../assets/fonts/font-lab/notices.json";
 
 const samples = {
   english: {
@@ -62,6 +64,7 @@ export function FontLabScreen() {
   const { ready, error } = useFontLabFonts();
   const [english, setEnglish] = useState<FontOption>();
   const [hebrew, setHebrew] = useState<FontOption>();
+  const [showLicenses, setShowLicenses] = useState(false);
   const loaded = ready && !error;
   return (
     <Screen title="Font Lab" subtitle="Compare your system font with Google Fonts. Pick one for each language. Only the samples change.">
@@ -72,6 +75,10 @@ export function FontLabScreen() {
       <FontSection language="hebrew" options={hebrewFonts} picked={hebrew} onPick={setHebrew} ready={loaded} />
       <FontLabResults english={(!english?.family || loaded) ? english?.label : undefined}
         hebrew={(!hebrew?.family || loaded) ? hebrew?.label : undefined} />
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showLicenses }} onPress={() => setShowLicenses(!showLicenses)}>
+        <Text style={styles.notice}>Font licenses</Text>
+      </Pressable>
+      {showLicenses && Object.entries(notices).map(([name, notice]) => <Text key={name} selectable>{name}{'\n'}{notice}</Text>)}
     </Screen>
   );
 }
