@@ -1,3 +1,4 @@
+import { HomeMap } from '@/features/home/home-map';
 import { AnimatedAppText } from '@/components/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
@@ -9,28 +10,31 @@ import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useMorph } from '@/animations/use-morph';
-import { mockApi } from '@/api';
+import { profileApi } from '@/api/profile';
+import { useRiderProfile } from './use-rider-profile';
 import { transitApi } from '@/api/transit';
 import { BackButton } from '@/components/back-button';
 import { Wordmark } from '@/components/brand/wordmark';
 import { Screen } from '@/components/screen';
-import { HomeMap } from '@/features/home/home-map';
+import { mockApi } from '@/api';
+import type { SavedPlaces } from '@/api/saved-place-store';
 
-type Profile = Awaited<ReturnType<typeof mockApi.getProfile>>;
+
 
 export function ProfileScreen() {
-  const [profile, setProfile] = useState<Profile>();
+  const { profile, error, reload } = useRiderProfile();
   const [notice, setNotice] = useState<string>();
   const morph = useMorph();
+  const [places, setPlaces] = useState<SavedPlaces>();
   useFocusEffect(useCallback(() => {
     let active = true;
-    void mockApi.getProfile().then((value) => { if (active) setProfile(value); });
+    void mockApi.getSavedPlaces().then(data => { if (active) setPlaces(data); },
+      () => { if (active) setPlaces(undefined); });
     return () => { active = false; };
   }, []));
-
   return (
     <Screen
-      header={<Text style={styles.avatar}>D</Text>}
+      header={<Text style={styles.avatar}>◎</Text>}
       title={<>Your loba<Text style={styles.green}>.</Text></>}
       subtitle="Personalized for the way you move."
       contentStyle={styles.container}
@@ -39,7 +43,7 @@ export function ProfileScreen() {
           <Text style={styles.eyebrow}>PERSONAL INTELLIGENCE</Text>
           <View style={styles.paceRow}>
             <View style={styles.pace}>
-              <Text style={styles.speed}>{profile?.learning ? profile.walkingPace : '—'}</Text>
+              <Text style={styles.speed}>{profile?.learning ? profile.walkingPace ?? '—' : '—'}</Text>
               <Text style={styles.white}>km/h</Text>
             </View>
             <View style={styles.grow}>
@@ -49,16 +53,20 @@ export function ProfileScreen() {
             </View>
           </View>
         </FeedbackPressable>
+        {error && <Preference label={error + ' Retry'} onPress={reload} />}
         <Preference label="My rides" onPress={() => router.push('/rides')} />
         <Text accessibilityRole="header" style={styles.section}>Your network</Text>
         <View style={styles.network}>
           <HomeMap interactive={false} />
           <Svg width="100%" height="100%" viewBox="0 0 340 105" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-            <Path d="M62 43 210 65 275 43" fill="none" stroke={colors.accent} strokeDasharray="7 5" strokeWidth={3} />
-            <Circle cx={62} cy={43} r={8} fill={colors.accent} stroke={colors.surface} strokeWidth={3} />
-            <Circle cx={275} cy={43} r={8} fill={colors.accent} stroke={colors.surface} strokeWidth={3} />
+            <Path opacity={places?.work && places?.home ? 1 : 0.25} d="M62 43 210 65 275 43" fill="none" stroke={colors.accent} strokeDasharray="7 5" strokeWidth={3} />
+            <Circle opacity={places?.home ? 1 : 0.35} cx={62} cy={43} r={8} fill={colors.accent} stroke={colors.surface} strokeWidth={3} />
+            <Circle opacity={places?.work ? 1 : 0.35} cx={275} cy={43} r={8} fill={colors.accent} stroke={colors.surface} strokeWidth={3} />
           </Svg>
-          <View style={styles.networkLabels}><Text style={styles.chip}>Home</Text><Text style={styles.chip}>Work</Text></View>
+          <View style={styles.networkLabels}>
+            <Text numberOfLines={1} style={styles.chip}>Home: {places?.home?.name ?? 'Not set'}</Text>
+            <Text numberOfLines={1} style={styles.chip}>Work: {places?.work?.name ?? 'Not set'}</Text>
+          </View>
         </View>
         <View style={styles.networkStats}>
           <View style={styles.grow}>
@@ -69,7 +77,7 @@ export function ProfileScreen() {
               </FeedbackPressable>
             ))}</View>
           </View>
-          <View style={styles.grow}><Text style={styles.rowTitle}>Saved stations</Text><Text style={styles.section}>{profile?.savedStations ?? '—'}</Text></View>
+          <View style={styles.grow}><Text style={styles.rowTitle}>Saved stations</Text><Text style={styles.section}>{profile?.favoriteStations.length ?? '—'}</Text></View>
         </View>
         <Text accessibilityRole="header" style={styles.section}>Preferences</Text>
         <Preference label="Travel needs" value="Accessibility" onPress={() => setNotice('Accessibility preferences are not configured in this preview.')} />
@@ -84,16 +92,9 @@ export function ProfileScreen() {
 }
 
 export function PrivacyScreen() {
-  const [learning, setLearning] = useState(false);
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    void mockApi.getProfile().then((value) => { if (active) setLearning(value.learning); });
-    return () => { active = false; };
-  }, []));
-  function update(value: boolean) {
-    setLearning(value);
-    void mockApi.setLearning(value);
-  }
+  const { profile, busy, error, save, reload } = useRiderProfile();
+  const learning = profile?.learning ?? false;
+  const update = (enabled: boolean) => { void save(() => profileApi.setLearning(enabled)); };
   return (
     <Screen dark showBack={false} header={<><Wordmark size={29} /><Back dark /></>} contentStyle={styles.container}>
         <View style={styles.shield}>
@@ -106,11 +107,12 @@ export function PrivacyScreen() {
         <Text style={styles.muted}>loba can learn your walking pace and travel habits to improve your journeys.</Text>
         <View style={styles.privacyCard}>
           <View style={styles.header}>
-            <View style={styles.grow}><Text style={styles.rowTitleLight}>Personalized learning</Text><Text style={styles.muted}>{learning ? 'Enabled' : 'Disabled'}</Text></View>
-            <Switch accessibilityLabel="Personalized learning" value={learning} onValueChange={update} trackColor={{ true: colors.accentBright }} />
+            <View style={styles.grow}><Text style={styles.rowTitleLight}>Personalized learning</Text><Text style={styles.muted}>{!profile ? busy ? 'Loading…' : 'Unavailable' : learning ? 'Enabled' : 'Disabled'}</Text></View>
+            <Switch accessibilityLabel="Personalized learning" disabled={busy || !profile} value={learning} onValueChange={update} trackColor={{ true: colors.accentBright }} />
           </View>
           <Text style={styles.muted}>{learning ? 'Journey estimates adapt to your habits over time.' : 'Journey estimates use default walking assumptions.'}</Text>
         </View>
+        {error && <Preference label={error + ' Retry'} onPress={reload} />}
         <Text style={styles.muted}>You can change this preference anytime. This preview uses simulated data.</Text>
         <FeedbackPressable accessibilityRole="button" style={styles.continue} onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}>
           <Text style={styles.rowTitle}>Continue</Text>
@@ -148,7 +150,7 @@ const styles = StyleSheet.create({
   section: { fontSize: typeSize.headingLarge, color: colors.dark, fontWeight: typeWeight.extrabold },
   network: { height: 108, borderRadius: 18, overflow: 'hidden', justifyContent: 'flex-end' },
   networkLabels: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: '12%', paddingBottom: 12 },
-  chip: { backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: 6, borderRadius: 8, fontWeight: typeWeight.extrabold },
+  chip: { maxWidth: '48%', backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: 6, borderRadius: 8, fontWeight: typeWeight.extrabold },
   networkStats: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: 18, padding: 16, gap: 12 },
   rowTitle: { fontSize: typeSize.body, color: colors.dark, fontWeight: typeWeight.bold },
   rowTitleLight: { fontSize: typeSize.cardTitle, color: colors.surface, fontWeight: typeWeight.bold },

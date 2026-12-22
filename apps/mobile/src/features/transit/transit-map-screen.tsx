@@ -9,9 +9,10 @@ import { BackButton } from '@/components/back-button';
 import { FavoriteMapButton } from './map-actions';
 import { HomeMap } from '@/features/home/home-map';
 
-export function TransitMapScreen({ children, map, favorite, onFavorite, kind }: {
+export function TransitMapScreen({ children, map, center, favorite, onFavorite, kind }: {
   children: ReactNode;
   map: ReactNode;
+  center: [number, number];
   favorite: boolean;
   onFavorite: () => void;
   kind: 'line' | 'stop';
@@ -19,7 +20,7 @@ export function TransitMapScreen({ children, map, favorite, onFavorite, kind }: 
   const { top, bottom } = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
-      <HomeMap interactive={false} />
+      <HomeMap interactive={false} center={center} />
       <ScrollView contentContainerStyle={[styles.page, { paddingTop: top + 8, paddingBottom: bottom }]}>
         <View style={styles.mapHeader}>
           <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />

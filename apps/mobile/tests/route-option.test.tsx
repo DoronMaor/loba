@@ -4,7 +4,7 @@ import { RouteOption } from '../src/features/planning/route-option';
 
 test('a direct route shows its bus and opens from the entire card', async () => {
   const { routes } = await listPreviewRoutes('azrieli', { pickupMinutes: 0, dropoff: false });
-  const direct = routes.find((route) => route.id === 'direct')!;
+  const direct = routes.find((route) => route.name === 'Direct')!;
   const select = jest.fn();
   await render(<RouteOption route={direct} onSelect={select} />);
   expect(screen.getByText(/No transfers/)).toBeVisible();
@@ -15,7 +15,7 @@ test('a direct route shows its bus and opens from the entire card', async () => 
 
 test('a pickup counts toward reaching the bus and the selected summary is read-only', async () => {
   const { routes } = await listPreviewRoutes('azrieli', { pickupMinutes: 10, dropoff: true, schedule: { mode: 'depart', at: new Date(2026, 4, 1, 9, 41).getTime() } });
-  const fastest = routes.find((route) => route.id === 'fastest')!;
+  const fastest = routes.find((route) => route.name === 'Fastest')!;
   await render(<RouteOption route={fastest} />);
   expect(screen.getByText('Bus at 9:54')).toBeVisible();
   expect(screen.getByText(/14 min to reach the stop/)).toBeVisible();

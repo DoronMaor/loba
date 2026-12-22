@@ -5,18 +5,25 @@ import { useFocusEffect } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { colors } from '@/theme';
-import { mockApi, type Trip } from '@/api';
+import type { Trip } from '@/api';
+import { journeySessions } from '@/api/journey-sessions';
+import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Screen } from '@/components/screen';
 
 export default function RideHistory() {
   const [rides, setRides] = useState<Trip[]>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   useFocusEffect(useCallback(() => {
     let active = true;
-    void mockApi.getRideHistory().then((items) => { if (active) setRides(items); });
+    setFailed(false);
+    void journeySessions.listHistory().then((items) => { if (active) setRides(items); }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, []));
+  }, [attempt]));
   return (
     <Screen backFallback="/profile" title="My rides" contentStyle={styles.content}>
+      {failed && <FeedbackPressable accessibilityRole="button" onPress={() => retry(n => n + 1)}><Text>Couldn’t load rides. Retry</Text></FeedbackPressable>}
+      {!failed && !rides && <Text>Loading rides…</Text>}
       {rides?.map((ride) => <Text key={ride.id} style={styles.card}>{ride.destination.name} · Line {ride.line} · {ride.minutes} min</Text>)}
       {rides?.length === 0 && <>
         <Image source={require('../../assets/images/rides/empty-route.png')} contentFit="cover" accessible={false} style={styles.illustration} />

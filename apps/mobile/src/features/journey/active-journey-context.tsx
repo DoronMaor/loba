@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { mockApi } from '@/api';
+import { Alert } from 'react-native';
+import { journeySessions, type JourneySession } from '@/api/journey-sessions';
 import { playHaptic } from '@/components/selection-feedback';
 import { exitGuidance, getJourneyPreview, remainingRideMinutes, type JourneyFeedStatus } from '@/api/journey';
 import type { RouteRequest } from '@/api/planning';
@@ -73,21 +74,16 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   const [routeLine, setRouteLine] = useState<string>();
   const [disruptionIndex, setDisruptionIndex] = useState(0);
   const [acknowledgedUpdate, setAcknowledgedUpdate] = useState<string>();
-  const [feedStatus, setFeedStatus] = useState<JourneyFeedStatus>('live');
+  const [feedStatus, setFeedStatus] = useState<JourneyFeedStatus>('scheduled');
   const [autoSimulate, setAutoSimulate] = useState(true);
   const completedRef = useRef(false);
   const stepCursor = useRef(cursor);
 
-  const recordCompletion = useCallback((activeJourney: JourneyPreview | undefined, activeLine: string | undefined) => {
-    if (!activeJourney || completedRef.current) return;
-    completedRef.current = true;
-    void mockApi.completeTrip({
-      ...activeJourney.trip,
-      line: activeLine ?? activeJourney.trip.line,
-    });
-  }, []);
-
+  const session = useRef<JourneySession | undefined>(undefined);
+  const starting = useRef(false);
   const startJourney = useCallback(async (params: StartJourneyParams) => {
+    if (starting.current || session.current) return false;
+    starting.current = true;
     setArrival(undefined);
     setStatus('loading');
     const request: RouteRequest = {
@@ -97,7 +93,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
       dropoff: params.dropoff === '1',
     };
     try {
-      const result = await getJourneyPreview(params.destinationId, params.routeId, request);
+      const result = await journeySessions.start(params.destinationId, params.routeId, request);
       if (!result) {
         setJourney(undefined);
         setStatus('idle');
@@ -105,12 +101,13 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
       }
       completedRef.current = false;
       stepCursor.current = { index: 0, exiting: false };
-      setJourney(result);
+      session.current = result;
+      setJourney(result.preview);
       setCursor(stepCursor.current);
       setRouteLine(undefined);
       setDisruptionIndex(0);
       setAcknowledgedUpdate(undefined);
-      setFeedStatus('live');
+      setFeedStatus(result.source === 'simulated' ? 'simulated' : 'live');
       setMode('zen');
       setStatus('active');
       return true;
@@ -118,7 +115,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
       setJourney(undefined);
       setStatus('idle');
       return false;
-    }
+    } finally { starting.current = false; }
   }, []);
 
   const triggerDisruption = useCallback(() => {
@@ -137,7 +134,8 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     setMode('zen');
   }, [journey, disruptionIndex]);
 
-  const endJourney = useCallback(() => {
+  const reset = useCallback(() => {
+    session.current = undefined;
     setStatus('idle');
     setJourney(undefined);
     setCursor({ index: 0, exiting: false });
@@ -146,20 +144,32 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     setMode('zen');
   }, []);
 
-  const completeNow = useCallback(() => {
-    if (!journey || completedRef.current) return;
-    recordCompletion(journey, routeLine);
-    playHaptic('success');
-    setArrival({
-      destination: journey.trip.destination.name,
-      detail: journey.trip.destination.detail,
-      expected: journey.scenario.arrival,
-      actual: journey.scenario.actualArrival,
-      minutes: journey.scenario.journeyTime,
-    });
-    endJourney();
-  }, [journey, recordCompletion, routeLine, endJourney]);
-
+  const finish = useCallback(async function finishRide(reason: 'completed' | 'cancelled') {
+    const current = session.current;
+    if (!current || completedRef.current) return;
+    completedRef.current = true;
+    try {
+      await journeySessions.end(current.id, reason, routeLine);
+    } catch {
+      // No success state until the adapter acknowledges; preserve the same session for retry.
+      setAutoSimulate(false);
+      completedRef.current = false;
+      Alert.alert('Ride not saved', 'Check your connection and try again.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Retry', onPress: () => { void finishRide(reason); } },
+      ]);
+      return;
+    }
+    if (reason === 'completed') {
+      const { trip, scenario } = current.preview;
+      playHaptic('success');
+      setArrival({ destination: trip.destination.name, detail: trip.destination.detail,
+        expected: scenario.arrival, actual: scenario.actualArrival, minutes: scenario.journeyTime });
+    }
+    reset();
+  }, [reset, routeLine]);
+  const endJourney = useCallback(() => { void finish('cancelled'); }, [finish]);
+  const completeNow = useCallback(() => { void finish('completed'); }, [finish]);
   const advanceStep = useCallback(() => {
     if (!journey || completedRef.current) return;
     // Resolve completion before publishing an intermediate map target.
@@ -182,10 +192,8 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!autoSimulate || status !== 'active' || !journey) return;
-    const timer = setInterval(() => {
-      advanceStep();
-    }, 5000);
-    return () => clearInterval(timer);
+    if (!session.current) return;
+    return journeySessions.subscribe(session.current.id, advanceStep);
   }, [autoSimulate, status, journey, advanceStep]);
 
   const remainingMinutes = useMemo(() => {

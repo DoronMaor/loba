@@ -1,5 +1,7 @@
+import { transitReader } from '../src/api/transit-reader';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { ApiQueryProvider } from '../src/api/query-provider';
 import { transitApi } from '../src/api/transit';
 import { HomeMap } from '../src/features/home/home-map';
 import { LineScreen } from '../src/features/transit/line-screen';
@@ -11,6 +13,7 @@ let mockParams: { id: string; vehicle?: string };
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]),
 }));
 jest.mock('../src/components/screen', () => ({ Screen: require('react-native').View }));
 jest.mock('../src/features/home/home-map', () => ({ HomeMap: jest.fn(() => null) }));
@@ -40,7 +43,8 @@ test('line times follow the stop, direction and service clock across midnight', 
 });
 
 test('a stop expands in place and the menu opens departures for that stop', async () => {
-  await render(<LineScreen />);
+  await render(<LineScreen />, { wrapper: ApiQueryProvider });
+  await screen.findByRole("button", { name: /^Central Station,/ });
   await press(/^Central Station,/);
   expect(router.push).not.toHaveBeenCalled();
   expect(screen.getAllByText('Live')).toHaveLength(1);
@@ -54,9 +58,11 @@ test('a stop expands in place and the menu opens departures for that stop', asyn
 });
 
 test('reversing clears the preview and station details retain direction', async () => {
-  await render(<LineScreen />);
+  await render(<LineScreen />, { wrapper: ApiQueryProvider });
+  await screen.findByRole("button", { name: /^Central Station,/ });
   await press(/^Central Station,/);
   await press('Reverse direction');
+  await screen.findByRole('button', {name: /^Central Station,/});
   expect(screen.queryByText('Live')).toBeNull();
   await press(/^Central Station,/);
   expect(screen.getAllByText('Scheduled')).toHaveLength(4);
@@ -66,7 +72,8 @@ test('reversing clears the preview and station details retain direction', async 
 });
 
 test('vehicle timeline shares stop times and opens a line-filtered timetable on request', async () => {
-  await render(<JourneyScreen />);
+  await render(<JourneyScreen />, { wrapper: ApiQueryProvider });
+  await screen.findByRole("button", { name: 'Geha Junction, Next' });
   await press('Geha Junction, Next');
   expect(router.push).not.toHaveBeenCalled();
   await press('Options for Geha Junction');
@@ -75,7 +82,8 @@ test('vehicle timeline shares stop times and opens a line-filtered timetable on 
 });
 
 test('line map uses the journey renderer and moves its pin with the expanded stop', async () => {
-  await render(<LineScreen />);
+  await render(<LineScreen />, { wrapper: ApiQueryProvider });
+  await screen.findByRole("button", { name: /^Central Station,/ });
   await fireEvent(screen.getByTestId('line-map'), 'layout', { nativeEvent: { layout: { width: 360, height: 156 } } });
   await press(/^Geha Junction,/);
   const map = jest.mocked(HomeMap).mock.calls.at(-1)![0];
@@ -97,4 +105,39 @@ test('station tabs, line filters and dates expose the shared selected styling', 
   await press('Next date');
   expect(screen.getByRole('button', { name: '51', selected: true })).toBeVisible();
   expect(screen.getAllByTestId('selection-fill')).toHaveLength(3);
+});
+
+test('vehicle lookup never substitutes another vehicle and progress uses the actual trip', async () => {
+  expect(await transitReader.getVehicleTrip('51', 'missing')).toBeNull();
+  const trip = await transitReader.getVehicleTrip('51', '1032');
+  expect(trip?.stopCount).toBe(6);
+  expect(trip?.line.stops[trip.nextStopIndex].id).toBe('geha');
+  const reverse = await transitReader.getLineDirection('51', 'reverse');
+  expect(reverse?.stops[0].id).toBe('azrieli');
+  mockParams = { id: '51', vehicle: 'missing' };
+  await render(<JourneyScreen />, { wrapper: ApiQueryProvider });
+  expect(await screen.findByText('Vehicle not found')).toBeVisible();
+});
+
+test('line and station favorites use the same profile source after returning to the screens', async () => {
+  const { profileApi } = require('../src/api/profile');
+  const { profileStorage } = require('../src/api/profile-storage');
+  let stored: string | null = null;
+  const read = jest.spyOn(profileStorage, 'read').mockImplementation(async () => stored);
+  const write = jest.spyOn(profileStorage, 'write').mockImplementation(async (...args:unknown[]) => { stored = String(args[0]); });
+  try {
+    const line = await render(<LineScreen />, { wrapper: ApiQueryProvider });
+    await screen.findByRole('button', { name: 'Favorite line' });
+    await press('Favorite line');
+    expect(screen.getByRole('button', {name:'Remove favorite line',selected:true})).toBeTruthy();
+    await line.unmount();
+    mockParams = {id:'central'};
+    const station = await render(<StationScreen />);
+    await press('Favorite stop');
+    await station.unmount();
+    expect(await profileApi.getProfile()).toMatchObject({favoriteLines:['51'],favoriteStations:['central']});
+    const again = await render(<StationScreen />);
+    expect(screen.getByRole('button', {name:'Remove favorite stop',selected:true})).toBeTruthy();
+    await again.unmount();
+  } finally { read.mockRestore(); write.mockRestore(); }
 });

@@ -1,3 +1,4 @@
+import { useFavorite } from '@/features/profile/use-rider-profile';
 import { typeSize } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
 import { ExpandMapButton, FavoriteMapButton } from './map-actions';
@@ -16,7 +17,8 @@ import { LineStops, usePassages } from './line-stops';
 import { LineRide } from './line-ride';
 import { useMorph } from '@/animations/use-morph';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { transitApi } from '@/api/transit';
+import { transitReader } from '@/api/transit-reader';
+import { useQuery } from '@tanstack/react-query';
 import { TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
 import { transportColors, transportLabels } from '@/api/transport-mode';
@@ -37,10 +39,13 @@ export function LineScreen() {
   const [tab, setTab] = useState<Tab>('Stops');
   const [expanded, setExpanded] = useState(false);
   const [reverse, setReverse] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, toggleFavorite] = useFavorite('line', id);
   const [selectedStopId, setSelectedStopId] = useState<string>();
   const morph = useMorph();
-  const line = useMemo(() => transitApi.getLine(id), [id]);
+  const direction = reverse ? 'reverse' : 'forward';
+  const query = useQuery({ queryKey: ['transit','line',id,direction], queryFn: () => transitReader.getLineDirection(id, direction) });
+  const line = query.data;
+  if (query.isPending || query.isError) return <Screen backFallback="/search" title={query.isError ? 'Could not load line' : 'Loading line…'}>{null}</Screen>;
 
   if (!line) return (
     <Screen backFallback="/search" title="Line not found">
@@ -48,18 +53,18 @@ export function LineScreen() {
     </Screen>
   );
 
-  const stops = reverse ? [...line.stops].reverse() : line.stops;
+  const stops = line.stops;
   const selected = stops.find((stop) => stop.id === selectedStopId) ?? stops[0];
   const focusedStop = tab === 'Departures' ? selected?.id : tab === 'Stops' ? selectedStopId : undefined;
-  const vehicles = reverse ? [] : line.vehicles.filter((vehicle) => stops.some((stop) => stop.name === vehicle.next));
+  const vehicles = line.vehicles;
   const color = transportColors[line.mode];
-  const destination = reverse ? line.from : line.to;
+  const destination = line.to;
 
   return (
     <Screen variant="floating" backFallback="/search" contentStyle={styles.content}>
       <Animated.View layout={morph.layout} style={[styles.map, expanded && styles.mapExpanded]}>
-        <LineMap line={line} ride={personal} reverse={reverse} selectedId={focusedStop} />
-        <FavoriteMapButton kind="line" favorite={saved} onPress={() => setSaved(!saved)} style={styles.favorite} />
+        <LineMap line={line} ride={personal} selectedId={focusedStop} />
+        <FavoriteMapButton kind="line" favorite={saved} onPress={toggleFavorite} style={styles.favorite} />
         <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} />
       </Animated.View>
       <View style={styles.headingRow}>
@@ -67,7 +72,7 @@ export function LineScreen() {
         <View style={styles.stopName}>
           <Text accessibilityRole="header" style={styles.title}>{personal ? personal.stops[personal.stops.length - 1] : destination}</Text>
           <Text style={styles.muted}>{personal ? `${transportLabels[line.mode]} · ${personal.stops.length} stops` :
-            `From ${reverse ? line.to : line.from} · ${line.operator} · ${transportLabels[line.mode]} · ${stops.length} stops`}</Text>
+            `From ${line.from} · ${line.operator} · ${transportLabels[line.mode]} · ${stops.length} stops`}</Text>
         </View>
         {!personal && <FeedbackPressable accessibilityRole="button" accessibilityLabel="Reverse direction" style={styles.direction}
           onPress={() => { setReverse(!reverse); setSelectedStopId(undefined); }}>

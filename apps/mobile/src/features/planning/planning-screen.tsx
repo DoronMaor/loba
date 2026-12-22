@@ -17,13 +17,15 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
 
-import { mockApi } from '@/api';
+import { placesClient } from '@/api/places-client';
+import { useDeviceLocation } from '../home/use-device-location';
+import { rememberFix } from './planning-location-handoff';
 import { Icon } from '@/components/icon';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { PrivateRideControl } from './private-ride-control';
 import { PlanningButton, PlanningTop, PlanningViewport, SavedPlaceShortcuts } from './planning-ui';
 
-type Place = Awaited<ReturnType<typeof mockApi.searchPlaces>>[number];
+type Place = Awaited<ReturnType<typeof placesClient.searchPlaces>>[number];
 type Mode = 'form' | 'search' | 'map';
 type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 
@@ -63,7 +65,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     return () => subscription.remove();
   }, [inSheet, stepBack]));
   const [field, setField] = useState<'origin' | 'destination'>(picker?.field ?? 'destination');
-  const [currentLocation] = useState(mockApi.getCurrentLocation);
+  const deviceFix = useDeviceLocation(true);
+  const [currentLocation] = useState(placesClient.getCurrentLocation);
   const [origin, setOrigin] = useState<Place>(currentLocation);
   const [destination, setDestination] = useState<Place>();
   const [query, setQuery] = useState('');
@@ -83,19 +86,19 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    void mockApi.getSavedPlaces().then((value) => { if (active) setSaved(value); }, () => {});
+    void placesClient.getSavedPlaces().then((value) => { if (active) setSaved(value); }, () => {});
     return () => { active = false; };
   }, []));
 
   useEffect(() => {
     let active = true;
-    void mockApi.getSelectableMapPlaces().then((value) => { if (active) setMapChoices(value); }, () => {});
+    void placesClient.getSelectableMapPlaces().then((value) => { if (active) setMapChoices(value); }, () => {});
     return () => { active = false; };
   }, []);
 
   const searchResults = useQuery({
     queryKey: ['planning-places', query.trim()],
-    queryFn: () => mockApi.searchPlaces(query.trim()),
+    queryFn: () => placesClient.searchPlaces(query.trim()),
     enabled: mode === 'search',
   });
   const places = searchResults.data ?? [];
@@ -140,7 +143,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     if (saving) return;
     if (setupSlot) {
       setSaving(true);
-      const value = await mockApi.setSavedPlace(setupSlot, place.id);
+      const value = await placesClient.setSavedPlace(setupSlot, place.id);
       setSaving(false);
       if (!value) return;
       setSaved(previous => ({ ...previous, [setupSlot]: value }));
@@ -253,7 +256,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
               disabled={!destination}
               onPress={() => {
                 if (!destination) return;
-                router.push({ pathname: '/plan/results', params: { destinationId: destination.id, originId: origin.id, origin: origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
+                router.push({ pathname: '/plan/results', params: { ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
               }}
             />
           </> : null}

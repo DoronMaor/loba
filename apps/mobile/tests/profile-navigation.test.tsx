@@ -17,7 +17,7 @@ jest.mock('../src/features/home/home-map', () => ({ HomeMap: (props: Parameters<
 jest.mock('../src/features/home/use-device-location', () => ({ useDeviceLocation: () => mockPoint, useLocationStatus: () => ({status:mockStatus, retry:jest.fn()}) }));
 jest.mock('../src/features/journey/active-journey-context', () => ({ useActiveJourney: () => ({ status: 'idle' }) }));
 jest.mock('../src/features/planning/new-ride-sheet', () => ({ NewRideSheet: () => null }));
-jest.mock('../src/components/brand/wordmark', () => ({ BrandBadge: () => null }));
+jest.mock('../src/components/brand/wordmark', () => ({ BrandBadge: () => null, Wordmark: () => null }));
 jest.mock('../src/animations/splash/splash', () => ({ Splash: ({ onFinish }: { onFinish: () => void }) => {
   require('react').useEffect(onFinish, [onFinish]); return null;
 } }));
@@ -57,4 +57,20 @@ test('Home never mounts a map with sample coordinates while acquiring location',
   expect(mockMap.mock.calls[0][0].stops).toBeUndefined();
   mockPoint = undefined; mockStatus = 'locating';
   await home.unmount();
+});
+
+test('privacy stays disabled until initial load and does not report failed opt-in as enabled', async () => {
+  const { PrivacyScreen } = require('../src/features/profile/profile-screen');
+  const { profileApi } = require('../src/api/profile');
+  const { act } = require('@testing-library/react-native');
+  let resolve!: (value: unknown) => void;
+  const read = jest.spyOn(profileApi,'getProfile').mockImplementationOnce(() => new Promise(r => { resolve = r; }));
+  const write = jest.spyOn(profileApi,'setLearning').mockRejectedValueOnce(new Error('offline'));
+  await render(<PrivacyScreen />);
+  expect(screen.getByLabelText('Personalized learning')).toBeDisabled();
+  await act(async () => resolve({favoriteLines:[],favoriteStations:[],learning:false,walkingPace:null}));
+  await fireEvent(screen.getByLabelText('Personalized learning'),'valueChange',true);
+  expect(screen.getByText('Disabled')).toBeTruthy();
+  expect(screen.getByText(/Could not save changes/)).toBeTruthy();
+  read.mockRestore(); write.mockRestore();
 });

@@ -2,7 +2,7 @@ import { typeSize, typeWeight } from '@/theme/typography';
 import { ExpandMapButton } from './map-actions';
 import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
@@ -10,7 +10,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineMap } from './line-map';
 import { LineStops } from './line-stops';
 
-import { transitApi, type TransitDeparture } from '@/api/transit';
+import type { TransitDeparture } from '@/api/transit';
+import { transitReader } from '@/api/transit-reader';
+import { useQuery } from '@tanstack/react-query';
 
 function Screen({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -32,18 +34,20 @@ export function Timetable({ rows }: { rows: readonly TransitDeparture[] }) {
   </View>;
 }
 
-function Progress({ stop }: { stop: number }) {
-  return <View style={s.progress}>{Array.from({ length: 15 }, (_, index) => <View style={[s.tick, index <= Math.round(stop / 2) && s.tickActive]} key={index} />)}</View>;
+function Progress({ stop, total }: { stop: number; total: number }) {
+  return <View style={s.progress}>{Array.from({ length: Math.min(total, 15) }, (_, index) => <View style={[s.tick, index < Math.ceil(stop / total * Math.min(total, 15)) && s.tickActive]} key={index} />)}</View>;
 }
 
 export function JourneyScreen() {
   const { id, vehicle: vehicleId } = useLocalSearchParams<{ id: string; vehicle?: string }>();
-  const line = useMemo(() => transitApi.getLine(id), [id]);
+  const query = useQuery({ queryKey: ['transit','vehicle',id,vehicleId], queryFn: () => transitReader.getVehicleTrip(id, vehicleId!) , enabled: !!vehicleId });
+  const line = query.data?.line;
   const [selected, setSelected] = useState<string>();
-  const vehicle = line?.vehicles.find((entry) => entry.id === vehicleId) ?? line?.vehicles[0];
+  const vehicle = query.data?.vehicle;
   const [expanded, setExpanded] = useState(false);
-  if (!line || !vehicle) return <Screen><Back /><Text style={s.heading}>Vehicle not found</Text></Screen>;
-  const nextIndex = line.stops.findIndex((stop) => stop.name === vehicle.next);
+  if (vehicleId && (query.isPending || query.isError)) return <Screen><Back /><Text>{query.isError ? 'Could not load vehicle' : 'Loading vehicle…'}</Text></Screen>;
+  if (!query.data || !line || !vehicle) return <Screen><Back /><Text style={s.heading}>Vehicle not found</Text></Screen>;
+  const nextIndex = query.data.nextStopIndex;
   return <Screen>
     <View style={[s.hero, s.dark]}><Back label={line.id + ' · ' + line.to} light /></View>
     <View style={[s.map, expanded && s.expanded]}>
@@ -51,10 +55,10 @@ export function JourneyScreen() {
       <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} style={s.mapButton} />
     </View>
     <Text style={s.heading}>Trip simulation</Text>
-    <Text style={s.secondary}>Vehicle {vehicle.id} · {vehicle.speed} km/h · {vehicle.stop} of 28 stops</Text>
-    <Progress stop={vehicle.stop} />
+    <Text style={s.secondary}>Vehicle {vehicle.id} · {vehicle.speed} km/h · {nextIndex + 1} of {query.data.stopCount} stops</Text>
+    <Progress stop={nextIndex + 1} total={query.data.stopCount} />
     <LineStops line={line} stops={line.stops.slice(Math.max(0, nextIndex - 1))}
-      selectedId={selected} onSelect={setSelected} next={vehicle.next} />
+      selectedId={selected} onSelect={setSelected} next={vehicle.nextStopId} />
   </Screen>;
 }
 

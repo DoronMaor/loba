@@ -11,7 +11,7 @@ export type JourneyActionState =
   | 'Get off next'
   | 'Arrived';
 
-export type JourneyFeedStatus = 'live' | 'stale' | 'scheduled';
+export type JourneyFeedStatus = 'simulated' | 'live' | 'stale' | 'scheduled';
 
 export interface JourneyStep {
   id: string;

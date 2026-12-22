@@ -15,7 +15,8 @@ export interface RouteFare {
 
 export interface PreviewRoute {
   fare?: RouteFare | null;
-  id: 'recommended' | 'fastest' | 'direct';
+  id: string;
+  recommended: boolean;
   name: string;
   minutes: number;
   line: string;
@@ -36,6 +37,9 @@ export interface PreviewRoute {
 export interface RouteRequest {
   schedule?: TripTime;
   origin?: string;
+  originId?: string;
+  originCoordinates?: [number, number];
+  destinationCoordinates?: [number, number];
   pickupMinutes: number;
   dropoff: boolean;
 }
@@ -76,7 +80,7 @@ function buildRoutes(request: RouteRequest): PreviewRoute[] {
     return {
       departure, arrival: departure + minutes * minute, departuresAt: time(0),
       fare: { currency: 'ILS', amountMinor: candidate.fareAgorot, basis: 'sample' },
-      id: candidate.id, name: candidate.name, minutes, line: candidate.line,
+      id: candidate.id, recommended: candidate.id === 'recommended', name: candidate.name, minutes, line: candidate.line,
       nextBusMinutes: board, missedBusDelayMinutes: candidate.missed,
       transferLine: candidate.rail?.line, walkMinutes: 4, pickupMinutes, dropoffMinutes, arrivalAt: time(minutes), legs,
       geometry: candidate.rail
@@ -107,7 +111,7 @@ export function getLineRide({ id, routeId, departure, pickup }: LineParams) {
   const at = Number(departure);
   const pickupMinutes = Number(pickup ?? 0);
   if (!Number.isSafeInteger(at) || at <= 0 || at > 8e15 || !Number.isInteger(pickupMinutes) || pickupMinutes < 0 || pickupMinutes > 35) return;
-  const route = buildRoutes({ schedule: { mode: 'depart', at }, pickupMinutes, dropoff: false })
+  const route = snapshots.get(routeId)?.route ?? buildRoutes({ schedule: { mode: 'depart', at }, pickupMinutes, dropoff: false })
     .find((candidate) => candidate.id === routeId);
   if (!route) return;
   const leg = route.legs.find((item) => 'line' in item && item.line === id);
@@ -123,19 +127,40 @@ export function getLineRide({ id, routeId, departure, pickup }: LineParams) {
   return { leg, stops, board, exit, connection };
 }
 
-export async function listPreviewRoutes(destinationId: string, request: RouteRequest) {
-  const trip = await mockApi.planTrip(destinationId);
-  const origin = request.origin?.trim() || trip.origin;
-  const routes = buildRoutes(request);
-  return {
-    trip: { ...trip, origin },
-    headlineGeometry: [{ kind: 'bus' as const, path: 'M37 207 113 148 227 190 306 82' }],
-    routes,
-  };
+type Trip = Awaited<ReturnType<typeof mockApi.planTrip>>;
+type SelectedRoute = { trip: Trip; route: PreviewRoute; departuresAt: string };
+const snapshots = new Map<string, SelectedRoute>();
+let serial = 0;
+const session = Date.now().toString(36);
+
+export interface PlanningClient {
+  listPreviewRoutes(destinationId: string, request: RouteRequest): Promise<{
+    trip: Trip; headlineGeometry: {kind: 'bus'; path: string}[]; routes: PreviewRoute[];
+  }>;
+  getPreviewRoute(destinationId: string, routeId: string, request: RouteRequest): Promise<SelectedRoute | undefined>;
 }
 
-export async function getPreviewRoute(destinationId: string, routeId: string, request: RouteRequest) {
-  const preview = await listPreviewRoutes(destinationId, request);
-  const route = preview.routes.find((candidate) => candidate.id === routeId);
-  return route && { trip: preview.trip, route, departuresAt: route.departuresAt };
-}
+export const planningClient: PlanningClient = {
+  async listPreviewRoutes(destinationId, request) {
+    const trip = await mockApi.planTrip(destinationId, request);
+    if (!request.originId && request.origin?.trim()) trip.origin = request.origin.trim();
+    const routes = buildRoutes(request).map(route => {
+      route.id = 'it-' + session + '-' + (++serial).toString(36);
+      snapshots.set(route.id, { trip, route, departuresAt: route.departuresAt });
+      if (snapshots.size > 300) snapshots.delete(snapshots.keys().next().value!);
+      return route;
+    });
+    return { trip, headlineGeometry: [{ kind: 'bus', path: 'M37 207 113 148 227 190 306 82' }], routes };
+  },
+  async getPreviewRoute(destinationId, routeId, request) {
+    const hit = snapshots.get(routeId);
+    if (hit) return hit.trip.destination.id === destinationId ? hit : undefined;
+    // Compatibility for old preview links only. Expired opaque IDs never silently replan.
+    if (!candidates.some(candidate => candidate.id === routeId)) return undefined;
+    const preview = await planningClient.listPreviewRoutes(destinationId, request);
+    const route = preview.routes[candidates.findIndex(candidate => candidate.id === routeId)];
+    return { trip: preview.trip, route, departuresAt: route.departuresAt };
+  },
+};
+export const listPreviewRoutes = planningClient.listPreviewRoutes;
+export const getPreviewRoute = planningClient.getPreviewRoute;

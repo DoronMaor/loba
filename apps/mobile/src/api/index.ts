@@ -1,8 +1,8 @@
 import { createSavedPlaceStore } from './saved-place-store';
 import { savedPlaceStorage } from './saved-place-storage';
 
-export interface Place { id: string; name: string; detail: string }
-export interface Trip { id: string; destination: Place; minutes: number; line: string; origin: string; stops: string[] }
+export interface Place { id: string; name: string; detail: string; coordinates?: [number, number] }
+export interface Trip { id: string; destination: Place; minutes: number; line: string; origin: string; originPlace?: Place; stops: string[] }
 
 const currentLocation: Readonly<Place> = { id: 'current-location', name: 'Current location', detail: '' };
 
@@ -21,13 +21,6 @@ const sampleDestinations: readonly Place[] = [
   { id: 'work', name: 'Work', detail: 'Sample destination' },
 ];
 const savedPlaces = createSavedPlaceStore(places, savedPlaceStorage);
-
-let learning = false;
-const completed: Trip[] = [];
-
-function copyTrip(trip: Trip): Trip {
-  return { ...trip, destination: { ...trip.destination }, stops: [...trip.stops] };
-}
 
 export const mockApi = {
   getCurrentLocation(): Place {
@@ -53,22 +46,17 @@ export const mockApi = {
     const filter = query.trim().toLocaleLowerCase();
     return places.filter((place) => [place.name, place.detail].join(' ').toLocaleLowerCase().includes(filter)).map((place) => ({ ...place }));
   },
-  async planTrip(destinationId = 'rothschild'): Promise<Trip> {
-    const destination = destinationId === currentLocation.id ? currentLocation : [...places, ...sampleDestinations].find((place) => place.id === destinationId) ?? places[4];
+  async planTrip(destinationId = 'rothschild', endpoints: {
+    originId?: string; originCoordinates?: [number, number]; destinationCoordinates?: [number, number];
+  } = {}): Promise<Trip> {
+    function resolve(id: string, point?: [number, number]): Place {
+      const match = id === currentLocation.id ? currentLocation : [...places, ...sampleDestinations].find(place => place.id === id);
+      if (!match) throw new Error('Unknown place: ' + id);
+      return { ...match, ...(point ? { coordinates: point } : {}) };
+    }
+    const destination = resolve(destinationId, endpoints.destinationCoordinates);
+    const originPlace = resolve(endpoints.originId ?? currentLocation.id, endpoints.originCoordinates);
     const stops = [...new Set(['Herzl St.', 'Weizmann Institute', destination.name])];
-    return { id: 'demo-' + destination.id, destination: { ...destination }, minutes: 24, line: '51', origin: currentLocation.name, stops };
-  },
-  async getProfile() {
-    return { favoriteLines: ['51', '66', '82'], savedStations: 4, walkingPace: 4.8, learning };
-  },
-  async setLearning(enabled: boolean): Promise<void> {
-    learning = enabled;
-  },
-  async completeTrip(trip: Trip): Promise<void> {
-    const sequence = completed.length + 1;
-    completed.unshift(copyTrip({ ...trip, id: trip.id + '-' + sequence }));
-  },
-  async getRideHistory(): Promise<Trip[]> {
-    return completed.map(copyTrip);
+    return { id: 'demo-' + destination.id, destination: { ...destination }, minutes: 24, line: '51', origin: originPlace.name, originPlace, stops };
   },
 };

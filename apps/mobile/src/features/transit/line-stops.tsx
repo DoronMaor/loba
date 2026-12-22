@@ -55,14 +55,14 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
   const [menu, setMenu] = useState(false);
   const morph = useMorph();
   const color = transportColors[line.mode];
-  const nextIndex = stops.findIndex((stop) => stop.name === next);
+  const nextIndex = stops.findIndex((stop) => stop.id === next);
   return (
     <View style={styles.list}>
       {stops.map((stop, index) => {
         const expanded = stop.id === selectedId;
-        const current = stop.name === next;
+        const current = stop.id === next;
         const detail = next ? current ? 'Next' : index < nextIndex ? 'Passed' : stop.minutes + ' min'
-          : 'Stop ' + (Number(stop.number) + Number(reverse));
+          : 'Stop ' + stop.number;
         function openStation(timetable: boolean) {
           setMenu(false);
           if (timetable && onTimetable) return onTimetable(stop.id);

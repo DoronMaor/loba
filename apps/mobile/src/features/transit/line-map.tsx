@@ -1,38 +1,36 @@
 import { transportColors } from '@/api/transport-mode';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { coordsFor } from '@/api/journey';
+import { AppText } from '@/components/app-text';
 import type { getLineRide } from '@/api/planning';
 import { createRouteMapStyle } from '@/api/route-map';
-import type { transitApi } from '@/api/transit';
+import type { DirectionDetail } from '@/api/transit-reader';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { HomeMap } from '@/features/home/home-map';
 import type { MapStop } from '@/features/home/open-free-map-config';
 import { fitRoute } from '@/features/journey/ride-guidance';
 import { colors } from '@/theme';
 
-export type Line = NonNullable<ReturnType<typeof transitApi.getLine>>;
+export type Line = DirectionDetail;
 
-export function LineMap({ line, ride, reverse, selectedId }: {
+export function LineMap({ line, ride, selectedId }: {
   line: Line;
   ride?: ReturnType<typeof getLineRide>;
-  reverse?: boolean;
   selectedId?: string;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const reduced = useReducedMotion();
   const map = useMemo(() => {
-    const stops = ride ? ride.stops.map((name) => ({ name, id: name, coordinates: coordsFor(name) }))
-      : reverse ? [...line.stops].reverse() : line.stops;
-    const points = stops.map((stop) => stop.coordinates);
+    // The planned ride DTO currently has stop names but no authoritative geometry.
+    // Never guess coordinates from a display name or draw an unrelated line.
+    if (ride || !line.stops.length) return null;
+    const stops = line.stops;
+    const points = line.shape?.length ? line.shape : stops.map(s => s.coordinates);
     const kind = line.mode;
     const color = transportColors[kind];
-    const start = ride?.board ?? 0;
-    const end = ride?.exit ?? stops.length - 1;
-    const route = createRouteMapStyle(ride ? [
-      { kind, coordinates: points, muted: true },
-      { kind, coordinates: points.slice(start, end + 1) },
-    ] : [{ kind, coordinates: points }]);
+    const start = 0;
+    const end = stops.length - 1;
+    const route = createRouteMapStyle(line.shape ? [{ kind, coordinates: line.shape }] : []);
     const markers: MapStop[] = stops.map(({ id, name, coordinates }, i) => {
       const focus = id === selectedId;
       const icon = focus ? 'pin' : i === end ? 'flag' : i === start ? kind : 'dot';
@@ -42,8 +40,9 @@ export function LineMap({ line, ride, reverse, selectedId }: {
     // Draw the chosen stop above nearby markers on short maps.
     markers.sort((a, b) => Number(a.id === selectedId) - Number(b.id === selectedId));
     return { route, markers, ...fitRoute(points, size.width, size.height) };
-  }, [line, ride, reverse, selectedId, size]);
+  }, [line, ride, selectedId, size]);
 
+  if (!map) return <View style={StyleSheet.absoluteFill}><AppText>Map unavailable for this trip</AppText></View>;
   return (
     <View testID="line-map" pointerEvents="none" style={StyleSheet.absoluteFill} accessible
       accessibilityLabel={ride ? `Your ride from ${ride.leg.from} to ${ride.leg.to}` : 'Map of line ' + line.id}

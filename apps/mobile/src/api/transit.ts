@@ -86,9 +86,9 @@ function sampleRailSchedule(line: string): TransitDeparture[] {
 }
 
 const vehicles = [
-  { id: '1032', next: 'Geha Junction', status: '+5 min', stop: 19, speed: 21, updated: 8 },
-  { id: '1048', next: 'Beilinson Hospital', status: 'On time', stop: 12, speed: 34, updated: 4 },
-  { id: '1051', next: 'Pinsker / Rothschild', status: '+2 min', stop: 3, speed: 18, updated: 12 },
+  { id: '1032', next: 'Geha Junction', nextStopId: 'geha', status: '+5 min', stop: 19, speed: 21, updated: 8 },
+  { id: '1048', next: 'Beilinson Hospital', nextStopId: 'beilinson', status: 'On time', stop: 12, speed: 34, updated: 4 },
+  { id: '1051', next: 'Pinsker / Rothschild', nextStopId: 'rothschild', status: '+2 min', stop: 3, speed: 18, updated: 12 },
 ];
 
 const arrivals = [

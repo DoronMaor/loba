@@ -8,6 +8,7 @@ import { useMorph } from '@/animations/use-morph';
 import { TripTimePicker } from './trip-time-picker';
 import { RouteHeader } from './route-header';
 import { PlanningScreen } from './planning-screen';
+import { readFix } from './planning-location-handoff';
 import { RouteOption } from './route-option';
 import { colors, spacing, typography } from '@/theme';
 import { listPreviewRoutes } from '@/api/planning';
@@ -20,7 +21,11 @@ const itineraryEnter = FadeInUp.duration(190).easing(Easing.out(Easing.cubic))
   .withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] });
 
 export function ResultsScreen() {
-  const { destinationId, origin, originId, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; originId?: string; origin?: string; pickup?: string; dropoff?: string }>();
+  const { destinationId, origin, originId, fixKey, pickup, dropoff } = useLocalSearchParams<{ destinationId: string; originId?: string; fixKey?: string; origin?: string; pickup?: string; dropoff?: string }>();
+  const locationInputs = useMemo(() => ({
+    originCoordinates: originId === 'current-location' ? readFix(fixKey) : undefined,
+    destinationCoordinates: destinationId === 'current-location' ? readFix(fixKey) : undefined,
+  }), [originId, destinationId, fixKey]);
   const morph = useMorph();
   const [completedSearch, setCompletedSearch] = useState<string>();
   const [editing, setEditing] = useState<'origin' | 'destination'>();
@@ -47,12 +52,12 @@ export function ResultsScreen() {
     let active = true;
     setPending(true);
     setSelectedRouteId(undefined);
-    void listPreviewRoutes(destinationId, { origin, schedule: schedule ?? { mode: 'depart', at: now }, pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1' }).then(
+    void listPreviewRoutes(destinationId, { originId, origin, ...locationInputs, schedule: schedule ?? { mode: 'depart', at: now }, pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1' }).then(
       (value) => { if (active) { setPreview(value); setCompletedSearch(searchKey); setPending(false); } },
       () => { if (active) { setPreview(undefined); setCompletedSearch(searchKey); setPending(false); } },
     );
     return () => { active = false; };
-  }, [destinationId, origin, pickup, dropoff, schedule, now, searchKey]);
+  }, [destinationId, originId, origin, locationInputs, pickup, dropoff, schedule, now, searchKey]);
 
   useFocusEffect(useCallback(() => {
     if (!selectedRouteId) return;
@@ -68,7 +73,7 @@ export function ResultsScreen() {
     schedule?.mode !== 'arrive' || route.departure >= now || route.id === selectedRouteId), [preview, schedule, now, selectedRouteId]);
   const selectedRoute = selectedRouteId ? options.find((o) => o.id === selectedRouteId) : undefined;
   const first = options[0];
-  const baseline = options.find((route) => route.id === 'recommended')?.minutes;
+  const baseline = options.find((route) => route.recommended)?.minutes;
 
   const cards = useMemo(() => options.map(route => (
     <RouteOption key={route.id} route={route} baseline={baseline} arriveBy={schedule?.mode === 'arrive'}

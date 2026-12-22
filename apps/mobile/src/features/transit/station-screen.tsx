@@ -1,3 +1,4 @@
+import { useFavorite } from '@/features/profile/use-rider-profile';
 import { AnimatedAppText } from '@/components/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
@@ -59,7 +60,7 @@ export function StationScreen() {
   const [line, setLine] = useState<string | undefined>(timetableLine);
   const [dayOffset, setDayOffset] = useState(0);
   const [opposite, setOpposite] = useState(direction === '1');
-  const [saved, setSaved] = useState(false);
+  const [saved, toggleFavorite] = useFavorite('station', id);
   const [showNumber, setShowNumber] = useState(false);
   const morph = useMorph();
   const station = transitApi.getStation(id, opposite);
@@ -75,7 +76,7 @@ export function StationScreen() {
   if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><FeedbackPressable accessibilityRole="button" onPress={back}><Text style={styles.title}>‹  Back</Text></FeedbackPressable><Text style={styles.title}>Stop not found</Text></View>;
 
   return (
-    <TransitMapScreen kind="stop" favorite={saved} onFavorite={() => setSaved(!saved)} map={
+    <TransitMapScreen center={station.coordinates} kind="stop" favorite={saved} onFavorite={toggleFavorite} map={
         <View style={styles.mapFocus} accessible accessibilityLabel={'Map centered on ' + station.name}>
           <View style={styles.halo}><View style={styles.stopMarker}><StationSign mode={station.mode} size={34} /></View></View>
         </View>

@@ -23,7 +23,7 @@ test('the timeline shows both services, transfer guidance and the scheduled star
   expect(screen.getAllByText('Get off at')).toHaveLength(2);
   expect(screen.getByText(/6 min transfer/)).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: /Light rail R1/ }));
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/lines/[id]', params: { id: 'R1', routeId: 'recommended', departure: String(routes[0].departure), pickup: '0' } });
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/lines/[id]', params: { id: 'R1', routeId: routes[0].id, departure: String(routes[0].departure), pickup: '0' } });
 });
 
 test('direct trips retain private rides and identify overnight arrivals without a transfer', async () => {

@@ -121,7 +121,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
     ? 'Scheduled fallback · Feed offline'
     : feedStatus === 'stale'
       ? 'Stale prediction · Using last observation'
-      : acknowledgedUpdate ?? 'Everything on track';
+      : acknowledgedUpdate ?? (feedStatus === 'simulated' ? 'Simulated tracking' : 'Everything on track');
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -177,7 +177,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
                   <Text style={styles.meta}>{autoSimulate ? 'Auto: On' : 'Auto: Off'}</Text>
                 </FeedbackPressable>
                 <FeedbackPressable accessibilityRole="button" accessibilityLabel="Cycle feed freshness"
-                  onPress={() => setFeedStatus(feedStatus === 'live' ? 'stale' : feedStatus === 'stale' ? 'scheduled' : 'live')} style={styles.simChip}>
+                  onPress={() => setFeedStatus(feedStatus === 'simulated' || feedStatus === 'live' ? 'stale' : feedStatus === 'stale' ? 'scheduled' : 'simulated')} style={styles.simChip}>
                   <Text style={styles.meta}>Feed: {feedStatus}</Text>
                 </FeedbackPressable>
               </View>

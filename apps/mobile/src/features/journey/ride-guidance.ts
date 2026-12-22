@@ -69,7 +69,7 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
       const length = Math.hypot(dx, dy) || 1;
       start = [end[0] - dx * 0.002 / length, end[1] - dy * 0.002 / length];
       vehicle = start;
-      if (feed !== 'live') start = end;
+      if (feed !== 'live' && feed !== 'simulated') start = end;
     } else {
       const alight = step.action === 'Get off next';
       start = previous?.coordinates ?? end;
@@ -78,7 +78,7 @@ export function rideGuidance(steps: JourneyStep[], index: number, origin: string
       target = 'Get off here';
       vehicle = between(start, end, alight ? 0.9 : 0.35);
     }
-    if (feed === 'live' && vehicle) markers.push(marker('vehicle', vehicle, service, 'Simulated ' + service, color, transit));
+    if ((feed === 'live' || feed === 'simulated') && vehicle) markers.push(marker('vehicle', vehicle, service, 'Simulated ' + service, color, transit));
   }
   markers.push(marker('target', end, target, target + ' · ' + (step.kind === 'private' ? title : step.stopName), color));
 

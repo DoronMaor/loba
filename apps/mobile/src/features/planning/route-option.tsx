@@ -32,7 +32,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
 }) {
   const { departuresAt } = route;
   const overnight = new Date(route.departure).toDateString() !== new Date(route.arrival).toDateString();
-  const recommended = route.id === 'recommended';
+  const recommended = route.recommended;
   const difference = baseline === undefined ? 0 : route.minutes - baseline;
   const comparison = difference ? `${Math.abs(difference)} min ${difference > 0 ? 'longer' : 'faster'}` : '';
   const access = route.pickupMinutes + route.walkMinutes;

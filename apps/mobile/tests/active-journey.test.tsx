@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { getJourneyPreview, remainingRideMinutes, rideStepTitle } from '../src/api/journey';
-import { mockApi } from '../src/api';
+import { journeySessions } from '../src/api/journey-sessions';
+jest.mock('../src/api/journey-history-storage', () => ({ journeyHistoryStorage: { read: async () => null, write: async () => {} } }));
 import { ActiveJourneyProvider, useActiveJourney } from '../src/features/journey/active-journey-context';
 
 function sampleCueCount(steps: { action: string; stops?: number }[]) {
@@ -59,7 +60,7 @@ test('ActiveJourneyProvider starts, simulates steps, reroutes, and completes a t
   });
   expect(result.current.status).toBe('active');
 
-  const previousHistory = await mockApi.getRideHistory();
+  const previousHistory = await journeySessions.listHistory();
   const steps = result.current.journey?.steps ?? [];
   await act(() => {
     for (let index = result.current.currentStepIndex; index < sampleCueCount(steps); index += 1) {
@@ -70,7 +71,7 @@ test('ActiveJourneyProvider starts, simulates steps, reroutes, and completes a t
   expect(result.current.remainingMinutes).toBe(0);
   expect(result.current.journey).toBeUndefined();
   expect(result.current.arrival?.destination).toBeDefined();
-  expect(await mockApi.getRideHistory()).toHaveLength(previousHistory.length + 1);
+  expect(await journeySessions.listHistory()).toHaveLength(previousHistory.length + 1);
   await act(() => { result.current.dismissArrival(); });
   expect(result.current.arrival).toBeUndefined();
   expect(result.current.status).toBe('idle');

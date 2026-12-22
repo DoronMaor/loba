@@ -4,7 +4,7 @@ import { createRouteMapStyle, getSampleRouteBuses } from '../src/api/route-map';
 
 test('the selected itinerary supplies the geometry for the offline map', async () => {
   const preview = await listPreviewRoutes('azrieli', { pickupMinutes: 0, dropoff: false });
-  const route = preview.routes.find((candidate) => candidate.id === 'recommended');
+  const route = preview.routes.find((candidate) => candidate.recommended);
   expect(route).toBeDefined();
   if (!route) throw new Error('Missing recommended route fixture');
 
