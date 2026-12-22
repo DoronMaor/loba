@@ -157,6 +157,7 @@ export function HomeScreen() {
   }, [hasActiveRide, arrival, closeRideSheet, alert]);
 
   function resumeRide() {
+    if (resumedFromMap.current) return;
     playHaptic('light');
     resumedFromMap.current = true;
     activeJourney.setMode(status === 'disrupted' ? 'updates' : 'zen');

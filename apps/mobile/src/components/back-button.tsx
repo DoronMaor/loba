@@ -1,6 +1,6 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { router, type Href } from 'expo-router';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { I18nManager, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buttons, colors, typography } from '@/theme';
@@ -21,6 +21,8 @@ export function BackButton({
   dark?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  // LRM pins the punctuation direction: bidi must not mirror the arrow again.
+  const backGlyph = I18nManager.isRTL ? '\u200e›' : '\u200e‹';
   const { top } = useSafeAreaInsets();
   const handlePress = onPress ?? (() => (router.canGoBack() ? router.back() : router.replace(fallbackHref)));
 
@@ -33,7 +35,7 @@ export function BackButton({
         onPress={handlePress}
         style={[styles.floating, { top: top + 20 }, style]}
       >
-        <Text style={styles.floatingText}>‹</Text>
+        <Text style={styles.floatingText}>{backGlyph}</Text>
       </FeedbackPressable>
     );
   }
@@ -46,7 +48,7 @@ export function BackButton({
       onPress={handlePress}
       style={[styles.inline, style]}
     >
-      <Text style={[styles.inlineText, dark && styles.darkText]}>‹</Text>
+      <Text style={[styles.inlineText, dark && styles.darkText]}>{backGlyph}</Text>
     </FeedbackPressable>
   );
 }
@@ -55,7 +57,7 @@ const styles = StyleSheet.create({
   floating: {
     ...buttons.iconCircle,
     position: 'absolute',
-    left: 24,
+    start: 24,
     zIndex: 10,
     boxShadow: `0px 4px 12px ${colors.shadowLight}`,
   },
@@ -71,7 +73,7 @@ const styles = StyleSheet.create({
     minWidth: 28,
     alignItems: 'flex-start',
     justifyContent: 'center',
-    paddingRight: 4,
+    paddingEnd: 4,
   },
   inlineText: {
     ...typography.bigTitle,

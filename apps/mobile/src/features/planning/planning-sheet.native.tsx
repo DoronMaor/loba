@@ -1,3 +1,5 @@
+import { useReducedMotion } from '@/animations/motion-preferences';
+import { ReduceMotion } from 'react-native-reanimated';
 import { colors } from '@/theme';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +10,7 @@ import { restingSheetHeight, type PlanningSheetProps } from './planning-sheet-pr
 
 export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
   const { top } = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const sheet = useRef<BottomSheet>(null);
   const backAction = useRef<(() => boolean) | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -51,6 +54,7 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dis
         handleStyle={handleOnlyDrag ? styles.dragHandle : undefined}
         enableHandlePanningGesture
         onChange={handleOnlyDrag ? index => { if (index >= 0) setExpanded(index === 1); } : undefined}
+        overrideReduceMotion={reducedMotion === false ? ReduceMotion.System : ReduceMotion.Always}
         animationConfigs={animationConfigs}
         enableDynamicSizing={false}
         enablePanDownToClose

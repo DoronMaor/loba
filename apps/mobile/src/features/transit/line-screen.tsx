@@ -31,10 +31,10 @@ function LineDepartures({ lineId, stopId, reverse }: { lineId: string; stopId: s
 }
 
 export function LineScreen() {
-  const { id, routeId, legId, pickup, departure } = useLocalSearchParams<LineParams>();
+  const { id, routeId, legId, pickup, departure, direction: initialDirection } = useLocalSearchParams<LineParams & { direction?: string }>();
   const [tab, setTab] = useState<Tab>('Stops');
   const [expanded, setExpanded] = useState(false);
-  const [reverse, setReverse] = useState(false);
+  const [reverse, setReverse] = useState(initialDirection === 'reverse');
   const [saved, toggleFavorite] = useFavorite('line', id);
   const [selectedStopId, setSelectedStopId] = useState<string>();
   const morph = useMorph();
@@ -79,11 +79,11 @@ export function LineScreen() {
       <Text style={styles.muted}>Sample service · Simulated times</Text>
       {service?.missingContext && <Text style={styles.muted}>Your planned ride is unavailable. Showing the line.</Text>}
         <TransitTabs labels={tabs} value={tab} select={setTab} />
-        {tab === 'Stops' && <Animated.View key="stops" entering={morph.entering}>
+        {tab === 'Stops' && <View>
           <LineStops line={line} stops={stops} highlight={highlight} passages={service?.passages} selectedId={selectedStopId} onSelect={setSelectedStopId}
             reverse={reverse} onTimetable={(stopId) => { setSelectedStopId(stopId); setTab('Departures'); }} />
-        </Animated.View>}
-        {tab === 'Departures' && <Animated.View key="departures" entering={morph.entering} style={styles.section}>
+        </View>}
+        {tab === 'Departures' && <View style={styles.section}>
           <Text accessibilityRole="header" style={styles.label}>Departure stop</Text>
           <Text style={styles.muted}>Next times · Simulated</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stopChoices}>
@@ -97,8 +97,8 @@ export function LineScreen() {
             ? <Timetable rows={service.passages[selected.id]} />
             : <Text style={styles.muted}>No scheduled departures for this stop.</Text>)}
           {selected && !service?.passages && <LineDepartures lineId={line.id} stopId={selected.id} reverse={reverse} />}
-        </Animated.View>}
-        {tab === 'Vehicles' && <Animated.View key="vehicles" entering={morph.entering} style={styles.section}>
+        </View>}
+        {tab === 'Vehicles' && <View style={styles.section}>
           {vehicles.map((vehicle) => (
             <FeedbackPressable key={vehicle.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]/journey', params: { id: line.id, vehicle: vehicle.id } })} style={styles.vehicle}>
               <View style={styles.headingRow}>
@@ -109,7 +109,7 @@ export function LineScreen() {
             </FeedbackPressable>
           ))}
           {!vehicles.length && <Text style={styles.muted}>No vehicle positions available.</Text>}
-        </Animated.View>}
+        </View>}
     </Screen>
   );
 }

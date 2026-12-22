@@ -1,9 +1,9 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { ExpandMapButton } from './map-actions';
 import { colors } from '@/theme';
-import { FeedbackPressable } from '@/components/feedback-pressable';
+import { BackButton } from '@/components/back-button';
 import { useState, type ReactNode } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,12 +17,6 @@ import { useQuery } from '@tanstack/react-query';
 function Screen({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return <ScrollView style={s.screen} contentContainerStyle={[s.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 24 }]}>{children}</ScrollView>;
-}
-
-function Back({ label = 'Back', light = false }: { label?: string; light?: boolean }) {
-  return <FeedbackPressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={s.hit}>
-    <Text style={light ? s.white : s.title}>‹  {label}</Text>
-  </FeedbackPressable>;
 }
 
 export function Timetable({ rows }: { rows: readonly TransitDeparture[] }) {
@@ -45,11 +39,11 @@ export function JourneyScreen() {
   const [selected, setSelected] = useState<string>();
   const vehicle = query.data?.vehicle;
   const [expanded, setExpanded] = useState(false);
-  if (vehicleId && (query.isPending || query.isError)) return <Screen><Back /><Text>{query.isError ? 'Could not load vehicle' : 'Loading vehicle…'}</Text></Screen>;
-  if (!query.data || !line || !vehicle) return <Screen><Back /><Text style={s.heading}>Vehicle not found</Text></Screen>;
+  if (vehicleId && (query.isPending || query.isError)) return <Screen><BackButton floating={false} /><Text>{query.isError ? 'Could not load vehicle' : 'Loading vehicle…'}</Text></Screen>;
+  if (!query.data || !line || !vehicle) return <Screen><BackButton floating={false} /><Text style={s.heading}>Vehicle not found</Text></Screen>;
   const nextIndex = query.data.nextStopIndex;
   return <Screen>
-    <View style={[s.hero, s.dark]}><Back label={line.id + ' · ' + line.to} light /></View>
+    <View style={[s.hero, s.dark]}><BackButton floating={false} dark /><Text accessibilityRole="header" style={s.white}>{line.id} · {line.to}</Text></View>
     <View style={[s.map, expanded && s.expanded]}>
       <LineMap line={line} selectedId={selected ?? line.stops[nextIndex]?.id} />
       <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} style={s.mapButton} />
@@ -67,13 +61,12 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: 14, width: '100%', maxWidth: 520, alignSelf: 'center', gap: 10 },
   section: { gap: 10 },
   dark: { backgroundColor: colors.ink },
-  hero: { paddingHorizontal: 14, paddingVertical: 12, gap: 10, borderRadius: 18 },
-  hit: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  hero: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10, borderRadius: 18 },
   heading: { fontSize: typeSize.title, color: colors.ink, fontWeight: typeWeight.extrabold },
   title: { color: colors.ink, fontSize: typeSize.body, fontWeight: typeWeight.bold },
   caption: { color: colors.inkSubtle, fontSize: typeSize.tiny },
   secondary: { color: colors.inkSubtle, fontSize: typeSize.hint },
-  white: { color: colors.surface, fontWeight: typeWeight.bold },
+  white: { flexShrink: 1, color: colors.surface, fontWeight: typeWeight.bold },
   green: { color: colors.accent, fontSize: typeSize.hint, fontWeight: typeWeight.semibold },
   amber: { color: colors.warning, fontSize: typeSize.hint },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 },

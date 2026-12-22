@@ -161,6 +161,13 @@ const snapshots = new Map<string, SelectedRoute>();
 let serial = 0;
 const session = Date.now().toString(36);
 
+// Fast path for a quote the comparison just fetched. Never synthesize an
+// itinerary from the label, and never return another destination's quote.
+export function readCachedPreviewRoute(destinationId: string, routeId: string): SelectedRoute | undefined {
+  const cached = snapshots.get(routeId);
+  return cached?.trip.destination.id === destinationId ? cached : undefined;
+}
+
 export interface PlanningClient {
   getLineContext(params: LineParams): Promise<PlannedLineContext | undefined>;
   listPreviewRoutes(destinationId: string, request: RouteRequest): Promise<{
@@ -185,7 +192,7 @@ export const planningClient: PlanningClient = {
   },
   async getPreviewRoute(destinationId, routeId, request) {
     const hit = snapshots.get(routeId);
-    if (hit) return hit.trip.destination.id === destinationId ? hit : undefined;
+    if (hit) return readCachedPreviewRoute(destinationId, routeId);
     // Compatibility for old preview links only. Expired opaque IDs never silently replan.
     if (!candidates.some(candidate => candidate.id === routeId)) return undefined;
     const preview = await planningClient.listPreviewRoutes(destinationId, request);

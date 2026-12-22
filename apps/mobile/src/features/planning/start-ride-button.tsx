@@ -1,6 +1,7 @@
 import { typeWeight } from '@/theme/typography';
 import { useRef, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
+import { CommonActions } from 'expo-router/react-navigation';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -11,6 +12,7 @@ import { colors, radii, typography } from '@/theme';
 import { RideNavigationMark } from './ride-navigation-mark';
 
 export function StartRideButton({ params }: { params: StartJourneyParams }) {
+  const navigation = useNavigation();
   const { startJourney } = useActiveJourney();
   const reducedMotion = useReducedMotion();
   const locked = useRef(false);
@@ -29,7 +31,18 @@ export function StartRideButton({ params }: { params: StartJourneyParams }) {
       // Unexpected start errors use the same retry state as an unavailable ride.
     }
     if (started) {
-      router.replace('/journey');
+      const stack = navigation.getState();
+      const prefix = stack?.routes.slice(0, stack.index);
+      // The completed comparison and its quote aren't valid destinations for Back.
+      // Preserve the actual caller's routes/keys, not a synthetic Home or a
+      // dismiss-then-push sequence that flashes the planner during navigation.
+      if (stack?.routes[stack.index]?.name === 'plan/details' && prefix?.at(-1)?.name === 'plan/results') {
+        prefix.pop();
+        if (prefix.at(-1)?.name === 'plan') prefix.pop();
+        navigation.dispatch(CommonActions.reset({ ...stack, index: prefix.length, routes: [...prefix, { name: 'journey' }] }));
+      } else {
+        router.replace('/journey');
+      }
       return;
     }
     locked.current = false;

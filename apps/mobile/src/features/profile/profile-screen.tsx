@@ -7,7 +7,6 @@ import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useMorph } from '@/animations/use-morph';
 import { profileApi } from '@/api/profile';
@@ -96,7 +95,7 @@ export function PrivacyScreen() {
   const learning = profile?.learning ?? false;
   const update = (enabled: boolean) => { void save(() => profileApi.setLearning(enabled)); };
   return (
-    <Screen dark showBack={false} header={<><Wordmark size={29} /><Back dark /></>} contentStyle={styles.container}>
+    <Screen dark showBack={false} header={<><Wordmark size={29} /><BackButton floating={false} dark accessibilityLabel="Go back" fallbackHref="/profile" /></>} contentStyle={styles.container}>
         <View style={styles.shield}>
           <Svg width={150} height={150} viewBox="0 0 150 150">
             <Circle cx={75} cy={75} r={66} stroke={colors.accentBright} fill="none" strokeWidth={5} strokeDasharray="57 9" />
@@ -121,9 +120,6 @@ export function PrivacyScreen() {
   );
 }
 
-export function Back({ dark = false }: { dark?: boolean }) {
-  return <BackButton floating={false} dark={dark} accessibilityLabel="Go back" />;
-}
 function Preference({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
   return <FeedbackPressable accessibilityRole="button" onPress={onPress} style={styles.preference}><Text style={[styles.rowTitle, styles.grow]}>{label}</Text>{value && <Text style={styles.subtitle}>{value}</Text>}<Text style={styles.arrow}>›</Text></FeedbackPressable>;
 }

@@ -1,3 +1,4 @@
+import { RouteDetailsScreen } from '../src/features/planning/route-details-screen';
 import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { listPreviewRoutes } from '../src/api/planning';
@@ -6,17 +7,21 @@ import { ResultsScreen } from '../src/features/planning/results-screen';
 let mockTimePicker: { onChange(value?: {mode:'depart' | 'arrive'; at:number}): void; close():void };
 let mockParams = { destinationId: 'home', originId: 'work', origin: 'Work' };
 const mockList = jest.mocked(listPreviewRoutes);
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+let mockFocused = true;
 
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
-  router: {
+  useFocusEffect: (effect: () => void) => require('react').useEffect(() => mockFocused ? effect() : undefined, [effect, mockFocused]),
+  router: { push: (url:unknown) => mockPush(url), back: () => mockBack(), canGoBack: () => true,
     setParams: (params: Partial<typeof mockParams>) => { mockParams = { ...mockParams, ...params }; },
   },
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
-jest.mock('../src/features/planning/planning-screen', () => ({ PlanningScreen: () => null }));
+jest.mock('../src/features/planning/planning-screen', () => ({ PlanningScreen: ({picker}:any) =>
+  require('react').createElement(require('react-native').Text,{onPress:picker.onBack}, 'Cancel '+picker.field) }));
 jest.mock('../src/features/planning/trip-time-picker', () => ({ TripTimePicker: (props: typeof mockTimePicker) => { mockTimePicker = props; return null; } }));
 jest.mock('../src/features/planning/route-itinerary', () => ({ RouteItinerary: () => null }));
 jest.mock('../src/features/planning/start-ride-button', () => ({ StartRideButton: () => null }));
@@ -30,19 +35,50 @@ const route = () => screen.getByRole('button', { name: /^Recommended/ });
 
 beforeEach(() => {
   mockParams = { destinationId: 'home', originId: 'work', origin: 'Work' };
+  mockFocused = true; mockPush.mockReset(); mockBack.mockReset();
   mockList.mockReset();
   mockList.mockImplementation(loadPreview);
 });
 
-test('opening an itinerary keeps the comparison scroll view mounted for Back', async () => {
-  await render(<ResultsScreen />);
-  await screen.findByRole('button', { name: /^Recommended/ });
-  const comparison = route();
-  await fireEvent.press(route());
-  expect(screen.queryByRole('button', { name: /^Recommended/ })).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
-  expect(route()).toBeVisible();
+test('a comparison pushes only the exact quote; popping restores its same list, card and scroll host', async () => {
+  const view = await render(<><ResultsScreen/></>);
+  const comparison = await screen.findByRole('button', { name: /^Recommended/ });
+  const scrollFor = (card: typeof comparison) => {
+    let host: typeof card | null = card;
+    while (host && !/ScrollView$/.test(host.type)) host = host.parent;
+    return host;
+  };
+  const scroll = scrollFor(comparison);
+  expect(scroll).not.toBeNull();
+  await fireEvent.press(comparison);
+  await fireEvent.press(comparison);
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  const { pathname, params } = mockPush.mock.calls[0][0];
+  expect(pathname).toBe('/plan/details');
+  expect(params).toEqual({ destinationId: 'home', routeId: expect.stringMatching(/^it-/) });
+  expect(comparison.props.testID).toBe('route-'+params.routeId);
+  const original = mockParams;
+  mockParams = {...original, ...params}; mockFocused = false;
+  await view.rerender(<><ResultsScreen/><RouteDetailsScreen/></>);
+  expect(await screen.findByText('Sample itinerary · Simulated times')).toBeVisible();
+  await fireEvent.press(screen.getAllByRole('button', {name:'Back'}).at(-1)!);
+  expect(mockBack).toHaveBeenCalledTimes(1);
+  mockParams = original; mockFocused = true;
+  await view.rerender(<><ResultsScreen/></>);
   expect(route()).toBe(comparison);
+  expect(route().props.accessibilityState.selected).toBe(true);
+  expect(scrollFor(route())).toBe(scroll);
+  expect(mockList).toHaveBeenCalledTimes(1);
+});
+
+test('endpoint editing is local and Cancel uncovers the same route card', async () => {
+  await render(<ResultsScreen/>);
+  const comparison = await screen.findByRole('button',{name:/^Recommended/});
+  await fireEvent.press(screen.getByRole('button',{name:/From:/}));
+  expect(screen.queryByRole('button',{name:/^Recommended/})).toBeNull();
+  await fireEvent.press(screen.getByText('Cancel origin'));
+  expect(route()).toBe(comparison);
+  expect(mockPush).not.toHaveBeenCalled();
 });
 
 test('swapping exposes a loading state until the new route choices arrive', async () => {
@@ -115,15 +151,15 @@ describe('route quote freshness', () => {
   });
 
   test('leave-now refreshes at a visible minute boundary, never behind a picker, itinerary or background', async () => {
-    await render(<ResultsScreen />);
+    const view = await render(<ResultsScreen />);
     expect(mockList).toHaveBeenCalledTimes(1);
     await advance(60000);
     expect(mockList).toHaveBeenCalledTimes(2);
     await fireEvent.press(route());
+    mockFocused = false; await view.rerender(<ResultsScreen/>);
     await advance(3*60000);
     expect(mockList).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('button', {name: 'Back'})).toBeVisible();
-    await fireEvent.press(screen.getByRole('button', {name: 'Back'}));
+    mockFocused = true; await view.rerender(<ResultsScreen/>);
     expect(mockList).toHaveBeenCalledTimes(3);
     await act(async () => { focusManager.setFocused(false); });
     await advance(10*60000);
@@ -145,4 +181,13 @@ test('a failed quote offers retry with identical input, unlike an empty result',
   expect(await screen.findByRole('button', { name: /^Recommended/ })).toBeVisible();
   expect(mockList.mock.calls[1]).toEqual(original);
   expect(screen.queryByText('Couldn’t load routes.')).toBeNull();
+});
+
+test.each([undefined, ['a','b']])('direct comparison without one destination offers recovery instead of waiting: %s',async value => {
+  mockParams = { ...mockParams, destinationId: value as unknown as string };
+  await render(<ResultsScreen/>);
+  expect(screen.getByText('Choose a destination to find routes.')).toBeVisible();
+  expect(screen.getByRole('button',{name:'Back'})).toBeVisible();
+  expect(screen.queryByLabelText('Finding routes')).toBeNull();
+  expect(mockList).not.toHaveBeenCalled();
 });

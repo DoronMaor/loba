@@ -6,9 +6,8 @@ import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import Animated from 'react-native-reanimated';
+import { BackButton } from '@/components/back-button';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useMorph } from '@/animations/use-morph';
 import {useQuery} from '@tanstack/react-query';
 import { stationCatalog, getTransitServiceDay, stationTimetable, transitApi } from '@/api/transit';
 import { StationSign } from '@/components/station-sign';
@@ -61,7 +60,6 @@ export function StationScreen() {
   const [dayOffset, setDayOffset] = useState(0);
   const [opposite, setOpposite] = useState(direction === '1');
   const [saved, toggleFavorite] = useFavorite('station', id);
-  const morph = useMorph();
   const query=useQuery({queryKey:['transit','station-board',id,opposite],staleTime:30_000,
     queryFn:async()=>{await stationCatalog.load();return transitApi.getStation(id,opposite) ?? null;}});
   const station=query.data ?? undefined;
@@ -70,12 +68,7 @@ export function StationScreen() {
   const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
     [station, today, serviceDay, line, tab]);
 
-  function back() {
-    if (router.canGoBack()) router.back();
-    else router.replace('/search');
-  }
-
-  if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><FeedbackPressable accessibilityRole="button" onPress={back}><Text style={styles.title}>‹  Back</Text></FeedbackPressable><Text style={styles.title}>{query.isPending ? 'Loading station…' : query.isError ? 'Station unavailable' : 'Stop not found'}</Text></View>;
+  if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><BackButton floating={false} fallbackHref="/search" /><Text style={styles.title}>{query.isPending ? 'Loading station…' : query.isError ? 'Station unavailable' : 'Stop not found'}</Text></View>;
 
   return (
     <TransitMapScreen center={station.coordinates} kind="stop" favorite={saved} onFavorite={toggleFavorite} map={
@@ -96,9 +89,9 @@ export function StationScreen() {
           <Text style={styles.muted}>Sample station · Simulated times</Text>
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
-          {tab === 'Arrivals' ? <Animated.View key="arrivals" entering={morph.entering} style={styles.section}>
+          {tab === 'Arrivals' ? <View style={styles.section}>
             {station.arrivals.map((arrival) => (
-              <FeedbackPressable key={arrival.line} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line } })} style={styles.arrival}>
+              <FeedbackPressable key={arrival.line} accessibilityRole="button" onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line, ...(opposite && { direction: 'reverse' }) } })} style={styles.arrival}>
                 <View style={styles.headingRow}>
                   <Text style={[styles.line, { backgroundColor: transportColors[station.mode] }]}>{arrival.line}</Text>
                   <View style={styles.arrivalDestination}><Text style={styles.arrivalTitle}>{arrival.name}</Text><Text style={styles.muted}>{arrival.via}</Text></View>
@@ -111,7 +104,7 @@ export function StationScreen() {
               </FeedbackPressable>
             ))}
             {!station.arrivals.length && <Text style={styles.muted}>No upcoming arrivals.</Text>}
-          </Animated.View> : <Animated.View key="timetable" entering={morph.entering} style={styles.section}>
+          </View> : <View style={styles.section}>
             <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />
             <View style={styles.filters}>
               {[undefined, ...station.lineIds].map((item) => (
@@ -121,7 +114,7 @@ export function StationScreen() {
               ))}
             </View>
             {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>No scheduled departures for this date and line.</Text>}
-          </Animated.View>}
+          </View>}
     </TransitMapScreen>
   );
 }

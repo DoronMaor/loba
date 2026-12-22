@@ -6,7 +6,7 @@ import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
-import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { I18nManager, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
@@ -40,7 +40,7 @@ const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSea
           </View>
         )}
       </View>
-      <Text style={styles.chevron}>›</Text>
+      <Text style={styles.chevron}>{I18nManager.isRTL ? '‹' : '›'}</Text>
     </FeedbackPressable>
   );
 });
@@ -70,7 +70,6 @@ export function TransitSearchScreen() {
 
   const open = useCallback((entry: TransitSearchResult) => {
     transitApi.rememberSearch(entry.kind, entry.id);
-    setQueries((previous) => ({ ...previous, [entry.kind]: '' }));
     Keyboard.dismiss();
     if (entry.kind === 'lines') router.push({ pathname: '/lines/[id]', params: { id: entry.id } });
     else router.push({ pathname: '/station/[id]', params: { id: entry.id } });
@@ -109,7 +108,7 @@ export function TransitSearchScreen() {
           )}
         </View>
         <Text accessibilityRole="header" style={styles.listHeading}>{hasQuery ? 'Results' : 'Recently searched'}</Text>
-        <Animated.View key={kind} entering={morph.entering} style={{ flex: 1 }}>
+        <View key={kind} style={{ flex: 1 }}>
           <FlashList
             data={entries}
             keyExtractor={entryKey}
@@ -118,7 +117,7 @@ export function TransitSearchScreen() {
             renderItem={renderEntry}
             ListEmptyComponent={<Text style={styles.empty}>{hasQuery ? (results.isPending ? 'Searching…' : 'No matches found.') : kind === 'lines' ? 'No recent lines.' : 'No recent stations.'}</Text>}
           />
-        </Animated.View>
+        </View>
     </Screen>
   );
 }

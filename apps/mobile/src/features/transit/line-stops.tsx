@@ -79,8 +79,8 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
           : stop.number ? 'Stop ' + stop.number : inRide ? 'On your ride' : 'On this service');
         function openStation(timetable: boolean) {
           setMenu(false);
+          if (timetable && onTimetable) return onTimetable(stop.id);
           if (!stationId) return;
-          if (timetable && onTimetable) return onTimetable(stationId);
           router.push({ pathname: '/station/[id]', params: { id: stationId, opposite: reverse ? '1' : '0',
             ...(timetable ? { timetable: line.id } : {}) } });
         }
@@ -102,7 +102,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
                   </View>
                   {!expanded && <Text style={styles.caption}>⌄</Text>}
                 </FeedbackPressable>
-                {expanded && !!stationId && <FeedbackPressable accessibilityRole="button" accessibilityLabel={'Options for ' + stop.name}
+                {expanded && (!!stationId || !!onTimetable) && <FeedbackPressable accessibilityRole="button" accessibilityLabel={'Options for ' + stop.name}
                   accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={styles.more}>
                   <Text style={styles.name}>•••</Text>
                 </FeedbackPressable>}
@@ -110,9 +110,9 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
               {expanded && <Animated.View entering={morph.entering}>
                 {passages ? <PassingRows rows={passages[stop.id] ?? []} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>No station details available for this planned stop.</Text>}
                 {menu && <View style={styles.wrap}>
-                  <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(false)}>
+                  {!!stationId && <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(false)}>
                     <Text style={styles.action}>Station details</Text>
-                  </FeedbackPressable>
+                  </FeedbackPressable>}
                   <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(true)}>
                     <Text style={styles.action}>Timetable</Text>
                   </FeedbackPressable>

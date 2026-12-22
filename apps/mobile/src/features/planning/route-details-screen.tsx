@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { colors, spacing, typography } from '@/theme';
-import { getPreviewRoute } from '@/api/planning';
+import { getPreviewRoute, readCachedPreviewRoute } from '@/api/planning';
 import { Screen } from '@/components/screen';
 import { StartRideButton } from './start-ride-button';
 import { RouteItinerary } from './route-itinerary';
@@ -24,10 +24,14 @@ export function RouteDetailsScreen() {
 function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
   destinationId?:string; routeId?:string; origin?:string; pickup?:string; dropoff?:string;
 }) {
-  const [preview, setPreview] = useState<Preview>();
-  const [loading, setLoading] = useState(Boolean(destinationId && routeId));
+  // A just-tapped card already owns this immutable API quote. Show it on
+  // the push's first frame rather than briefly replacing it with a spinner.
+  const [initialQuote] = useState(() => destinationId && routeId ? readCachedPreviewRoute(destinationId, routeId) : undefined);
+  const [preview, setPreview] = useState<Preview>(initialQuote);
+  const [loading, setLoading] = useState(Boolean(destinationId && routeId && !initialQuote));
 
   useEffect(() => {
+    if (initialQuote) return;
     if (!destinationId || !routeId) { setLoading(false); return; }
     let active = true;
     setLoading(true);
@@ -36,7 +40,7 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
       () => { if (active) { setPreview(undefined); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [destinationId, routeId, origin, pickup, dropoff]);
+  }, [destinationId, routeId, origin, pickup, dropoff, initialQuote]);
 
   return (
     <Screen
@@ -49,13 +53,14 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
           routeId: preview.route.id,
           schedule: { mode: 'depart', at: preview.route.departure },
           origin: preview.trip.origin,
-          pickup,
-          dropoff,
+          pickup: String(preview.route.pickupMinutes || 0),
+          dropoff: preview.route.dropoffMinutes ? '1' : '0',
         }} />
       ) : undefined}
     >
       {loading && <ActivityIndicator color={colors.ink} />}
       {!loading && !preview && <Text style={styles.muted}>This route is unavailable. Return to route options to choose another.</Text>}
+      {preview && <Text style={styles.muted}>Sample itinerary · Simulated times</Text>}
       {preview && (
         <RouteItinerary origin={preview.trip.origin} destination={preview.trip.destination.name} route={preview.route} />
       )}

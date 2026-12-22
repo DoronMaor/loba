@@ -24,10 +24,11 @@ function fareLabel(fare: RouteFare | null | undefined) {
   }
 }
 
-export function RouteOption({ route, baseline, arriveBy, onSelect }: {
+export function RouteOption({ route, baseline, arriveBy, selected, onSelect }: {
   route: PreviewRoute;
   baseline?: number;
   arriveBy?: boolean;
+  selected?: boolean;
   onSelect?: () => void;
 }) {
   const { departuresAt } = route;
@@ -94,7 +95,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
   ].filter(Boolean).join('. ');
   return onSelect ? (
     <FeedbackPressable testID={'route-' + route.id} accessibilityRole="button"
-      accessibilityLabel={label} accessibilityHint="Show the map and itinerary" style={style} onPress={onSelect}>
+      accessibilityLabel={label} accessibilityState={{selected}} accessibilityHint="Show the map and itinerary" style={style} onPress={onSelect}>
       {summary}
     </FeedbackPressable>
   ) : <View style={style}>{summary}</View>;

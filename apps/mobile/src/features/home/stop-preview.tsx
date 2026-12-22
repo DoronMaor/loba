@@ -1,10 +1,7 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
-import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useReducedMotion } from '@/animations/motion-preferences';
 import type { HomeStopPreview } from '@/api/home-transit';
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -15,21 +12,8 @@ export function StopPreview({ stop, onOpen }: {
   stop: HomeStopPreview;
   onOpen: () => void;
 }) {
-  const motion = useSharedValue(0);
-  const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (reducedMotion === null) return;
-    motion.value = reducedMotion ? 1 : withTiming(1, { duration: 140, easing: Easing.out(Easing.cubic) });
-  }, [motion, reducedMotion]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: motion.value,
-    transform: [{ translateY: interpolate(motion.value, [0, 1], [-6, 0]) }],
-  }));
-
   return (
-    <Animated.View style={[styles.card, animatedStyle]}>
+    <View style={styles.card}>
       <View style={styles.header}>
         <StationSign mode={stop.mode} size={32} />
         <View style={styles.nameBlock}>
@@ -48,7 +32,7 @@ export function StopPreview({ stop, onOpen }: {
           <Text style={styles.minutes}>{departure.minutes} min</Text>
         </View>
       )) : <Text style={styles.meta}>{stop.boardState==='loading'?'Loading departures…':stop.boardState==='unavailable'?'Departures unavailable':'No upcoming departures'}</Text>}
-    </Animated.View>
+    </View>
   );
 }
 

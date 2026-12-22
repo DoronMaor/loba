@@ -15,7 +15,8 @@ export function PlanningSheet(props: PlanningSheetProps) {
 }
 
 function SheetContent({ height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const reducedMotion = useReducedMotion();
+  const progress = useRef(new Animated.Value(reducedMotion === false ? 0 : 1)).current;
   const shift = useRef(new Animated.Value(0)).current;
   const [closing, setClosing] = useState(false);
   const keyboardScope = useRef<ComponentRef<typeof View>>(null);
@@ -27,7 +28,6 @@ function SheetContent({ height, dismissLabel, onDismiss, children }: PlanningShe
   }, [dismiss]);
   useSheetKeyboard(keyboardScope, handleBack);
   const [expanded, setExpanded] = useState(false);
-  const reducedMotion = useReducedMotion();
   const restingHeight = restingSheetHeight(height);
   const panelHeight = expanded ? height : restingHeight;
   const previousLayout = useRef({ height, panelHeight });
@@ -64,9 +64,8 @@ function SheetContent({ height, dismissLabel, onDismiss, children }: PlanningShe
   }, [expanded, height, panelHeight, reducedMotion, shift]);
 
   useEffect(() => {
-    if (reducedMotion === null) return;
     const end = closing ? 0 : 1;
-    if (reducedMotion) {
+    if (reducedMotion !== false) {
       progress.setValue(end);
       if (closing) onDismiss();
       return;

@@ -22,6 +22,7 @@ export function JourneyMapPreview({ route, origin, destination }: {
 }) {
   const [size, setSize] = useState<{ width: number; height: number }>();
   const [expanded, setExpanded] = useState(false);
+  const reducedMotion = useReducedMotion();
   const steps = useMemo(() => buildJourneySteps(route, { origin, destination: { name: destination } }),
     [route, origin, destination]);
   const map = useMemo(() => size && journeyMap(steps, 0, origin, undefined, 'scheduled', size.width, size.height),
@@ -39,12 +40,18 @@ export function JourneyMapPreview({ route, origin, destination }: {
           <View style={styles.circle}><Icon name="expand" size={22} /></View>
         </FeedbackPressable>
       </View>
-      {expanded && <FullScreenRoute steps={steps} origin={origin} close={() => setExpanded(false)} />}
+      {/* Keep the lightweight host mounted for the native dismiss transition. The
+          expensive body mounts only while the host presents; the covered inline map sleeps. */}
+      <Modal visible={expanded} presentationStyle="fullScreen"
+        animationType={reducedMotion === false ? 'slide' : 'none'}
+        onRequestClose={() => setExpanded(false)} statusBarTranslucent>
+        <FullScreenRoute steps={steps} origin={origin} visible={expanded} close={() => setExpanded(false)} />
+      </Modal>
     </>
   );
 }
 
-function FullScreenRoute({ steps, origin, close }: { steps: JourneyStep[]; origin: string; close: () => void }) {
+function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep[]; origin: string; visible: boolean; close: () => void }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
@@ -60,25 +67,23 @@ function FullScreenRoute({ steps, origin, close }: { steps: JourneyStep[]; origi
     available - cardHeight, overview ? undefined : selected), [steps, origin, width, available, cardHeight, selected, overview]);
 
   return (
-    <Modal presentationStyle="fullScreen" animationType={reducedMotion === false ? 'fade' : 'none'}
-      onRequestClose={close} statusBarTranslucent>
-      <View style={styles.screen} accessibilityViewIsModal onAccessibilityEscape={close}>
-        <HomeMap center={map.center} zoom={map.zoom} route={map.route} stops={map.markers}
-          animateCamera={reducedMotion === false} recenterKey={recenterKey} />
-        <View style={[styles.banner, { top, maxHeight: available, left: insets.left + 15, right: insets.right + 15 }]}>
-          <JourneyPlan preview steps={steps} currentStepIndex={0} onBrowse={browse} onHeight={setCardHeight} />
-        </View>
-        <View pointerEvents="box-none" style={[styles.actions, { bottom, left: insets.left + 15, right: insets.right + 15 }]}>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Close route map" onPress={close} style={styles.circle}>
-            <Icon name="close" size={24} />
-          </FeedbackPressable>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Show whole route"
-            onPress={() => { setOverview(true); setRecenterKey((key) => key + 1); }} style={styles.circle}>
-            <Icon name="locate" size={26} />
-          </FeedbackPressable>
-        </View>
+    <View style={styles.screen} accessibilityViewIsModal onAccessibilityEscape={close}>
+      {visible ? <HomeMap center={map.center} zoom={map.zoom} route={map.route} stops={map.markers}
+        animateCamera={reducedMotion === false} recenterKey={recenterKey} /> :
+        <MapFallback center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />}
+      <View style={[styles.banner, { top, maxHeight: available, left: insets.left + 15, right: insets.right + 15 }]}>
+        <JourneyPlan preview steps={steps} currentStepIndex={0} onBrowse={browse} onHeight={setCardHeight} />
       </View>
-    </Modal>
+      <View pointerEvents="box-none" style={[styles.actions, { bottom, left: insets.left + 15, right: insets.right + 15 }]}>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Close route map" onPress={close} style={styles.circle}>
+          <Icon name="close" size={24} />
+        </FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Show whole route"
+          onPress={() => { setOverview(true); setRecenterKey((key) => key + 1); }} style={styles.circle}>
+          <Icon name="locate" size={26} />
+        </FeedbackPressable>
+      </View>
+    </View>
   );
 }
 

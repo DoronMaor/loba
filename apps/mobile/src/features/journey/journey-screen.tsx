@@ -2,14 +2,12 @@ import { typeSize, typeWeight } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
 import { isRail } from '@/api/transport-mode';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import Animated from 'react-native-reanimated';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RideRing, rideAccent } from './ride-ring';
-import { useMorph } from '@/animations/use-morph';
 import { colors, buttons, typography, spacing, radii } from '@/theme';
 import { rideStepTitle } from '@/api/journey';
 import { Wordmark } from '@/components/brand/wordmark';
@@ -40,6 +38,11 @@ export function JourneyScreen() {
     destinationId?: string; routeId?: string; origin?: string; pickup?: string; dropoff?: string;
   }>();
   const [failed, setFailed] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const didAutoStart = useRef(false);
   const sawActiveRide = useRef(false);
   const hasRouteParams = Boolean(destinationId || routeId);
@@ -51,11 +54,11 @@ export function JourneyScreen() {
     }
     if (didAutoStart.current || sawActiveRide.current || arrival || status !== 'idle' || !hasRouteParams) return;
     didAutoStart.current = true;
-    let active = true;
     void startJourney({ destinationId, routeId, origin, pickup, dropoff }).then((ok) => {
-      if (active && !ok) setFailed(true);
+      // The provider changes to loading before the request settles. That is
+      // not an unmount; a failed direct-link start must still offer a way out.
+      if (mounted.current && !ok) setFailed(true);
     });
-    return () => { active = false; };
   }, [status, journey, arrival, hasRouteParams, destinationId, routeId, origin, pickup, dropoff, startJourney]);
 
   useFocusEffect(useCallback(() => {
@@ -80,7 +83,13 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
     acknowledgeDisruption, setFeedStatus, setAutoSimulate,
   } = ride;
   const [toolsOpen, setToolsOpen] = useState(false);
-  const morph = useMorph();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const previousMode = useRef(mode);
+  useEffect(() => {
+    // A local update needs its new instruction in view, not another screen entrance.
+    if (previousMode.current !== mode) scroll.current?.scrollTo({ y: 0, animated: false });
+    previousMode.current = mode;
+  }, [mode]);
 
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -126,7 +135,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
-      <ScrollView key={mode} contentContainerStyle={styles.content}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View><Wordmark size={24} /><Text style={styles.meta}>Sample ride</Text></View>
           <View style={styles.arrival}>
@@ -135,7 +144,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
           </View>
         </View>
         {mode === 'zen' && (
-          <Animated.View key="zen" entering={morph.entering} style={styles.modeSection}>
+          <View style={styles.modeSection}>
             <View style={styles.center}>
               <Text accessibilityLiveRegion="polite" style={[styles.status, feedStatus !== 'live' && styles.warning]}>●  {statusText}</Text>
               <RideRing size={ringSize} progress={progress} color={accent}>
@@ -182,10 +191,10 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
                 </FeedbackPressable>
               </View>
             )}
-          </Animated.View>
+          </View>
         )}
         {mode === 'updates' && (
-          <Animated.View key="updates" entering={morph.entering} style={styles.modeSection}>
+          <View style={styles.modeSection}>
             <View style={styles.center}>
               <Text style={styles.meta}>Simulated update · Line {routeLine ?? trip.line}</Text>
               <RideRing size={ringSize} progress={progress} color={info.color}>
@@ -200,14 +209,14 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
             </View>
             <Button label="Return to Zen" onPress={() => acknowledgeDisruption()} />
             <Button label="Show updated journey" secondary onPress={() => { acknowledgeDisruption(); goHome(); }} />
-          </Animated.View>
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }, (previous, next) => {
   // Keep the outgoing scene intact until the stack removes it. The provider
-  // emits an arrival step and then clears the ride before the fade finishes.
+  // emits an arrival step and then clears the ride before the navigator finishes returning to Home.
   if (!previous.ride.journey) return false;
   const { journey, currentStepIndex } = next.ride;
   return !journey || journey.steps[currentStepIndex]?.kind === 'arrived';

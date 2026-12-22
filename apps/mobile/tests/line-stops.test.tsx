@@ -9,10 +9,10 @@ import { LineScreen } from '../src/features/transit/line-screen';
 import { StationScreen } from '../src/features/transit/station-screen';
 import { JourneyScreen } from '../src/features/transit/transit-screens';
 
-let mockParams: { id: string; vehicle?: string; routeId?: string;legId?:string; departure?:string };
+let mockParams: { id: string; direction?: string; vehicle?: string; routeId?: string;legId?:string; departure?:string };
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), canGoBack: jest.fn(), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]),
 }));
@@ -205,4 +205,39 @@ test('unrelated parent renders retain departure rows until their inputs change',
     expect(spy.mock.calls.length).toBeGreaterThan(first);
     await view.unmount();
   } finally {spy.mockRestore();}
+});
+
+test('an opposite-platform arrival opens the matching line direction', async () => {
+  mockParams = { id: 'central' };
+  const station = await render(<StationScreen />, {wrapper: ApiQueryProvider});
+  await screen.findByRole('header', {name:'Central Station'});
+  await press(/Opposite stop/);
+  await fireEvent.press(await screen.findByRole('button',{name:/51 Petah Tikva Central Station/}));
+  expect(router.push).toHaveBeenCalledWith({pathname:'/lines/[id]', params:{id:'51',direction:'reverse'}});
+  await station.unmount();
+  mockParams = {id:'51',direction:'reverse'};
+  await render(<LineScreen />, {wrapper:ApiQueryProvider});
+  expect(await screen.findByRole('header', {name:'Petah Tikva'})).toBeVisible();
+});
+
+test('a planned stop timetable uses the occurrence even without a catalog station', async () => {
+  const {routes} = await planningClient.listPreviewRoutes('home', {pickupMinutes:0,dropoff:false,schedule:{mode:'depart',at:Date.UTC(2026,6,1,9,30)}});
+  const route = routes[0], leg = route.legs.find(l => 'line' in l)!;
+  if (!('line' in leg)) throw Error('fixture missing ride');
+  mockParams = {id:leg.line,routeId:route.id,legId:leg.legId};
+  await render(<LineScreen />, {wrapper:ApiQueryProvider});
+  await fireEvent.press(await screen.findByRole('button',{name:/Get off here/}));
+  await press('Options for '+leg.to);
+  await press('Timetable');
+  expect(screen.getByRole('button', {name:leg.to,selected:true})).toBeVisible();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+test.each([true,false])('vehicle Back uses the caller, and only replaces Home without history (%p)', async history => {
+  jest.mocked(router.canGoBack).mockReturnValue(history);
+  await render(<JourneyScreen />, {wrapper:ApiQueryProvider});
+  await screen.findByText('Trip simulation');
+  await press('Back');
+  if (history) {expect(router.back).toHaveBeenCalledTimes(1);expect(router.replace).not.toHaveBeenCalled();}
+  else {expect(router.replace).toHaveBeenCalledWith('/');expect(router.back).not.toHaveBeenCalled();}
 });

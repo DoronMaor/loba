@@ -1,10 +1,10 @@
 import {act, render, screen} from '@testing-library/react-native';
 import {RouteDetailsScreen} from '@/features/planning/route-details-screen';
-import {getPreviewRoute} from '@/api/planning';
+import {getPreviewRoute,readCachedPreviewRoute} from '@/api/planning';
 
 let mockParams:Record<string,string|string[]> = {};
 jest.mock('expo-router',()=>({useLocalSearchParams:()=>mockParams}));
-jest.mock('@/api/planning',()=>({getPreviewRoute:jest.fn()}));
+jest.mock('@/api/planning',()=>({getPreviewRoute:jest.fn(),readCachedPreviewRoute:jest.fn()}));
 jest.mock('@/components/screen',()=>({Screen:({children,footer}:any)=><>{children}{footer}</>}));
 jest.mock('@/features/planning/route-itinerary',()=>({RouteItinerary:()=>null}));
 jest.mock('@/features/planning/start-ride-button',()=>({StartRideButton:({params}:any)=>{
@@ -28,4 +28,14 @@ test('changing links never exposes the previous quote; ambiguous or missing IDs 
   mockParams={destinationId:'d'};
   await view.rerender(<RouteDetailsScreen/>);
   expect(getPreviewRoute).toHaveBeenCalledTimes(2);
+});
+
+test('a just-fetched quote shows its own Start action immediately without a duplicate async lookup', async()=>{
+  const quote={trip:{destination:{id:'d',name:'D'},origin:'O'},route:{id:'q',departure:10}} as Awaited<ReturnType<typeof getPreviewRoute>>;
+  jest.mocked(readCachedPreviewRoute).mockReturnValueOnce(quote);
+  jest.mocked(getPreviewRoute).mockClear();
+  mockParams={destinationId:'d',routeId:'q'};
+  await render(<RouteDetailsScreen/>);
+  expect(screen.getByText('Start q')).toBeVisible();
+  expect(getPreviewRoute).not.toHaveBeenCalled();
 });

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { router } from 'expo-router';
 import { HomeScreen } from '../src/features/home/home-screen';
-import { ProfileScreen } from '../src/features/profile/profile-screen';
+import { PrivacyScreen, ProfileScreen } from '../src/features/profile/profile-screen';
 import RideHistory from '../src/app/rides';
 
 const mockRefocus = new Set<() => void>();
@@ -104,7 +104,10 @@ test('opening Active ride leaves the measured, expanded Home panel intact until 
     await fireEvent.press(screen.getByRole('button', {name: 'All steps'}));
     const pager = screen.getByTestId('journey-pager');
     const itinerary = screen.getByText('All steps');
+    jest.mocked(router.push).mockClear();
     await fireEvent.press(screen.getByTestId('home-active-ride'));
+    await fireEvent.press(screen.getByTestId('home-active-ride'));
+    expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenLastCalledWith('/journey');
     expect(setMode).toHaveBeenCalledWith('zen');
     // Navigation hasn't committed yet. No new layout event or empty-width frame is needed.
@@ -131,4 +134,34 @@ test('New Ride pauses the retained Home map and closing restores it with the cur
   await fireEvent.press(screen.getByText('Close test sheet'));
   expect(mockMap.mock.lastCall?.[0]).toMatchObject({paused:false,userLocation:mockPoint});
   await view.unmount(); mockPoint = undefined;
+});
+
+test.each(['Go back', 'Continue'])('Privacy %s pops its actual caller or falls back to Profile on a direct link', async name => {
+  await render(<PrivacyScreen />);
+  jest.mocked(router.back).mockClear();
+  jest.mocked(router.replace).mockClear();
+  jest.mocked(router.canGoBack).mockReturnValue(true);
+  await fireEvent.press(screen.getByRole('button', {name}));
+  expect(router.back).toHaveBeenCalled();
+  jest.mocked(router.canGoBack).mockReturnValue(false);
+  await fireEvent.press(screen.getByRole('button', {name}));
+  expect(router.replace).toHaveBeenLastCalledWith('/profile');
+});
+
+test('Profile pushes each child, including the selected favorite line', async () => {
+  const { profileApi } = require('../src/api/profile');
+  const read = jest.spyOn(profileApi, 'getProfile').mockResolvedValueOnce({
+    favoriteLines: ['51'], favoriteStations: [], learning: false, walkingPace: null,
+  });
+  try {
+    await render(<ProfileScreen />);
+    for (const [label, path] of [
+      ['My rides', '/rides'], ['Privacy & data', '/profile/privacy'], ['Font licenses', '/profile/font-licenses'],
+    ]) {
+      await fireEvent.press(screen.getByText(label));
+      expect(router.push).toHaveBeenLastCalledWith(path);
+    }
+    await fireEvent.press(await screen.findByText('51'));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/lines/[id]', params: { id: '51' } });
+  } finally { read.mockRestore(); }
 });

@@ -18,3 +18,5 @@ export const LinearTransition = transition();
 export const useSharedValue = (value: number) => ({ value });
 export const useAnimatedStyle = (style: () => object) => style();
 export const withTiming = (value: number) => value;
+
+export const ReduceMotion = { System: 'system', Always: 'always', Never: 'never' };

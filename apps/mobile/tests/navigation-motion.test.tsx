@@ -1,13 +1,18 @@
 import { routeAnimation } from '@/animations/navigation';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
+import { I18nManager, Platform } from 'react-native';
+import { router } from 'expo-router';
+import { BackButton } from '@/components/back-button';
 import RootLayout from '../src/app/_layout';
 const mockStack = jest.fn();
 let mockMotion: boolean | null = false;
 jest.mock('expo-router',()=>{const R=require('react');return {
   usePathname:()=>'/',
+  router: { back:jest.fn(), replace:jest.fn(), canGoBack:jest.fn() },
   Stack:Object.assign((props:any)=>{mockStack(props);return R.createElement(R.Fragment,null,props.children);},{Screen:()=>null}),
 };});
+jest.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})}));
 jest.mock('expo-font',()=>({useFonts:()=>[true,undefined]}));
 jest.mock('expo',()=>({isRunningInExpoGo:()=>true}));
 jest.mock('expo-splash-screen',()=>({preventAutoHideAsync:async()=>{}}));
@@ -27,4 +32,51 @@ test.each([false,true,null])('all routes inherit a single push/pop policy for re
   }
   expect(routeAnimation(preference)).toBe(props.screenOptions.animation);
   await view.unmount();
+});
+
+test.each([
+  ['android', false, 'slide_from_right'],
+  ['android', true, 'slide_from_left'],
+  ['ios', false, 'slide_from_right'],
+  ['ios', true, 'slide_from_right'], // Native default mirrors under UIKit.
+] as const)('native push direction: %s, RTL=%s', (platform, rtl, expected) => {
+  expect(routeAnimation(false, platform, rtl)).toBe(expected);
+  expect(routeAnimation(true, platform, rtl)).toBe('none');
+  expect(routeAnimation(null, platform, rtl)).toBe('none');
+});
+
+test('Android Results alone retains the screen below; later detail screens are opaque cards', async () => {
+  const original = Platform.OS;
+  try {
+    Platform.OS = 'android';
+    const app = await render(<RootLayout />);
+    const stack = mockStack.mock.lastCall![0];
+    expect(stack.screenOptions.presentation).toBe('card');
+    expect(stack.initialRouteName).toBeUndefined();
+    const entries = React.Children.toArray(stack.children).filter(React.isValidElement);
+    const options = Object.fromEntries(entries.map(entry => {
+      const { name, options } = entry.props as { name: string; options: object };
+      return [name, options];
+    }));
+    expect(options.index).toMatchObject({freezeOnBlur:false});
+    expect(options['plan/results']).toMatchObject({presentation:'transparentModal',contentStyle:{backgroundColor:expect.any(String)}});
+    await app.unmount();
+  } finally { Platform.OS = original; }
+});
+
+test.each([false,true])('visible Back follows layout, pops the real caller, or replaces on direct entry (RTL=%s)', async rtl => {
+  const original = I18nManager.isRTL;
+  try {
+    I18nManager.isRTL = rtl;
+    const app = await render(<BackButton fallbackHref="/search" />);
+    expect(screen.getByText(rtl ? '\u200e›' : '\u200e‹')).toBeTruthy();
+    const back = screen.getByRole('button', {name:'Back'});
+    jest.mocked(router.canGoBack).mockReturnValueOnce(true);
+    await fireEvent.press(back);
+    expect(router.back).toHaveBeenCalled();
+    jest.mocked(router.canGoBack).mockReturnValueOnce(false);
+    await fireEvent.press(back);
+    expect(router.replace).toHaveBeenLastCalledWith('/search');
+    await app.unmount();
+  } finally { I18nManager.isRTL = original; }
 });

@@ -1,13 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { exitGuidance, getJourneyPreview } from '../src/api/journey';
 import { JourneyScreen } from '../src/features/journey/journey-screen';
 
 let mockRide: object;
+let mockParams: { destinationId?: string } = {};
 jest.mock('../src/features/journey/active-journey-context', () => ({ useActiveJourney: () => mockRide }));
 jest.mock('expo-router', () => ({
   router: { dismissTo: jest.fn() },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('../src/components/brand/wordmark', () => ({ Wordmark: () => null }));
@@ -17,6 +18,7 @@ jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('reac
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockParams = {};
   const journey = await getJourneyPreview('home', 'direct');
   mockRide = {
     status: 'active', mode: 'zen', journey, currentStepIndex: journey!.steps.length - 2,
@@ -60,4 +62,37 @@ test('Zen warns within the ride and keeps the transfer as the next step', async 
   expect(screen.getByText('Get off next')).toBeVisible();
   expect(screen.getByText(/1 stop remaining/)).toBeVisible();
   expect(screen.getByText(next)).toBeVisible();
+});
+
+test('an unresolved update replaces only the guidance, not the ride header or navigation', async () => {
+  const acknowledgeDisruption = jest.fn();
+  const { rerender } = await render(<JourneyScreen />);
+  const header = screen.getByText('Sample ride');
+  mockRide = { ...mockRide, status: 'disrupted', mode: 'updates', acknowledgeDisruption };
+  await rerender(<JourneyScreen />);
+  expect(screen.getByText('Sample ride')).toBe(header);
+  await fireEvent.press(screen.getByText('Return to Zen'));
+  expect(acknowledgeDisruption).toHaveBeenCalledTimes(1);
+  expect(router.dismissTo).not.toHaveBeenCalled();
+  mockRide = { ...mockRide, status: 'active', mode: 'zen' };
+  await rerender(<JourneyScreen />);
+  expect(screen.getByText('Sample ride')).toBe(header);
+  expect(screen.getByText('Chill walk')).toBeVisible();
+});
+
+test('failed direct-link start exits loading after the provider changes status', async () => {
+  let resolve!: (ok: boolean) => void;
+  const startJourney = jest.fn(() => new Promise<boolean>(r => { resolve = r; }));
+  mockParams = { destinationId: 'unavailable' };
+  mockRide = { status: 'idle', startJourney };
+  const { rerender } = await render(<JourneyScreen />);
+  mockRide = { ...mockRide, status: 'loading' };
+  await rerender(<JourneyScreen />);
+  await act(async () => { resolve(false); });
+  mockRide = { ...mockRide, status: 'idle' };
+  await rerender(<JourneyScreen />);
+  expect(screen.getByText('Journey unavailable')).toBeVisible();
+  expect(startJourney).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByText('Home'));
+  expect(router.dismissTo).toHaveBeenCalledWith('/');
 });
