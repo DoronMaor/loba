@@ -1,3 +1,4 @@
+import { forwardChevron } from '@/theme/interface-locale';
 import { ServiceBadge } from '@/components/service-badge';
 import { IllustratedMap } from '@/features/home/home-map';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -5,7 +6,7 @@ import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { I18nManager, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { profileApi } from '@/api/profile';
@@ -128,7 +129,7 @@ function FavoriteBadge({id}:{id:string}) {
 }
 function Preference({ label, value, onPress, dark }: { label: string; value?: string; onPress?: () => void; dark?: boolean }) {
   if (!onPress) return <View style={styles.preference}><Text style={[styles.rowTitle,styles.grow]}>{label}</Text><Text style={styles.subtitle}>{value}</Text></View>;
-  return <FeedbackPressable accessibilityRole="button" onPress={onPress} style={styles.preference}><Text style={[dark ? styles.rowTitleLight : styles.rowTitle, styles.grow]}>{label}</Text>{value && <Text style={styles.subtitle}>{value}</Text>}<Text style={[styles.arrow,dark && styles.white]}>{I18nManager.isRTL ? '‹' : '›'}</Text></FeedbackPressable>;
+  return <FeedbackPressable accessibilityRole="button" onPress={onPress} style={styles.preference}><Text style={[dark ? styles.rowTitleLight : styles.rowTitle, styles.grow]}>{label}</Text>{value && <Text style={styles.subtitle}>{value}</Text>}<Text style={[styles.arrow,dark && styles.white]}>{forwardChevron()}</Text></FeedbackPressable>;
 }
 const styles = StyleSheet.create({
   light: { flex: 1, backgroundColor: colors.bg },

@@ -1,12 +1,13 @@
+import { syncDocumentLocale, webDirectionProps } from '@/theme/interface-locale';
 import { Platform } from 'react-native';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { routeAnimation } from '@/animations/navigation';
 import { getThemedMapStyle } from '@/features/home/open-free-map-config';
 import { HomeLocationProvider } from '@/features/home/use-device-location';
 import { useFonts } from 'expo-font';
 import { fontSources } from '@/theme/typography';
 import { FontAvailability } from '@/components/app-text';
-import { colors } from '@/theme';
+import { atlas, colors } from '@/theme';
 import { Stack, usePathname } from 'expo-router';
 import { isRunningInExpoGo } from 'expo';
 import * as SplashScreen from 'expo-splash-screen';
@@ -26,16 +27,17 @@ function Navigation() {
       <Stack.Screen name="index" options={{ freezeOnBlur: false }} />
       {/* Keep Android's previous native texture attached behind the opaque Results screen. */}
       <Stack.Screen name="plan/results" options={Platform.OS === 'android' ? {
-        presentation: 'transparentModal', contentStyle: {backgroundColor: colors.surface},
+        presentation: 'transparentModal', contentStyle: {backgroundColor: atlas.paper},
       } : {}} />
       <Stack.Screen name="journey" options={{
-        contentStyle: { backgroundColor: colors.dark },
+        contentStyle: { backgroundColor: atlas.paper },
       }} />
     </Stack>
   );
 }
 
 export default function RootLayout() {
+  useLayoutEffect(syncDocumentLocale, []);
   const pathname = usePathname();
   const [loaded, error] = useFonts(fontSources);
   // Load only the coordinate-free style while GPS and the original intro run.
@@ -45,7 +47,7 @@ export default function RootLayout() {
   return (
     <HomeLocationProvider enabled={pathname === '/'} canPrompt={ready}>
       {ready ? (
-        <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
+        <GestureHandlerRootView {...webDirectionProps()} style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
           if (pathname !== '/') SplashScreen.hide();
         }}>
           <FontAvailability.Provider value={loaded}>

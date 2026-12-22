@@ -1,11 +1,13 @@
 import { typeSize, typeWeight } from '@/theme/typography';
-import { savedPlaceLabels, savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
+import { savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
 import { Icon } from '@/components/icon';
 import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
 import { ExpandableRideChip } from './expandable-ride-chip';
 import { SelectionOption } from '@/components/selection-option';
 import { transportColors, type TransportMode } from '@/api/transport-mode';
-import { buttons, colors, radii, typography } from '@/theme';
+import { atlas, colors } from '@/theme';
+import { fieldLabel, savedLabel } from './planning-labels';
+import { AtlasAction, atlasCopy as t } from '@/components/fold-atlas';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -16,7 +18,7 @@ import { RideNavigationMark } from './ride-navigation-mark';
 
 export function PlanningViewport({ children, neutral = false }: { children: ReactNode; neutral?: boolean }) {
   const { width } = useWindowDimensions();
-  return <View style={[styles.viewport, { width: Math.min(width, 480) }, neutral && { backgroundColor: colors.bgNeutral }]}>{children}</View>;
+  return <View style={[styles.viewport, { width: Math.min(width, 480) }, neutral && { backgroundColor: atlas.paper }]}>{children}</View>;
 }
 
 export function PreviewMap({ geometry = [] }: { geometry?: { path: string; kind: TransportMode | 'walk' }[] }) {
@@ -42,11 +44,8 @@ export function PlanningButton({ label, onPress, disabled, busy, showNavigationM
   label: string; onPress: () => void; disabled?: boolean; busy?: boolean; showNavigationMark?: boolean;
 }) {
   return (
-    <FeedbackPressable accessibilityRole="button" onPress={onPress} disabled={disabled} accessibilityState={{ disabled, busy }}
-      style={[styles.button, showNavigationMark && styles.navigationButton, disabled && styles.disabledButton]}>
-      {showNavigationMark && <RideNavigationMark color={disabled ? colors.inkMuted : colors.brandGreen} />}
-      <Text style={[styles.buttonText, disabled && styles.disabledButtonText]}>{label}</Text>
-    </FeedbackPressable>
+    <AtlasAction onPress={onPress} busy={busy} disabled={disabled} label={label}
+      leading={showNavigationMark ? <RideNavigationMark color={disabled ? colors.inkMuted : atlas.onAction} /> : undefined} />
   );
 }
 
@@ -60,10 +59,10 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
   setup: (slot: SavedPlaceSlot) => void;
   iconOnly?: boolean;
 }) {
-  const fieldName = field === 'origin' ? 'starting point' : 'destination';
+  const fieldName = fieldLabel(field);
 
   const choices = savedPlaceSlots.map((slot) => {
-    const label = savedPlaceLabels[slot];
+    const label = savedLabel(slot);
     if (!saved) {
       const surface = <View style={iconOnly ? styles.iconSurface : undefined}>
         <Icon name={slot} size={iconOnly ? 15 : 21} color={colors.inkMuted} />
@@ -71,19 +70,19 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
       const style = iconOnly ? styles.iconTarget : styles.pickerChoice;
       return retry ? (
         <FeedbackPressable key={slot} style={style} accessibilityRole="button"
-          accessibilityLabel={`Retry loading ${label}`} onPress={retry}>{surface}</FeedbackPressable>
+          accessibilityLabel={t(`Retry loading ${label}`,`ניסיון נוסף לטעינת ${label}`)} onPress={retry}>{surface}</FeedbackPressable>
       ) : <View key={slot} style={style} accessible accessibilityState={{ busy: true }}
-        accessibilityLabel={`Loading ${label}`}>{surface}</View>;
+        accessibilityLabel={t(`Loading ${label}`,`בטעינת ${label}`)}>{surface}</View>;
     }
     const place = saved[slot];
     const targetId = field + (place ? '-' : '-unset-') + slot;
     if (iconOnly) return <ExpandableRideChip key={slot} testID={targetId} surfaceID={targetId + '-surface'}
       active={!!place && activeSlot === slot} dashed={!place} label={label}
-      accessibilityLabel={place ? `Use ${label} for ${fieldName}: ${place.name}` : `Set ${label} for ${fieldName}`}
+      accessibilityLabel={place ? t(`Use ${label} for ${fieldName}: ${place.name}`,`${label} בתור ${fieldName}: ${place.name}`) : t(`Set ${label} for ${fieldName}`,`הגדרת ${label} בתור ${fieldName}`)}
       onPress={() => place ? choose(slot) : setup(slot)}>{color => <Icon name={slot} size={15} color={color} />}</ExpandableRideChip>;
     if (!place) return (
       <FeedbackPressable key={slot} testID={targetId} accessibilityRole="button"
-        accessibilityLabel={`Set ${label}`}
+        accessibilityLabel={t(`Set ${label}`,`הגדרת ${label}`)}
         onPress={() => setup(slot)} style={styles.unset}>
         <Icon name={slot} size={21} color={colors.inkMuted} />
         <Text style={styles.unsetLabel}>{label}</Text>
@@ -91,7 +90,7 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
     );
     return (
       <SelectionOption key={slot} testID={targetId} selected={activeSlot === slot || selectedId === place.id}
-        accessibilityLabel={`Use ${label} for ${fieldName}: ${place.name}`}
+        accessibilityLabel={t(`Use ${label} for ${fieldName}: ${place.name}`,`${label} בתור ${fieldName}: ${place.name}`)}
         style={styles.pickerChoice}
 
         onPress={() => choose(slot)}>
@@ -117,11 +116,6 @@ const styles = StyleSheet.create({
   unsetLabel: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
   savedLabel: { color: colors.ink, fontWeight: typeWeight.bold, fontSize: typeSize.label },
   viewport: { flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
-  top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: radii.lg, backgroundColor: colors.surface, minHeight: 50, paddingHorizontal: 14, gap: 10 },
+  top: { position: 'absolute', zIndex:1, start:atlas.gutter, flexDirection:'row', alignItems:'center' },
   inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
-  button: buttons.primary,
-  navigationButton: { flexDirection: 'row', gap: 9 },
-  buttonText: typography.buttonLabel,
-  disabledButton: { backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.borderSoft },
-  disabledButtonText: { color: colors.inkMuted },
 });

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import { colors, spacing, typography } from '@/theme';
+import { atlas, colors, spacing, typography } from '@/theme';
 import { getPreviewRoute, readCachedPreviewRoute } from '@/api/planning';
 import { Screen } from '@/components/screen';
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { StartRideButton } from './start-ride-button';
 import { RouteItinerary } from './route-itinerary';
 
@@ -44,7 +45,8 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
 
   return (
     <Screen
-      variant="floating"
+      variant="page"
+      header={preview ? <Text style={[styles.muted,{flexShrink:1}]}>{t('Sample itinerary · Simulated times','מסלול לדוגמה · זמנים בהדמיה')}</Text> : undefined}
       backFallback="/plan"
       contentStyle={styles.content}
       footer={preview ? (
@@ -60,7 +62,7 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
     >
       {loading && <ActivityIndicator color={colors.ink} />}
       {!loading && !preview && <Text style={styles.muted}>This route is unavailable. Return to route options to choose another.</Text>}
-      {preview && <Text style={styles.muted}>Sample itinerary · Simulated times</Text>}
+
       {preview && (
         <RouteItinerary origin={preview.trip.origin} destination={preview.trip.destination.name} route={preview.route} />
       )}
@@ -69,6 +71,6 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  content: { paddingHorizontal: atlas.gutter, gap: spacing.sm, backgroundColor:atlas.paper },
   muted: typography.description,
 });

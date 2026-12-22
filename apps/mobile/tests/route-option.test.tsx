@@ -56,3 +56,12 @@ test('rail-first boarding and delay copy follows the service, not the bus fixtur
   expect(screen.getByText(/^Train at /)).toBeVisible();
   expect(screen.queryByText(/next bus|this bus/i)).toBeNull();
 });
+
+test('a zero-margin transfer is visible and spoken, never endorsed as Recommended', async () => {
+  const {routes}=await listPreviewRoutes('azrieli',{pickupMinutes:0,dropoff:false});
+  const route=routes.find(r=>r.recommended)!;
+  await render(<RouteOption route={route} onSelect={jest.fn()}/>);
+  expect(screen.getByText('No spare transfer time.')).toBeVisible();
+  expect(screen.getByRole('button',{name:/Bus 51.*Light rail R1.*No spare transfer time/})).toBeVisible();
+  expect(screen.queryByText('Recommended')).toBeNull();
+});

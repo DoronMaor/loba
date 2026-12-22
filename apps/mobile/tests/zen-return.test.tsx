@@ -11,6 +11,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
+jest.mock('../src/features/home/static-map-preview', () => ({ StaticMapPreview: () => null }));
 jest.mock('../src/components/brand/wordmark', () => ({ Wordmark: () => null }));
 jest.mock('../src/animations/use-morph', () => ({ useMorph: () => ({}) }));
 jest.mock('react-native-reanimated', () => ({ View: require('react-native').View }));
@@ -28,13 +29,13 @@ beforeEach(async () => {
 
 test('arrival keeps the outgoing Zen scene until Home takes over', async () => {
   const { rerender } = await render(<JourneyScreen />);
-  expect(screen.getByText('Chill walk')).toBeVisible();
+  expect(screen.getByText('Walk to Home')).toBeVisible();
   mockRide = { ...mockRide, currentStepIndex: (mockRide as { currentStepIndex: number }).currentStepIndex + 1 };
   await rerender(<JourneyScreen />);
-  expect(screen.getByText('Chill walk')).toBeVisible();
+  expect(screen.getByText('Walk to Home')).toBeVisible();
   mockRide = { status: 'idle', arrival: { destination: 'Home' } };
   await rerender(<JourneyScreen />);
-  expect(screen.getByText('Chill walk')).toBeVisible();
+  expect(screen.getByText('Walk to Home')).toBeVisible();
   expect(router.dismissTo).toHaveBeenCalledWith('/');
   expect(router.dismissTo).toHaveBeenCalledTimes(1);
 });
@@ -53,14 +54,14 @@ test('Zen warns within the ride and keeps the transfer as the next step', async 
   const index = journey.steps.findIndex(step => step.action === 'Enjoy the ride');
   mockRide = { ...mockRide, journey, currentStepIndex: index };
   const { rerender } = await render(<JourneyScreen />);
-  expect(screen.getByText('Enjoy the ride')).toBeVisible();
-  const next = journey.steps[index + 1].title;
+  expect(screen.getByText('Your planned exit')).toBeVisible();
+  const next = 'Change at ' + journey.steps[index].stopName;
   expect(screen.getByText(next)).toBeVisible();
   const steps = journey.steps.map((step, i) => i === index ? exitGuidance(step) : step);
   mockRide = { ...mockRide, journey: { ...journey, steps } };
   await rerender(<JourneyScreen />);
-  expect(screen.getByText('Get off next')).toBeVisible();
-  expect(screen.getByText(/1 stop remaining/)).toBeVisible();
+  expect(screen.getByText('Check the stop sign')).toBeVisible();
+  expect(screen.queryByText(/1 stop remaining/)).toBeNull();
   expect(screen.getByText(next)).toBeVisible();
 });
 
@@ -71,13 +72,13 @@ test('an unresolved update replaces only the guidance, not the ride header or na
   mockRide = { ...mockRide, status: 'disrupted', mode: 'updates', acknowledgeDisruption };
   await rerender(<JourneyScreen />);
   expect(screen.getByText('Sample ride')).toBe(header);
-  await fireEvent.press(screen.getByText('Return to Zen'));
+  await fireEvent.press(screen.getByText('Return to guidance'));
   expect(acknowledgeDisruption).toHaveBeenCalledTimes(1);
   expect(router.dismissTo).not.toHaveBeenCalled();
   mockRide = { ...mockRide, status: 'active', mode: 'zen' };
   await rerender(<JourneyScreen />);
   expect(screen.getByText('Sample ride')).toBe(header);
-  expect(screen.getByText('Chill walk')).toBeVisible();
+  expect(screen.getByText('Walk to Home')).toBeVisible();
 });
 
 test('failed direct-link start exits loading after the provider changes status', async () => {
@@ -95,4 +96,48 @@ test('failed direct-link start exits loading after the provider changes status',
   expect(startJourney).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByText('Home'));
   expect(router.dismissTo).toHaveBeenCalledWith('/');
+});
+
+test('a sample reroute requires an explicit choice; reading the map and Android Back leave it pending', async () => {
+  const { BackHandler } = require('react-native');
+  const handlers = jest.spyOn(BackHandler, 'addEventListener');
+  const ack = jest.fn();
+  mockRide = {...mockRide, status:'disrupted', mode:'updates', disruptionIndex:1, acknowledgeDisruption:ack};
+  const view = await render(<JourneyScreen/>);
+  expect(screen.getByText('Keep original route')).toBeVisible();
+  await fireEvent.press(screen.getByRole('button',{ name:'Review on map'}));
+  expect(ack).not.toHaveBeenCalled();
+  await act(async () => { const back = handlers.mock.calls.at(-1)?.[1] as (() => boolean); expect(back()).toBe(true); });
+  expect(ack).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button',{ name:'Keep original route'}));
+  expect(ack).toHaveBeenLastCalledWith(false);
+  await fireEvent.press(screen.getByRole('button',{ name:/Use line.*66/}));
+  expect(ack).toHaveBeenLastCalledWith(true);
+  await view.unmount(); handlers.mockRestore();
+});
+
+test('zero-buffer transfer and missed connection use both exact stops, never promise another vehicle', async () => {
+  const journey = (await getJourneyPreview('home', 'recommended'))!;
+  const i = journey.steps.findIndex(step => step.kind === 'transfer');
+  mockRide = {...mockRide, journey, currentStepIndex:i, feedStatus:'stale'};
+  await render(<JourneyScreen/>);
+  expect(screen.getByText(/No spare time/)).toBeVisible();
+  expect(screen.getByText('Weizmann Institute')).toBeVisible();
+  expect(screen.getByText('Rehovot Train Station')).toBeVisible();
+  expect(screen.getByText(/Prediction stale/)).toBeVisible();
+  await fireEvent.press(screen.getByRole('button',{name:'Missed the connection?'}));
+  expect(screen.getByText(/No later service is confirmed/)).toBeVisible();
+});
+
+test('boarding distinguishes the quoted stop from the unknown signed destination', async () => {
+  const journey = (await getJourneyPreview('home', 'recommended'))!;
+  const i = journey.steps.findIndex(step => step.action === 'Wait here');
+  mockRide = {...mockRide, journey, currentStepIndex:i, feedStatus:'scheduled', source:'server'};
+  await render(<JourneyScreen/>);
+  expect(screen.getByRole('header',{name:/Find bus.*51/})).toBeVisible();
+  expect(screen.getByText(/signed destination is not supplied/)).toBeVisible();
+  expect(screen.getByText('Herzl / Menucha VeNachala')).toBeVisible();
+  expect(screen.getByText('Schedule only')).toBeVisible();
+  expect(screen.queryByText('Sample ride')).toBeNull();
+  expect(screen.queryByText('Show simulation controls')).toBeNull();
 });

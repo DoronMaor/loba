@@ -1,6 +1,8 @@
+import { interfaceIsRTL } from '@/theme/interface-locale';
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { colors, radii, spacing, typography } from '@/theme';
 import { useMemo, useRef, type ReactNode } from 'react';
-import { I18nManager, PanResponder, StyleSheet, View } from 'react-native';
+import { PanResponder, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -26,12 +28,12 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
   timing?: { minutes: number; onChange: (minutes: number) => void };
 }) {
   const morph = useMorph();
-  const label = `Private ride ${direction} transit`;
+  const label = t(`Private ride ${direction} transit`,direction==='to' ? 'הסעה לתחנה' : 'הסעה מהתחנה');
   return (
     <Animated.View layout={morph.layout} style={styles.group}>
       <Animated.View layout={morph.layout} style={styles.chipRow}>
         {children}
-        <ExpandableRideChip label="Private ride" active={enabled} dashed={!enabled} role="switch"
+        <ExpandableRideChip label={t('Private ride','הסעה פרטית')} active={enabled} dashed={!enabled} role="switch"
           accessibilityLabel={label} surfaceID={'private-ride-' + direction + '-surface'}
           onPress={() => { confirmSelection(); onToggle(!enabled); }}>
           {color => (<Svg width={14} height={14} viewBox="0 0 24 24">
@@ -63,7 +65,7 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
   const responder = useMemo(() => {
     function choose(x: number) {
       if (width.current <= trackInset * 2) return;
-      const distance = I18nManager.isRTL ? width.current - x : x;
+      const distance = interfaceIsRTL() ? width.current - x : x;
       const fraction = (distance - trackInset) / (width.current - trackInset * 2);
       onChange(clamp(min + Math.round(fraction * (max - min) / step) * step));
     }
@@ -81,8 +83,8 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
   const keyboard = {
     onKeyDown(event: { key?: string; nativeEvent?: { key: string }; preventDefault: () => void }) {
       const key = event.nativeEvent?.key ?? event.key;
-      const decrease = I18nManager.isRTL ? 'ArrowRight' : 'ArrowLeft';
-      const increase = I18nManager.isRTL ? 'ArrowLeft' : 'ArrowRight';
+      const decrease = interfaceIsRTL() ? 'ArrowRight' : 'ArrowLeft';
+      const increase = interfaceIsRTL() ? 'ArrowLeft' : 'ArrowRight';
       const next = key === 'Home' ? min : key === 'End' ? max
         : key === decrease || key === 'ArrowDown' ? minutes - step
         : key === increase || key === 'ArrowUp' ? minutes + step : undefined;
@@ -93,15 +95,15 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
   };
   return (
     <View style={styles.sliderArea}>
-      <View style={styles.sliderHeader}><Text style={styles.caption}>Time to reach transit</Text><Text style={styles.value}>{minutes} min</Text></View>
+      <View style={styles.sliderHeader}><Text style={styles.caption}>{t('Time to reach transit','זמן הגעה לתחנה')}</Text><Text style={styles.value}>{t(`${minutes} min`,`${minutes} דק׳`)}</Text></View>
       <View
         {...responder.panHandlers}
         {...keyboard}
         accessible
         tabIndex={enabled ? 0 : -1}
         accessibilityRole="adjustable"
-        accessibilityLabel="Time to reach transit" accessibilityHint="Adjust in five-minute steps"
-        accessibilityValue={{ min, max, now: minutes, text: `${minutes} minutes` }}
+        accessibilityLabel={t('Time to reach transit','זמן הגעה לתחנה')} accessibilityHint={t('Adjust in five-minute steps','שינוי בקפיצות של חמש דקות')}
+        accessibilityValue={{ min, max, now: minutes, text: t(`${minutes} minutes`,`${minutes} דקות`) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => {
           const action = event.nativeEvent.actionName;

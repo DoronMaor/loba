@@ -1,17 +1,20 @@
+import { interfaceIsRTL, backChevron, forwardChevron } from '@/theme/interface-locale';
 import { AnimatedAppText } from '@/components/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { isRail, transportColors } from '@/api/transport-mode';
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { I18nManager, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { colors, radii, spacing, typography } from '@/theme';
-import { rideStepTitle, type JourneyStep } from '@/api/journey';
+import { atlas, colors, radii, spacing, typography } from '@/theme';
+import type { JourneyStep } from '@/api/journey';
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { Icon } from '@/components/icon';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection } from '@/components/selection-feedback';
+import { foldStepLabel } from './fold-step-label';
 import { rideIcon } from './ride-guidance';
 
 const revealItinerary = FadeIn.duration(190).easing(Easing.out(Easing.cubic));
@@ -137,7 +140,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
           >
             {steps.map((entry, entryIndex) => (
               <FeedbackPressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded }}
-                accessibilityLabel={`${entry.action === 'Get off next' ? compactTitle(entry, busLine) : rideStepTitle(entry, busLine)}. ${expanded ? 'Collapse itinerary' : 'All steps'}`}
+                accessibilityLabel={`${foldStepLabel(entry,busLine)}. ${expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}`}
                 onPress={() => setExpanded(!expanded)} style={[styles.step, { width: pageWidth }]}
                 accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
                 <View style={[styles.badge, { backgroundColor: tone(entry) }]}>
@@ -149,22 +152,22 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
                     key={!preview && entryIndex === currentStepIndex ? 'active:' + entry.action : 'step'}
                     entering={!preview && entryIndex === currentStepIndex && morph.entering ? highlightStep : undefined}
                     style={[styles.stepTitle, entry.action === 'Get off next' && styles.exitTitle]}>
-                    {compactTitle(entry, busLine)}
+                    {foldStepLabel(entry, busLine)}
                   </AnimatedAppText>
                 </View>
                 {entryIndex === currentStepIndex && remainingMinutes !== undefined
-                  ? <Text style={styles.time}>{remainingMinutes} min left</Text>
-                  : entry.minutes > 0 && <Text style={styles.time}>{entry.minutes} min</Text>}
+                  ? <Text style={styles.time}>{t(`${remainingMinutes} min planned`, `${remainingMinutes} דק׳ לפי התכנון`)}</Text>
+                  : entry.minutes > 0 && <Text style={styles.time}>{t(`${entry.minutes} min`, `${entry.minutes} דק׳`)}</Text>}
               </FeedbackPressable>
             ))}
           </ScrollView>
         )}
         <View style={styles.navigation}>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Previous" disabled={index === 0 || !pageWidth}
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous','הקודם')} disabled={index === 0 || !pageWidth}
             onPress={() => showPage(index - 1)} style={styles.control}>
-            <Text style={[styles.arrow, index === 0 && styles.disabled]}>{I18nManager.isRTL ? '›' : '‹'}</Text>
+            <Text style={[styles.arrow, index === 0 && styles.disabled]}>{backChevron()}</Text>
           </FeedbackPressable>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? 'Collapse itinerary' : 'All steps'}
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}
             accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.progress}>
             {steps.map((entry, position) => (
               <View key={entry.id} style={[styles.segment, position < currentStepIndex && styles.done, position === index && styles.focus]}>
@@ -174,7 +177,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
               </View>
             ))}
             <Text accessibilityLiveRegion="polite" style={styles.meta}>
-              {preview ? 'Preview · ' : index === currentStepIndex ? 'Now · ' : index < currentStepIndex ? 'Past · ' : 'Next · '}{index + 1}/{steps.length} {reduceMotion !== false && (expanded ? '▴' : '▾')}
+              {preview ? t('Preview · ','תצוגה · ') : index === currentStepIndex ? t('Now · ','כעת · ') : index < currentStepIndex ? t('Past · ','קודם · ') : t('Next · ','הבא · ')}{index + 1}/{steps.length} {reduceMotion !== false && (expanded ? '▴' : '▾')}
             </Text>
             {reduceMotion === false && (
               <Animated.View accessible={false} style={chevronStyle}>
@@ -182,9 +185,9 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
               </Animated.View>
             )}
           </FeedbackPressable>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Next" disabled={index === steps.length - 1 || !pageWidth}
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next','הבא')} disabled={index === steps.length - 1 || !pageWidth}
             onPress={() => showPage(index + 1)} style={styles.control}>
-            <Text style={[styles.arrow, index === steps.length - 1 && styles.disabled]}>{I18nManager.isRTL ? '‹' : '›'}</Text>
+            <Text style={[styles.arrow, index === steps.length - 1 && styles.disabled]}>{forwardChevron()}</Text>
           </FeedbackPressable>
         </View>
       </View>
@@ -204,7 +207,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
           }}
           onContentSizeChange={centerSelection}
         >
-          <Text accessibilityRole="header" style={styles.itineraryHeading}>All steps</Text>
+          <Text accessibilityRole="header" style={styles.itineraryHeading}>{t('All steps','כל השלבים')}</Text>
           {steps.map((entry, entryIndex) => (
             <FeedbackPressable
               key={entry.id}
@@ -229,25 +232,16 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
                 <View style={[styles.dot, { borderColor: tone(entry) }, (preview ? entryIndex === index : entryIndex <= currentStepIndex) && { backgroundColor: tone(entry) }]} />
               </View>
               <View style={styles.itineraryCopy}>
-                <Text style={[styles.itineraryTitle, entryIndex < currentStepIndex && styles.completed]}>{rideStepTitle(entry, busLine)}</Text>
+                <Text style={[styles.itineraryTitle, entryIndex < currentStepIndex && styles.completed]}>{foldStepLabel(entry, busLine)}</Text>
                 <Text style={styles.description}>{entry.detail}</Text>
               </View>
-              {!preview && entryIndex === currentStepIndex && <Text style={styles.controlText}>Now</Text>}
+              {!preview && entryIndex === currentStepIndex && <Text style={styles.controlText}>{t('Now','כעת')}</Text>}
             </FeedbackPressable>
           ))}
         </ScrollView>
       </Animated.View>}
     </View>
   );
-}
-
-function compactTitle(step: JourneyStep, busLine?: string) {
-  if (step.kind === 'transfer') return 'Transfer at ' + step.stopName;
-  if (step.kind === 'walk') return 'Walk to ' + step.stopName;
-  if (step.line && step.action === 'Wait here') return 'Board at ' + step.stopName;
-  if (step.action === 'Get off next') return 'Get off next · ' + step.stopName;
-  if (step.action === 'Enjoy the ride') return 'Ride to ' + step.stopName;
-  return rideStepTitle(step, busLine);
 }
 
 function tone(step: JourneyStep) {
@@ -260,29 +254,29 @@ function connector(from: JourneyStep, to: JourneyStep) {
 
 const styles = StyleSheet.create({
   plan: { gap: 6, flexShrink: 1 },
-  panel: { backgroundColor: colors.dark, borderRadius: 20, overflow: 'hidden', boxShadow: `0px 5px 16px ${colors.shadow}` },
+  panel: { backgroundColor: atlas.paper, borderColor: atlas.rule, borderWidth: 1, borderRadius: atlas.radius, overflow: 'hidden', boxShadow: `0px 5px 16px ${colors.shadow}` },
   pager: { direction: 'ltr', flexGrow: 0 },
-  step: { direction: I18nManager.isRTL ? 'rtl' : 'ltr', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: 39, gap: 8 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 7, height: 29 },
+  step: { direction: interfaceIsRTL() ? 'rtl' : 'ltr', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: atlas.touch, gap: 8 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 7, minHeight: 29 },
   line: { color: colors.white, fontSize: typeSize.description, fontWeight: typeWeight.extrabold },
   stepCopy: { flex: 1 },
-  stepTitle: { color: colors.white, fontSize: typeSize.body, fontWeight: typeWeight.bold },
-  exitTitle: { color: colors.warningBright },
-  time: { color: colors.accentBright, fontSize: typeSize.label, fontWeight: typeWeight.bold, fontVariant: ['tabular-nums'] },
-  meta: { fontSize: typeSize.hint, color: colors.border, marginStart: 6, fontVariant: ['tabular-nums'] },
-  chevron: { fontSize: typeSize.hint, color: colors.border },
+  stepTitle: { color: atlas.ink, fontSize: typeSize.body, fontWeight: typeWeight.bold },
+  exitTitle: { color: atlas.warning },
+  time: { color: atlas.muted, fontSize: typeSize.label, fontWeight: typeWeight.bold, fontVariant: ['tabular-nums'] },
+  meta: { fontSize: typeSize.hint, color: atlas.muted, marginStart: 6, fontVariant: ['tabular-nums'] },
+  chevron: { fontSize: typeSize.hint, color: atlas.muted },
   description: { ...typography.description, fontSize: typeSize.label },
   navigation: { flexDirection: 'row', alignItems: 'center' },
-  progress: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: colors.inkMuted },
-  done: { backgroundColor: colors.accentTrack },
-  focus: { backgroundColor: colors.accentBright, height: 6, flex: 1.5 },
-  activeSegment: { ...StyleSheet.absoluteFill, borderRadius: 3, backgroundColor: colors.accentBright },
-  control: { minHeight: 44, width: 46, justifyContent: 'center', alignItems: 'center' },
-  arrow: { fontSize: typeSize.display, color: colors.white, lineHeight: 28 },
+  progress: { flex: 1, minHeight: atlas.touch, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: atlas.rule },
+  done: { backgroundColor: atlas.muted },
+  focus: { backgroundColor: atlas.ink, height: 6, flex: 1.5 },
+  activeSegment: { ...StyleSheet.absoluteFill, borderRadius: 3, backgroundColor: atlas.ink },
+  control: { minHeight: atlas.touch, width: atlas.touch, justifyContent: 'center', alignItems: 'center' },
+  arrow: { fontSize: typeSize.display, color: atlas.ink, lineHeight: 28 },
   controlText: { ...typography.body, color: colors.accent, fontSize: typeSize.description },
   disabled: { color: colors.inkMuted },
-  itinerary: { flexShrink: 1, overflow: 'hidden', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.lg },
+  itinerary: { flexShrink: 1, overflow: 'hidden', backgroundColor: atlas.paper, borderColor: atlas.rule, borderWidth: 1, borderRadius: radii.lg },
   itineraryContent: { padding: spacing.sm },
   itineraryHeading: { ...typography.cardTitle, margin: spacing.xs },
   itineraryRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radii.sm, paddingHorizontal: spacing.sm },

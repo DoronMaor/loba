@@ -1,3 +1,4 @@
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { memo, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, type ViewStyle } from 'react-native';
@@ -61,7 +62,7 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHe
       {...keyboard}
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={label}
+      accessibilityLabel={label==='Hours' ? t('Hours','שעות') : t('Minutes','דקות')}
       accessibilityValue={{ min: 0, max: count - 1, now: value, text: String(value).padStart(2, '0') }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={({ nativeEvent }) => move(current.current + (nativeEvent.actionName === 'increment' ? 1 : -1))}

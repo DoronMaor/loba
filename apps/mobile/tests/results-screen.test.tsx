@@ -31,7 +31,7 @@ jest.mock('../src/api/planning', () => ({
 }));
 
 const loadPreview = jest.requireActual<typeof import('../src/api/planning')>('../src/api/planning').listPreviewRoutes;
-const route = () => screen.getByRole('button', { name: /^Recommended/ });
+const route = () => screen.getByRole('button', { name: /^Bus 51.*Light rail R1/ });
 
 beforeEach(() => {
   mockParams = { destinationId: 'home', originId: 'work', origin: 'Work' };
@@ -42,7 +42,7 @@ beforeEach(() => {
 
 test('a comparison pushes only the exact quote; popping restores its same list, card and scroll host', async () => {
   const view = await render(<><ResultsScreen/></>);
-  const comparison = await screen.findByRole('button', { name: /^Recommended/ });
+  const comparison = await screen.findByRole('button', { name: /^Bus 51.*Light rail R1/ });
   const scrollFor = (card: typeof comparison) => {
     let host: typeof card | null = card;
     while (host && !/ScrollView$/.test(host.type)) host = host.parent;
@@ -73,9 +73,9 @@ test('a comparison pushes only the exact quote; popping restores its same list, 
 
 test('endpoint editing is local and Cancel uncovers the same route card', async () => {
   await render(<ResultsScreen/>);
-  const comparison = await screen.findByRole('button',{name:/^Recommended/});
+  const comparison = await screen.findByRole('button',{name:/^Bus 51.*Light rail R1/});
   await fireEvent.press(screen.getByRole('button',{name:/From:/}));
-  expect(screen.queryByRole('button',{name:/^Recommended/})).toBeNull();
+  expect(screen.queryByRole('button',{name:/^Bus 51.*Light rail R1/})).toBeNull();
   await fireEvent.press(screen.getByText('Cancel origin'));
   expect(route()).toBe(comparison);
   expect(mockPush).not.toHaveBeenCalled();
@@ -86,12 +86,12 @@ test('swapping exposes a loading state until the new route choices arrive', asyn
   const next = new Promise<Awaited<ReturnType<typeof listPreviewRoutes>>>(resolve => { finish = resolve; });
 
   const view = await render(<ResultsScreen />);
-  await screen.findByRole('button', { name: /^Recommended/ });
+  await screen.findByRole('button', { name: /^Bus 51.*Light rail R1/ });
   mockList.mockReturnValueOnce(next);
   await fireEvent.press(screen.getByRole('button', { name: 'Swap starting point and destination' }));
   await view.rerender(<ResultsScreen />);
   expect(screen.getByLabelText('Finding routes')).toBeVisible();
-  expect(screen.queryByRole('button', { name: /^Recommended/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Bus 51.*Light rail R1/ })).toBeNull();
 
   const preview = await loadPreview(mockParams.destinationId, { origin: mockParams.origin });
   await act(async () => { finish(preview); });
@@ -101,9 +101,9 @@ test('swapping exposes a loading state until the new route choices arrive', asyn
 
 test('route comparison distinguishes bus, train and light rail in the rider-facing results', async () => {
   await render(<ResultsScreen />);
-  expect(await screen.findByRole('button', { name: /^Recommended.*Bus 51.*Light rail R1/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: /^Fastest.*Bus 66.*Train RE1/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: /^Direct.*Bus 51.*No transfers/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Bus 51.*Light rail R1/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Bus 66.*Train RE1/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Bus 51.*No transfers/ })).toBeVisible();
   expect(screen.getByText('Sample routes · Simulated times')).toBeVisible();
 });
 
@@ -115,10 +115,11 @@ test('selection cards show the API fare, distinguish zero from unavailable, and 
   preview.routes[2].fare = { currency: 'ILS', amountMinor: 0, basis: 'quoted' };
   mockList.mockResolvedValue(preview);
   await render(<ResultsScreen />);
-  expect(await screen.findByRole('button', { name: /^Recommended.*Light rail R1.*Est\. fare ₪12\.34/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: /^Fastest.*Train RE1.*Fare unavailable/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: /^Direct.*₪0/ })).toBeVisible();
-  expect(screen.getByText('Est. fare ₪12.34')).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Bus 51.*Light rail R1.*Est\. fare ₪12\.34/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Bus 66.*Train RE1.*Fare unavailable/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Bus 51.*No transfers.*₪0/ })).toBeVisible();
+  expect(screen.getByText('₪12.34')).toBeVisible();
+  expect(screen.getByText('Est. fare')).toBeVisible();
 });
 
 
@@ -146,7 +147,7 @@ describe('route quote freshness', () => {
     const count = mockList.mock.calls.length;
     await advance(51 * 60000);
     expect(mockList).toHaveBeenCalledTimes(count);
-    expect(screen.queryByRole('button', {name:/^Recommended/})).toBeNull();
+    expect(screen.queryByRole('button', {name:/^Bus 51.*Light rail R1/})).toBeNull();
     expect(screen.getByText(/No routes can arrive/)).toBeVisible();
   });
 
@@ -178,7 +179,7 @@ test('a failed quote offers retry with identical input, unlike an empty result',
   expect(await screen.findByText('Couldn’t load routes.')).toBeVisible();
   const original = mockList.mock.calls[0];
   await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('button', { name: /^Recommended/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Bus 51.*Light rail R1/ })).toBeVisible();
   expect(mockList.mock.calls[1]).toEqual(original);
   expect(screen.queryByText('Couldn’t load routes.')).toBeNull();
 });
@@ -190,4 +191,12 @@ test.each([undefined, ['a','b']])('direct comparison without one destination off
   expect(screen.getByRole('button',{name:'Back'})).toBeVisible();
   expect(screen.queryByLabelText('Finding routes')).toBeNull();
   expect(mockList).not.toHaveBeenCalled();
+});
+
+test('planner-selected arrival time is passed to the typed quote on first focus',async()=>{
+  const at=Date.now()+3600000;
+  mockParams={...mockParams,timeMode:'arrive',timeAt:String(at)} as typeof mockParams;
+  await render(<ResultsScreen/>);
+  await screen.findByRole('button',{name:/^Bus 51.*Light rail R1/});
+  expect(mockList).toHaveBeenCalledWith('home',expect.objectContaining({schedule:{mode:'arrive',at}}));
 });

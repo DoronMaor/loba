@@ -32,6 +32,7 @@ interface ActiveJourneyContextValue {
   status: JourneyStatus;
   mode: JourneyMode;
   journey?: JourneyPreview;
+  source?: JourneySession['source'];
   arrival?: ArrivalSummary;
   currentStepIndex: number;
   remainingMinutes: number;
@@ -44,7 +45,7 @@ interface ActiveJourneyContextValue {
   setMode: (mode: JourneyMode) => void;
   advanceStep: () => void;
   triggerDisruption: () => void;
-  acknowledgeDisruption: () => void;
+  acknowledgeDisruption: (applyChange?: boolean) => void;
   setFeedStatus: (feedStatus: JourneyFeedStatus) => void;
   setAutoSimulate: (enabled: boolean) => void;
   endJourney: () => void;
@@ -125,11 +126,11 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     setMode('updates');
   }, [status]);
 
-  const acknowledgeDisruption = useCallback(() => {
+  const acknowledgeDisruption = useCallback((applyChange = false) => {
     if (!journey) return;
     const info = journey.scenario.disruptions[disruptionIndex];
-    if (info?.rerouteLine) setRouteLine(info.rerouteLine);
-    setAcknowledgedUpdate(info?.title);
+    if (applyChange && info?.rerouteLine) setRouteLine(info.rerouteLine);
+    setAcknowledgedUpdate(info?.rerouteLine && !applyChange ? undefined : info?.title);
     setDisruptionIndex((prev) => (prev + 1) % journey.scenario.disruptions.length);
     setStatus('active');
     setMode('zen');
@@ -208,6 +209,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     status,
     mode,
     journey: guidedJourney,
+    source: session.current?.source,
     arrival,
     currentStepIndex,
     remainingMinutes,

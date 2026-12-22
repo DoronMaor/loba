@@ -251,7 +251,7 @@ export function OpenFreeMap({
     <>
       {status && fallback}
       {!status && stationHosts.map(({ id, mode, element }) => createPortal(<StationSign mode={mode} size={32} />, element, id))}
-      <div ref={container} style={{ position: 'absolute', inset: 0, opacity: status && fallback ? 0 : 1, pointerEvents: status && fallback ? 'none' : undefined }} />
+      <div dir="ltr" ref={container} style={{ position: 'absolute', inset: 0, opacity: status && fallback ? 0 : 1, pointerEvents: status && fallback ? 'none' : undefined }} />
       {status && (!fallback || !status.startsWith('Loading')) && <OpenFreeMapStatus message={status} onRetry={status.startsWith('Loading') ? undefined : () => setAttempt(n => n+1)} />}
     </>
   );

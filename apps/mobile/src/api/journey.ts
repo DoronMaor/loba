@@ -1,6 +1,7 @@
 import { rehovotStopCoords } from './mock-stop-coordinates';
 import { type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
+import { isTransitLeg } from './connection-window';
 import { clock, minute } from './trip-time';
 import { getPreviewRoute, type PreviewRoute, type RouteRequest } from './planning';
 
@@ -16,6 +17,9 @@ export type JourneyFeedStatus = 'simulated' | 'live' | 'stale' | 'scheduled';
 
 export interface JourneyStep {
   id: string;
+  routeLegIndex?: number;
+  /** Geographic reference for a public stop, never device/pickup coordinates. */
+  publicStopPoint?: [number, number];
   action: JourneyActionState;
   title: string;
   detail: string;
@@ -42,17 +46,19 @@ export function coordsFor(name: string): [number, number] {
 }
 
 const disruptions: JourneyDisruption[] = [
-  { title: 'Still on track', detail: 'Bus delayed by 2 min near Herzl St.', action: 'Your connection at Weizmann Institute is safe.', time: '10:19', color: colors.accentBright },
-  { title: 'We’ve adjusted', detail: 'Tight transfer at Weizmann Institute', action: 'Board line 66 instead for a faster arrival.', rerouteLine: '66', time: '10:23', color: colors.warningBright },
-  { title: 'Change of plans', detail: 'Service slowed on Herzl St.', action: 'Get off at Rehovot Mall and walk 3 min.', time: '10:31', color: colors.dangerBright },
+  { title: 'Still on track', detail: 'Bus delayed by 2 min near Herzl St.', action: 'Check the times at Weizmann Institute before changing.', time: '10:19', color: colors.accentBright },
+  { title: 'We’ve adjusted', detail: 'Tight transfer at Weizmann Institute', action: 'Review line 66 on the map and confirm its sign before boarding.', rerouteLine: '66', time: '10:23', color: colors.warningBright },
+  { title: 'Change of plans', detail: 'Service slowed on Herzl St.', action: 'Check the sign for Rehovot Mall before getting off.', time: '10:31', color: colors.dangerBright },
 ];
 
 export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; destination: { name: string } }): JourneyStep[] {
   const steps: JourneyStep[] = [];
   route.legs.forEach((leg, index) => {
+    const onward = route.legs[index + 1];
     if (leg.kind === 'private') {
       const minutes = leg.duration;
       steps.push({
+        routeLegIndex: index,
         id: `private-${index}`,
         action: 'Wait here',
         title: leg.label.includes('to transit') ? 'Pickup ride to stop' : 'Drop-off ride to destination',
@@ -67,34 +73,38 @@ export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; d
     if (leg.kind === 'walk') {
       const minutes = leg.duration;
       const isFinal = index === route.legs.length - 1;
+      const stopName = isTransitLeg(onward) ? onward.from : trip.destination.name;
       steps.push({
+        routeLegIndex: index, publicStopPoint: isTransitLeg(onward) ? rehovotStopCoords[stopName] : undefined,
         id: `walk-${index}`,
         action: 'Chill walk',
         title: isFinal ? `Walk to ${trip.destination.name}` : 'Walk to boarding stop',
         detail: leg.label,
-        stopName: isFinal ? trip.destination.name : 'Herzl / Menucha VeNachala',
+        stopName,
         kind: 'walk',
         minutes,
-        coordinates: coordsFor(isFinal ? trip.destination.name : 'Herzl / Menucha VeNachala'),
+        coordinates: coordsFor(stopName),
       });
       return;
     }
     if (leg.kind === 'transfer') {
       const minutes = leg.duration;
       steps.push({
+        routeLegIndex: index, publicStopPoint: isTransitLeg(onward) ? rehovotStopCoords[onward.from] : undefined,
         id: `transfer-${index}`,
         action: 'Walk faster',
         title: 'Transfer to platform',
         detail: leg.label,
-        stopName: 'Rehovot Train Station',
+        stopName: isTransitLeg(onward) ? onward.from : '',
         kind: 'transfer',
         minutes,
-        coordinates: coordsFor('Rehovot Train Station'),
+        coordinates: coordsFor(isTransitLeg(onward) ? onward.from : ''),
       });
       return;
     }
     if (!('line' in leg)) return;
     steps.push({
+      routeLegIndex: index, publicStopPoint: rehovotStopCoords[leg.from],
       id: `board-${leg.kind}-${index}`,
       action: 'Wait here',
       title: `Board ${leg.line} at ${leg.from}`,
@@ -106,6 +116,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; d
       coordinates: coordsFor(leg.from),
     });
     steps.push({
+      routeLegIndex: index, publicStopPoint: rehovotStopCoords[leg.to],
       id: `ride-${leg.kind}-${index}`,
       action: 'Enjoy the ride',
       title: `Ride ${leg.line} to ${leg.to}`,
@@ -138,7 +149,7 @@ export function exitGuidance(step: JourneyStep): JourneyStep {
   return {
     ...step,
     action: 'Get off next',
-    detail: `1 stop remaining · Scheduled arrival ${step.alightAt}`,
+    detail: step.alightAt ? `Planned alighting · ${step.alightAt}` : 'Check the stop sign before getting off.',
     minutes: Math.ceil(step.minutes / Math.max(1, step.stops ?? 1)),
   };
 }

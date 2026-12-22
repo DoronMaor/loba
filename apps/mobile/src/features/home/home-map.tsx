@@ -1,3 +1,4 @@
+import { webDirectionProps } from '@/theme/interface-locale';
 import { projectSnapshot } from './map-snapshot-cache';
 import { layoutMarkers } from './marker-layout';
 import { colors } from '@/theme';
@@ -80,10 +81,10 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
     ...properties,
   })).sort((a,b) => Number(b.muted) - Number(a.muted));
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}
+    <View {...webDirectionProps('ltr')} testID="map-fallback-frame" pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
       {transparent ? null : plain ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]} /> : <IllustratedMap />}
-      {route && size.width > 0 && (
+      {(route || stops?.some(stop => stop.guidance)) && size.width > 0 && (
         <Svg pointerEvents="none" width="100%" height="100%">
           {segments?.map(({ d, outlineWidth }, i) => (
             <Path key={i} d={d} stroke={colors.surface} strokeWidth={outlineWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -112,7 +113,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
           style={[fallbackStyles.dot, { left: dot[0] - 9, top: dot[1] - 9 }]} />
       )}
       {!route && size.width > 0 && size.height > 0 && stops?.map((entry) => {
-        if (!entry.stationMode) return null;
+        if (!entry.stationMode || entry.guidance) return null;
         const [x, y] = project(entry.coordinates);
         if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
         const selected = selectedStopId === entry.id;

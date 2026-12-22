@@ -25,3 +25,25 @@ test('Hebrew interface copy is independent of script direction and opaque transi
   expect(atlasCopy('Board here','עלייה כאן',true)).toBe('עלייה כאן');
   expect(isolateTransitValue('R1 · 08:30 · ₪8')).toBe('\u2068R1 · 08:30 · ₪8\u2069');
 });
+
+test('action preserves its native event and exposes pending state without allowing repeat activation', async () => {
+  const press = jest.fn();
+  const view = await render(<AtlasAction label="Find routes" accessibilityLabel="Find routes to work" onPress={press}/>);
+  const event = { currentTarget: 42 };
+  await fireEvent.press(screen.getByRole('button', {name: 'Find routes to work'}), event);
+  expect(press).toHaveBeenCalledWith(expect.objectContaining(event));
+  await view.rerender(<AtlasAction label="Finding routes" busy onPress={press}/>);
+  const pending = screen.getByRole('button', {name:'Finding routes', busy:true, disabled:true});
+  await fireEvent.press(pending);
+  expect(press).toHaveBeenCalledTimes(1);
+});
+
+test('web layout direction follows script rather than translation availability', () => {
+  const {localeIsRTL} = require('../src/theme/interface-locale');
+  expect(localeIsRTL('he-IL')).toBe(true);
+  expect(localeIsRTL('ar-IL')).toBe(true);
+  expect(localeIsRTL('fa-IR')).toBe(true);
+  expect(localeIsRTL('en-IL')).toBe(false);
+  expect(localeIsRTL('az-Latn')).toBe(false);
+  expect(localeIsRTL('az-Arab')).toBe(true);
+});

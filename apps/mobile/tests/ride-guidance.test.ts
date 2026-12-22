@@ -8,7 +8,7 @@ async function sample(pickupMinutes = 0) {
   });
   if (!trip) throw new Error('Missing journey');
   const { steps } = trip;
-  return (key: string, feed: JourneyFeedStatus = 'live', reroute?: string) => {
+  return (key: string, feed: JourneyFeedStatus = 'simulated', reroute?: string) => {
     const index = steps.findIndex((entry) => entry.id.startsWith(key));
     const step = steps[index];
     return { step, icon: rideIcon(step), ...rideGuidance(steps, index, trip.trip.origin, reroute, feed, 390, 380) };
@@ -34,12 +34,12 @@ test('waiting, riding, and getting off focus on the relevant vehicle and stop', 
   expect(wait.title).toBe('Wait for Bus 51');
   expect(wait.detail).toContain('9:06');
   expect(wait.markers.map((m) => m.guidance?.label)).toEqual(['Bus 51', 'Board here']);
-  const ride = guidance('ride-bus', 'live', '66');
+  const ride = guidance('ride-bus', 'simulated', '66');
   expect(ride.markers[0].guidance?.label).toBe('Bus 66');
   expect(ride.markers[1].name).toContain('Weizmann Institute');
   expect(ride.markers[1].coordinates).toEqual(ride.step.coordinates);
 
-  const rail = guidance('ride-lightRail', 'live', '66');
+  const rail = guidance('ride-lightRail', 'simulated', '66');
   expect(rail.icon).toBe('lightRail');
   expect(rail.markers[0].guidance?.label).toBe('Light rail R1');
   expect(rail.detail).toContain('Science Park');
@@ -49,7 +49,7 @@ test('private steps and degraded feeds never show an unrelated vehicle', async (
   const guidance = await sample(10);
   expect(guidance('private').icon).toBe('car');
   expect(guidance('private').markers[0].guidance?.label).toBe('Pickup');
-  for (const feed of ['scheduled', 'stale'] as const) {
+  for (const feed of ['scheduled', 'stale', 'live'] as const) {
     expect(guidance('board-bus', feed).markers.map((m) => m.id)).toEqual(['target']);
     expect(guidance('ride-lightRail', feed).markers.map((m) => m.id)).toEqual(['target']);
   }
@@ -60,7 +60,7 @@ test('Home retains the whole route while focusing a preview without a live vehic
   const bus = steps.findIndex((step) => step.kind === 'bus' && step.action === 'Enjoy the ride');
   expect(bus).toBeGreaterThan(0);
   const map = (current: number, preview?: number) =>
-    journeyMap(steps, current, trip.origin, undefined, 'live', 390, 380, preview);
+    journeyMap(steps, current, trip.origin, undefined, 'simulated', 390, 380, preview);
   const preview = map(0, bus);
   const segments = preview.route.sources.itinerary.data.features;
   expect(segments.some(({ properties }) => properties.muted && properties.kind === 'lightRail')).toBe(true);
@@ -95,9 +95,9 @@ test.each(['bus', 'lightRail'])('the %s exit cue keeps the same highlighted rout
   const before = journeyMap(steps, index, trip.origin, undefined, 'live', 390, 380);
   const exiting = steps.map((step, i) => i === index ? exitGuidance(step) : step);
   const after = journeyMap(exiting, index, trip.origin, undefined, 'live', 390, 380);
-  expect(after.title).toBe('Get off next');
+  expect(after.title).toBe('Check the stop sign');
   expect(after.route).toEqual(before.route);
   expect(after.center).toEqual(before.center);
   expect(after.zoom).toBe(before.zoom);
-  expect(after.detail).toContain('1 stop remaining');
+  expect(after.detail).toContain('Planned alighting');
 });

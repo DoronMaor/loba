@@ -103,6 +103,6 @@ test('the exit warning replaces the instruction within the same map card', async
   expect(screen.getByText(position)).toBeVisible();
   const exiting = steps.map((step, i) => i === index ? exitGuidance(step) : step);
   await rerender(<JourneyPlan steps={exiting} currentStepIndex={index} />);
-  expect(screen.getByText('Get off next · ' + steps[index].stopName)).toBeVisible();
+  expect(screen.getByText('Check the stop sign · ' + steps[index].stopName)).toBeVisible();
   expect(screen.getByText(position)).toBeVisible();
 });

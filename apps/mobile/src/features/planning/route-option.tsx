@@ -1,123 +1,75 @@
-import { typeSize, typeWeight } from '@/theme/typography';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { modeName, routeFare } from './planning-labels';
+import type { PreviewRoute } from '@/api/planning';
+import { getConnectionWindow } from '@/api/connection-window';
+import { AtlasNote, atlasCopy as t, isolateTransitValue } from '@/components/fold-atlas';
 import { ServiceBadge } from '@/components/service-badge';
-import { transportLabels } from '@/api/transport-mode';
-import { I18nManager, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import type { PreviewRoute, RouteFare } from '@/api/planning';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { Icon } from '@/components/icon';
-import { colors, radii, spacing, typography } from '@/theme';
+import { atlas, spacing, typography } from '@/theme';
 
-const shekels = new Intl.NumberFormat(undefined, {
-  style: 'currency', currency: 'ILS', currencyDisplay: 'narrowSymbol',
-  minimumFractionDigits: 0, maximumFractionDigits: 2,
-});
-
-function fareLabel(fare: RouteFare | null | undefined) {
-  if (!fare || fare.currency !== 'ILS' || !Number.isSafeInteger(fare.amountMinor) || fare.amountMinor < 0) return 'Fare unavailable';
-  const amount = shekels.format(fare.amountMinor / 100);
-  switch (fare.basis) {
-    case 'sample': return 'Sample fare ' + amount;
-    case 'estimate': return 'Est. fare ' + amount;
-    case 'quoted': return amount;
-    default: return 'Fare unavailable';
-  }
-}
-
-export function RouteOption({ route, baseline, arriveBy, selected, onSelect }: {
-  route: PreviewRoute;
-  baseline?: number;
-  arriveBy?: boolean;
-  selected?: boolean;
-  onSelect?: () => void;
+export function RouteOption({route,baseline,arriveBy,selected,onSelect}: {
+  route: PreviewRoute; baseline?:number; arriveBy?:boolean; selected?:boolean; onSelect?:()=>void;
 }) {
-  const { departuresAt } = route;
+  const {fontScale,width} = useWindowDimensions();
+  const stacked = fontScale > 1.25 || width < 350;
   const overnight = new Date(route.departure).toDateString() !== new Date(route.arrival).toDateString();
-  const recommended = route.recommended;
-  const difference = baseline === undefined ? 0 : route.minutes - baseline;
-  const comparison = difference ? `${Math.abs(difference)} min ${difference > 0 ? 'longer' : 'faster'}` : '';
-  const access = route.pickupMinutes + route.walkMinutes;
-  const first = route.legs.find((leg) => 'line' in leg);
-  const tight = !!first && route.nextBusMinutes < access;
-  const mode = first && transportLabels[first.kind];
-  const boarding = first ? mode + ' at ' + first.boardAt : '';
-  const price = fareLabel(route.fare);
-  const transfers = route.transferLine ? '1 transfer' : 'No transfers';
-  const steps = route.legs.filter((leg) => leg.kind !== 'transfer');
-  const warning = tight
-    ? `Needs ${access} min to reach the stop. Next ${mode?.toLowerCase()} adds ${route.missedBusDelayMinutes} min.`
-    : !onSelect && first ? `Miss this ${mode?.toLowerCase()}? Arrive ${route.missedBusDelayMinutes} min later.` : '';
-  const summary = (
-    <>
-      <View style={styles.row}>
-        <View style={styles.name}>
-          {recommended && <Icon name="check" size={17} color={colors.accent} />}
-          <Text style={[styles.title, recommended && styles.recommended]}>{route.name}</Text>
-        </View>
-        {!!comparison && <Text style={styles.secondary}>{comparison}</Text>}
+  const services = route.legs.filter(leg=>'line' in leg);
+  const first = services[0];
+  const serviceTitle = services.map(s=>modeName(s.kind)+' '+s.line).join(' + ');
+  const totalWalk = route.legs.reduce((n,leg)=>n+('duration' in leg && (leg.kind==='walk'||leg.kind==='transfer') ? leg.duration : 0),0);
+  const transfers = Math.max(0,services.length-1);
+  const changes = transfers===0 ? t('No transfers','ללא החלפות') : transfers===1 ? t('1 transfer','החלפה אחת') : t(transfers+' transfers',transfers+' החלפות');
+  const diff = baseline===undefined ? 0 : route.minutes-baseline;
+  const comparison = diff===0 ? undefined : diff>0 ? t(diff+' min longer',diff+' דק׳ יותר') : t(-diff+' min faster',-diff+' דק׳ פחות');
+  const duration = t(route.minutes+' min',route.minutes+' דק׳');
+  const boarding = first ? t(modeName(first.kind)+' at '+first.boardAt,modeName(first.kind)+' בשעה '+isolateTransitValue(first.boardAt)) : undefined;
+  const access = route.pickupMinutes+route.walkMinutes;
+  const margin = route.nextBusMinutes-access;
+  const windows = route.legs.flatMap((leg,i)=>leg.kind==='transfer' ? [getConnectionWindow(route,i)] : []);
+  const connection = windows.find(w=>w?.bufferMinutes!==undefined && w.bufferMinutes<=0);
+  const boardingWarning = !first || !Number.isFinite(margin) || margin>0 ? undefined : margin===0
+    ? t('No spare time to reach the first stop.','אין מרווח זמן להגעה לתחנה הראשונה.')
+    : t(`Needs ${access} min to reach the stop. The first service leaves before then.`,`נדרשות ${access} דק׳ להגעה לתחנה. הנסיעה יוצאת לפני כן.`);
+  const transferWarning = !connection ? undefined : connection.bufferMinutes===0
+    ? t('No spare transfer time.','אין מרווח זמן בהחלפה.')
+    : t('Not enough time for the transfer.','אין מספיק זמן להחלפה.');
+  const fare=routeFare(route.fare),price=fare.label;
+  const arrive=route.arrivalAt+(overnight&&!arriveBy ? t(' +1',' +1') : '');
+  const leave=route.departuresAt+(overnight&&arriveBy ? t(' · previous day',' · ביום הקודם') : '');
+  const clock=arriveBy?leave:arrive;
+  const at=arriveBy?t('LEAVE','יציאה'):t('ARRIVE','הגעה');
+  const walk=t(totalWalk+' min walking',totalWalk+' דק׳ הליכה');
+  const label=[serviceTitle,t('Arrive ','הגעה ')+arrive,t('Depart ','יציאה ')+leave,duration,changes,walk,price,boarding,comparison,boardingWarning,transferWarning].filter(Boolean).join('. ');
+  const content=<>
+    <View style={stacked?styles.stack:styles.columns}>
+      <View style={stacked?styles.clockStack:styles.clock}>
+        <Text variant="atlasKicker">{at}</Text><Text variant="atlasSubhead" style={styles.digits}>{clock}</Text>
+        <Text style={styles.detail}>{duration}</Text>
       </View>
-      <View style={styles.row}>
-        <Text style={styles.duration}>{route.minutes} min</Text>
-        <View style={styles.times}>
-          <Text style={styles.secondary}>{overnight && arriveBy ? 'Previous day ' : ''}{departuresAt}</Text>
-          <Text style={styles.secondary}>{I18nManager.isRTL ? '←' : '→'}</Text>
-          <Text style={styles.arrival}>{route.arrivalAt}{overnight && !arriveBy ? ' +1' : ''}</Text>
-        </View>
+      <View style={styles.serviceColumn}>
+        <View style={styles.signs}>{services.map((leg,i)=><ServiceBadge key={leg.legId+':'+i} mode={leg.kind} line={leg.line} decorative={!!onSelect}/>)}</View>
+        <Text style={styles.detail}>{changes} · {walk}</Text>
+        {!!comparison && <Text style={styles.detail}>{comparison}</Text>}
       </View>
-      <View style={styles.steps}>
-        {steps.map((leg, index) => (
-          <View key={index} style={styles.step}>
-            {index > 0 && <Text style={styles.separator}>{I18nManager.isRTL ? '‹' : '›'}</Text>}
-            {'line' in leg ? (
-              <ServiceBadge decorative={!!onSelect} mode={leg.kind} line={leg.line} />
-            ) : leg.kind === 'private' ? (
-              <Text style={styles.note}>{index === 0 ? 'Pickup' : 'Drop-off'} {leg.duration} min</Text>
-            ) : (
-              <>
-                <Icon name="walk" size={18} color={colors.inkMuted} />
-                <Text style={styles.note}>{leg.duration} min</Text>
-              </>
-            )}
-          </View>
-        ))}
-      </View>
-      <View style={styles.row}>
-        <Text style={[styles.note, tight && styles.caution]}>{boarding}</Text>
-        <Text style={styles.note}>{transfers} · <Text style={styles.fare}>{price}</Text></Text>
-      </View>
-      {!!warning && <Text style={[styles.warning, tight && styles.caution]}>{warning}</Text>}
-    </>
-  );
-  const style = [styles.card, recommended && styles.primary];
-  const label = [
-    route.name, route.minutes + ' minutes', 'Depart ' + departuresAt + (overnight && arriveBy ? ' previous day' : ''), 'Arrive ' + route.arrivalAt + (overnight && !arriveBy ? ' next day' : ''),
-    ...steps.map((leg) => 'line' in leg ? transportLabels[leg.kind] + ' ' + leg.line : leg.label),
-    transfers, price, boarding, comparison, warning,
-  ].filter(Boolean).join('. ');
-  return onSelect ? (
-    <FeedbackPressable testID={'route-' + route.id} accessibilityRole="button"
-      accessibilityLabel={label} accessibilityState={{selected}} accessibilityHint="Show the map and itinerary" style={style} onPress={onSelect}>
-      {summary}
-    </FeedbackPressable>
-  ) : <View style={style}>{summary}</View>;
+      <View style={stacked?undefined:styles.cost}><Text style={styles.fare}>{fare.amount ?? price}</Text>
+        {!!fare.basis && <Text style={styles.detail}>{fare.basis}</Text>}</View>
+    </View>
+    {!!boarding && <Text style={styles.detail}>{boarding}</Text>}
+    {!!boardingWarning && <AtlasNote tone="warning">{boardingWarning}</AtlasNote>}
+    {!!transferWarning && <AtlasNote tone="warning">{transferWarning}</AtlasNote>}
+  </>;
+  return onSelect ? <FeedbackPressable testID={'route-'+route.id} accessibilityRole="button" accessibilityLabel={label}
+    accessibilityHint={t('Show the map and itinerary','הצגת המפה ופירוט המסלול')} accessibilityState={{selected}} onPress={onSelect}
+    style={[styles.row,selected&&styles.selected]}>{content}</FeedbackPressable>
+    : <View style={styles.row}>{content}</View>;
 }
-
-const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radii.lg, borderColor: colors.border, borderWidth: 1, padding: spacing.md, gap: spacing.xs },
-  primary: { borderColor: colors.borderSoft },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
-  name: { flexDirection: 'row', gap: 4, alignItems: 'center' },
-  title: typography.body,
-  recommended: { color: colors.accent },
-  duration: { ...typography.title, fontVariant: ['tabular-nums'] },
-  times: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
-  secondary: { ...typography.description, fontVariant: ['tabular-nums'] },
-  arrival: { ...typography.cardTitle, fontVariant: ['tabular-nums'] },
-  steps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  separator: { color: colors.inkSubtle, fontSize: typeSize.lead, marginEnd: 3 },
-  fare: { color: colors.ink, fontWeight: typeWeight.semibold, fontVariant: ['tabular-nums'] },
-  note: { ...typography.description, fontSize: typeSize.label },
-  warning: { ...typography.description, fontSize: typeSize.label, lineHeight: 18 },
-  caution: { color: colors.warning, fontWeight: typeWeight.semibold },
+const styles=StyleSheet.create({
+  row:{borderTopWidth:1,borderColor:atlas.rule,paddingVertical:spacing.md,gap:spacing.xs,backgroundColor:atlas.paper},
+  selected:{backgroundColor:atlas.soft,borderStartColor:atlas.ink,borderStartWidth:3,paddingStart:spacing.sm},
+  columns:{flexDirection:'row',alignItems:'flex-start',gap:spacing.sm},
+  stack:{gap:spacing.sm}, clock:{width:78},clockStack:{flexDirection:'row',alignItems:'baseline',flexWrap:'wrap',gap:spacing.sm},
+  digits:{fontVariant:['tabular-nums'],writingDirection:'ltr'},serviceColumn:{flex:1,minWidth:0,gap:spacing.xs},
+  signs:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4},cost:{width:'23%',minWidth:58},
+  detail:{...typography.description,color:atlas.muted},fare:{...typography.atlasFact,color:atlas.ink,fontVariant:['tabular-nums']},
 });

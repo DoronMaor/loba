@@ -195,3 +195,20 @@ test('the demo ride pauses offscreen at app level and resumes without catching u
     jest.useRealTimers();
   }
 });
+
+test('only explicit acceptance changes the sample service on a reroute', async () => {
+  const { result, unmount } = await renderHook(() => useActiveJourney(), {wrapper});
+  await act(async () => { await result.current.startJourney({destinationId:'home',routeId:'recommended'}); });
+  const acknowledge = async (apply?:boolean) => {
+    await act(async () => result.current.triggerDisruption());
+    await act(async () => result.current.acknowledgeDisruption(apply));
+  };
+  await acknowledge(); // delay
+  await acknowledge(false); // keep original on first reroute
+  expect(result.current.routeLine).toBeUndefined();
+  await acknowledge(); // slower service
+  await acknowledge(); // delay
+  await acknowledge(true); // accept the reroute
+  expect(result.current.routeLine).toBe('66');
+  await unmount();
+});

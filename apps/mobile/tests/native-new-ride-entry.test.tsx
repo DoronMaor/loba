@@ -110,7 +110,7 @@ test('Find routes transitions immediately, requests one real quote and does not 
     expect(screen.getByLabelText('Finding routes')).toBeVisible();
     expect(quote).toHaveBeenCalledTimes(1);
     await act(async () => { complete(); });
-    expect(screen.getByRole('button',{name:/^Recommended.*Sample fare/})).toBeVisible();
+    expect(screen.getByRole('button',{name:/^Bus 51.*Light rail R1.*Sample fare/})).toBeVisible();
     expect(quote).toHaveBeenCalledTimes(1);
   } finally { quote.mockRestore(); jest.mocked(router.push).mockReset(); }
 });

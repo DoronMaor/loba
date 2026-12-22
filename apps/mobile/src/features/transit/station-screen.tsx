@@ -1,3 +1,4 @@
+import { backChevron, forwardChevron } from '@/theme/interface-locale';
 import { ServiceBadge } from '@/components/service-badge';
 import { useFavorite } from '@/features/profile/use-rider-profile';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -5,7 +6,7 @@ import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { I18nManager, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,9 +32,9 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
   return (
     <View style={styles.dates}>
       <View style={styles.dateHeader}>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Previous date" disabled={value === 0} onPress={() => onSelect(value - 1)} style={[styles.dateArrow, value === 0 && styles.disabled]}><Text style={styles.arrow}>{I18nManager.isRTL ? '›' : '‹'}</Text></FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Previous date" disabled={value === 0} onPress={() => onSelect(value - 1)} style={[styles.dateArrow, value === 0 && styles.disabled]}><Text style={styles.arrow}>{backChevron()}</Text></FeedbackPressable>
         <Text accessibilityLiveRegion="polite" style={styles.dateTitle}>{fullDate.format(dateAt(today, value))}</Text>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Next date" onPress={() => onSelect(value + 1)} style={styles.dateArrow}><Text style={styles.arrow}>{I18nManager.isRTL ? '‹' : '›'}</Text></FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Next date" onPress={() => onSelect(value + 1)} style={styles.dateArrow}><Text style={styles.arrow}>{forwardChevron()}</Text></FeedbackPressable>
       </View>
       <View style={styles.week}>
         {Array.from({ length: 7 }, (_, index) => {

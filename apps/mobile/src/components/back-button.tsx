@@ -1,6 +1,7 @@
+import { backChevron, atlasCopy } from '@/theme/interface-locale';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { router, type Href } from 'expo-router';
-import { I18nManager, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buttons, colors, typography } from '@/theme';
@@ -10,7 +11,7 @@ export function BackButton({
   floating = true,
   fallbackHref = '/',
   onPress,
-  accessibilityLabel = 'Back',
+  accessibilityLabel = atlasCopy('Back', 'חזרה'),
   dark = false,
   style,
 }: {
@@ -22,7 +23,7 @@ export function BackButton({
   style?: StyleProp<ViewStyle>;
 }) {
   // LRM pins the punctuation direction: bidi must not mirror the arrow again.
-  const backGlyph = I18nManager.isRTL ? '\u200e›' : '\u200e‹';
+  const backGlyph = backChevron();
   const { top } = useSafeAreaInsets();
   const handlePress = onPress ?? (() => (router.canGoBack() ? router.back() : router.replace(fallbackHref)));
 

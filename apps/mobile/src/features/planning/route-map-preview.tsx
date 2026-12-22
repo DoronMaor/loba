@@ -2,18 +2,17 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { restoreMapFocus } from '../home/restore-map-focus';
 import type { ComponentRef } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
 import type { PreviewRoute } from '@/api/planning';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { FeedbackPressable } from '@/components/feedback-pressable';
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { Icon } from '@/components/icon';
 import { JourneyPlan } from '@/features/journey/journey-plan';
 import { colors } from '@/theme';
 import { buildJourneySteps, type JourneyStep } from '@/api/journey';
 import { HomeMap, MapFallback } from '@/features/home/home-map';
 import { journeyMap } from '@/features/journey/ride-guidance';
-import { routeMapCenter, routeMapZoom } from '@/api/route-map';
 import { StaticMapPreview } from '@/features/home/static-map-preview';
 
 export function JourneyMapPreview({ route, origin, destination }: {
@@ -41,7 +40,7 @@ export function JourneyMapPreview({ route, origin, destination }: {
         if (width && height && (width !== size?.width || height !== size.height)) setSize({ width, height });
       }}>
         {map && <StaticMapPreview active={!expanded} center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />}
-        <Pressable ref={opener} accessibilityRole="button" accessibilityLabel="Expand route map"
+        <Pressable ref={opener} accessibilityRole="button" accessibilityLabel={t('Expand route map','הגדלת מפת המסלול')}
           onPress={() => setExpanded(true)} style={({pressed}) => [styles.expand, pressed && {opacity:0.8}]}>
           <View style={styles.circle}><Icon name="expand" size={22} /></View>
         </Pressable>
@@ -81,10 +80,10 @@ function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep
         <JourneyPlan preview steps={steps} currentStepIndex={0} onBrowse={browse} onHeight={setCardHeight} />
       </View>
       <View pointerEvents="box-none" style={[styles.actions, { bottom, left: insets.left + 15, right: insets.right + 15 }]}>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Close route map" onPress={close} style={styles.circle}>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close route map','סגירת מפת המסלול')} onPress={close} style={styles.circle}>
           <Icon name="close" size={24} />
         </FeedbackPressable>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel="Show whole route"
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Show whole route','הצגת המסלול המלא')}
           onPress={() => { setOverview(true); setRecenterKey((key) => key + 1); }} style={styles.circle}>
           <Icon name="locate" size={26} />
         </FeedbackPressable>
@@ -102,16 +101,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, boxShadow: `0px 4px 14px ${colors.shadow}` },
 });
 
-export function RouteMapPreview({ pin = false }: { pin?: boolean }) {
-  return (
-    <>
-      <StaticMapPreview center={routeMapCenter} zoom={routeMapZoom} />
-      {pin && (
-        <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice">
-          <Path d="M180 209C151 176 152 145 180 145C208 145 209 176 180 209Z" fill={colors.ink} />
-          <Circle cx={180} cy={166} r={8} fill={colors.surface} />
-        </Svg>
-      )}
-    </>
-  );
+/** Standalone entry only. Home's sheet keeps its existing renderer. */
+export function RouteMapPreview({center,zoom}: {center:[number,number]; zoom:number}) {
+  return <StaticMapPreview center={center} zoom={zoom}/>;
 }

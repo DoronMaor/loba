@@ -1,13 +1,17 @@
+import { forwardChevron } from '@/theme/interface-locale';
 import { typeWeight } from '@/theme/typography';
-import { transportColors, transportLabels } from '@/api/transport-mode';
+import { transportColors } from '@/api/transport-mode';
 import { router } from 'expo-router';
-import { I18nManager, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import type { PreviewRoute, RouteLeg } from '@/api/planning';
-import { dayLabel } from '@/api/trip-time';
+import { getConnectionWindow } from '@/api/connection-window';
+import { AtlasFact, AtlasHeading, AtlasNote, atlasCopy as t } from '@/components/fold-atlas';
+import { ServiceBadge } from '@/components/service-badge';
+import { modeName, routeFareLabel, transitDay } from './planning-labels';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
-import { colors, radii, spacing, typography } from '@/theme';
+import { atlas, colors, radii, spacing, typography } from '@/theme';
 import { JourneyMapPreview } from './route-map-preview';
 
 type Transit = Extract<RouteLeg, { line: string }>;
@@ -37,10 +41,10 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
 
 function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
   const color = transportColors[leg.kind];
-  const service = transportLabels[leg.kind];
+  const service = modeName(leg.kind);
   return (
     <>
-      <Stop endpoint="board" action="Board at" name={leg.from} time={leg.boardAt} color={color} />
+      <Stop endpoint="board" action={t('Board at','עלייה בתחנת')} name={leg.from} time={leg.boardAt} color={color} />
       <View style={styles.row}>
         <View style={styles.track}><View style={[styles.line, { backgroundColor: color }]} /></View>
         <FeedbackPressable
@@ -51,15 +55,12 @@ function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
           } })}
           style={styles.service}
         >
-          <View style={[styles.badge, { backgroundColor: color }]}>
-            <Icon name={leg.kind} size={17} color={colors.white} />
-            <Text style={styles.lineName}>{leg.line}</Text>
-          </View>
+          <ServiceBadge mode={leg.kind} line={leg.line} decorative />
           <Text style={styles.rideTime}>{service} · {leg.minutes} min · {leg.stops} stops</Text>
-          <Text style={styles.chevron}>{I18nManager.isRTL ? '‹' : '›'}</Text>
+          <Text style={styles.chevron}>{forwardChevron()}</Text>
         </FeedbackPressable>
       </View>
-      <Stop endpoint="exit" action="Get off at" name={leg.to} time={leg.alightAt} color={color} />
+      <Stop endpoint="exit" action={t('Get off at','ירידה בתחנת')} name={leg.to} time={leg.alightAt} color={color} />
     </>
   );
 }
@@ -85,37 +86,42 @@ export function RouteItinerary({ origin, destination, route }: {
   const overnight = new Date(route.departure).toDateString() !== new Date(route.arrival).toDateString();
   const access = route.pickupMinutes + route.walkMinutes;
   const first = route.legs.find(leg => 'line' in leg);
-  const mode = first && transportLabels[first.kind].toLowerCase();
-  const tight = !!first && access > route.nextBusMinutes;
+  const mode = first && modeName(first.kind).toLowerCase();
+  const tight = !!first && access >= route.nextBusMinutes;
   return (
     <>
       <View style={styles.map}>
         <JourneyMapPreview route={route} origin={origin} destination={destination} />
       </View>
       <View style={styles.card}>
-        <Text style={styles.meta}>{dayLabel(route.departure)}</Text>
-        <Text accessibilityRole="header" style={styles.destination}>{destination}</Text>
+        <AtlasHeading eyebrow={t('Field notes / Itinerary','אטלס / פירוט המסלול')} title={destination} detail={transitDay(route.departure)} />
         <View style={styles.summary}>
           <Text style={styles.duration}>{route.minutes} min</Text>
-          <Text style={styles.arrival}>Arrive {overnight ? dayLabel(route.arrival) + ' at ' : ''}{route.arrivalAt}</Text>
+          <Text style={styles.arrival}>{t('Arrive ','הגעה ')}{overnight ? transitDay(route.arrival) + t(' at ',' בשעה ') : ''}{route.arrivalAt}</Text>
         </View>
-        {tight && <Text style={styles.warning}>Allow {access} min to reach the stop. The {mode} leaves {route.nextBusMinutes} min after you start.</Text>}
+        {tight && <AtlasNote tone="warning">{t(`Allow ${access} min to reach the stop. The ${mode} leaves ${route.nextBusMinutes} min after you start.`,`נדרשות ${access} דק׳ להגעה לתחנה. זמן היציאה המתוכנן הוא ${route.nextBusMinutes} דק׳ מתחילת המסלול.`)}</AtlasNote>}
+        <AtlasFact label={t('Fare','מחיר הנסיעה')} value={routeFareLabel(route.fare)} />
         <View style={styles.timeline}>
-          <Stop endpoint="start" action="Leave" name={origin} time={route.departuresAt} />
+          <Stop endpoint="start" action={t('Leave','יציאה')} name={origin} time={route.departuresAt} />
           {route.legs.map((leg, index) => 'line' in leg
             ? <TransitStep key={index} leg={leg} route={route} />
-            : <Connection key={index} leg={leg} />)}
-          <Stop endpoint="end" action={overnight ? 'Arrive · ' + dayLabel(route.arrival) : 'Arrive'} name={destination} time={route.arrivalAt} />
+            : <View key={index}><Connection leg={leg} />{leg.kind === 'transfer' && (() => {
+              const connection = getConnectionWindow(route,index);
+              if (connection?.bufferMinutes == null || connection.bufferMinutes>0) return null;
+              return <AtlasNote tone="warning">{connection.bufferMinutes === 0
+                ? t('No spare transfer time.','אין מרווח זמן בהחלפה.') : t('Not enough time for the transfer.','אין מספיק זמן להחלפה.')}</AtlasNote>;
+            })()}</View>)}
+          <Stop endpoint="end" action={overnight ? t('Arrive · ','הגעה · ') + transitDay(route.arrival) : t('Arrive','הגעה')} name={destination} time={route.arrivalAt} />
         </View>
-        {first && <Text style={styles.delay}>Miss the first {mode}? Arrive {route.missedBusDelayMinutes} min later.</Text>}
+        {first && <Text style={styles.delay}>{t(`If you miss the first ${mode}, the sample estimate adds ${route.missedBusDelayMinutes} min.`,`אם תחמיצו את הנסיעה הראשונה, האומדן לדוגמה מתאר תוספת של ${route.missedBusDelayMinutes} דק׳.`)}</Text>}
       </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  map: { height: 210, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.mapBg },
-  card: { padding: spacing.md, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
+  map: { height: 190, borderRadius: atlas.radius, overflow: 'hidden', backgroundColor: colors.mapBg },
+  card: { paddingVertical:spacing.sm, gap:spacing.xs, backgroundColor:atlas.paper },
   meta: typography.hint,
   destination: { ...typography.sectionTitle, marginTop: 4 },
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs, marginTop: 4 },

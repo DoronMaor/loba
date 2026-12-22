@@ -1,3 +1,4 @@
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { memo, useMemo, useRef } from 'react';
@@ -74,7 +75,7 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange, rowHe
 
   return (
     <GestureDetector gesture={gesture}>
-      <View accessible accessibilityRole="adjustable" accessibilityLabel={label}
+      <View accessible accessibilityRole="adjustable" accessibilityLabel={label==='Hours' ? t('Hours','שעות') : t('Minutes','דקות')}
         accessibilityValue={{ min: 0, max: count - 1, now: value, text: String(value).padStart(2, '0') }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={({ nativeEvent }) => {

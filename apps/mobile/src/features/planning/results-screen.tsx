@@ -10,9 +10,10 @@ import { placesClient } from '@/api/places-client';
 import { retainPin } from '@/api/map-pins';
 import { readFix } from './planning-location-handoff';
 import { RouteOption } from './route-option';
-import { colors, spacing, typography } from '@/theme';
+import { atlas, colors, spacing, typography } from '@/theme';
 import { runWhileForeground } from '@/api/foreground-work';
 import { listPreviewRoutes } from '@/api/planning';
+import { AtlasAction, AtlasHeading, atlasCopy as t } from '@/components/fold-atlas';
 import { Screen } from '@/components/screen';
 
 type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
@@ -35,7 +36,10 @@ export function ResultsScreen() {
   const [editing, setEditing] = useState<'origin' | 'destination'>();
   const [timeOpen, setTimeOpen] = useState(false);
   const closeTime = useCallback(() => setTimeOpen(false), []);
-  const [schedule, setSchedule] = useState<TripTime>();
+  const [schedule, setSchedule] = useState<TripTime | undefined>(() => {
+    const mode=scalar('timeMode'),at=Number(scalar('timeAt'));
+    return (mode==='depart'||mode==='arrive') && Number.isSafeInteger(at) && at>0 && at<=8.64e15 ? {mode,at} : undefined;
+  });
   const searchKey = JSON.stringify([destinationId, originId, origin, pickup, dropoff, schedule?.mode, schedule?.at]);
   const openingItinerary = useRef(false);
   const [lastOpenedQuote, setLastOpenedQuote] = useState<string>();
@@ -112,24 +116,26 @@ export function ResultsScreen() {
       <View style={styles.results} pointerEvents={covered ? 'none' : 'auto'}
         {...(Platform.OS === 'web' && covered ? { inert: true } : undefined)}
         accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
-        <Screen showBack={!trip} title={trip ? undefined : "Choose a route"} backFallback="/plan" contentStyle={styles.content}>
+        <Screen showBack={!trip} title={trip ? undefined : t('Choose a route','בחירת מסלול')} backFallback="/plan" contentStyle={styles.content}>
           <StatusBar barStyle="dark-content" />
-          {!destinationId ? <Text style={styles.muted}>Choose a destination to find routes.</Text> : !trip ? (pending
-            ? <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />
-            : failed ? <View><Text accessibilityRole="alert" style={styles.muted}>Couldn’t load routes.</Text>
-              <Text accessibilityRole="button" onPress={() => setRetryAttempt(n => n + 1)}>Retry</Text></View>
-            : <Text style={styles.muted}>No preview routes are available. Choose another destination.</Text>
+          {!destinationId ? <Text style={styles.muted}>{t('Choose a destination to find routes.','בחרו יעד כדי לחפש מסלולים.')}</Text> : !trip ? (pending
+            ? <ActivityIndicator accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} color={colors.ink} />
+            : failed ? <View><Text accessibilityRole="alert" style={styles.muted}>{t('Couldn’t load routes.','לא ניתן לטעון את המסלולים.')}</Text>
+              <AtlasAction secondary label={t('Retry','ניסיון נוסף')} onPress={() => setRetryAttempt(n => n + 1)}/></View>
+            : <Text style={styles.muted}>{t('No preview routes are available. Choose another destination.','אין מסלולים זמינים לתצוגה. בחרו יעד אחר.')}</Text>
           ) : <>
-            <RouteHeader origin={trip.origin} destination={trip.destination.name} schedule={schedule}
+            <RouteHeader origin={originId==='current-location' ? t(trip.origin,'המיקום הנוכחי') : trip.origin} destination={trip.destination.id==='current-location' ? t(trip.destination.name,'המיקום הנוכחי') : trip.destination.name} schedule={schedule}
               expanded={timeOpen} openTime={() => setTimeOpen(true)} edit={setEditing}
               swap={() => router.setParams({
                 originId: trip.destination.id, origin: trip.destination.id.startsWith('pin-') ? '' : trip.destination.name,
                 destinationId: originId ?? 'current-location',
               })} />
-            <Text style={styles.muted}>Sample routes · Simulated times</Text>
-            {completedSearch !== searchKey && <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />}
+            <AtlasHeading eyebrow={t('Field notes / Compare','אטלס / השוואת מסלולים')}
+              title={t(`Ways to ${trip.destination.name}`, `מסלולים אל ${trip.destination.name}`)}
+              detail={t('Sample routes · Simulated times','מסלולים לדוגמה · זמנים בהדמיה')} />
+            {completedSearch !== searchKey && <ActivityIndicator accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} color={colors.ink} />}
             {completedSearch === searchKey && !first && (
-              <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? 'No sample routes cover this address. Try another address or stop.' : 'No routes can arrive by this time. Choose a later arrival.'}</Text>
+              <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? t('No sample routes cover this address. Try another address or stop.','אין מסלולים לדוגמה לכתובת זו. נסו כתובת אחרת או תחנה אחרת.') : t('No routes can arrive by this time. Choose a later arrival.','אין מסלולים שמגיעים עד שעה זו. בחרו שעת הגעה מאוחרת יותר.')}</Text>
             )}
             {completedSearch === searchKey && (
               <View key={completedSearch} style={styles.cards}>
@@ -160,7 +166,7 @@ export function ResultsScreen() {
 const styles = StyleSheet.create({
   results: { flex: 1 },
   editor: { backgroundColor: colors.bgNeutral },
-  cards: { gap: spacing.sm },
-  content: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  cards: { backgroundColor:atlas.paper, borderBottomWidth:1, borderBottomColor:atlas.rule },
+  content: { backgroundColor:atlas.paper, paddingHorizontal:atlas.gutter, gap:spacing.md },
   muted: typography.description,
 });

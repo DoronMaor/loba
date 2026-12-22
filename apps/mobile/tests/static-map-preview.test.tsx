@@ -1,3 +1,4 @@
+import { Text } from 'react-native';
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import {StaticMapPreview} from '../src/features/home/static-map-preview';
 import {createMapSnapshot} from '../src/features/home/create-map-snapshot';
@@ -29,5 +30,13 @@ test('an offline station does not claim to have real basemap pixels', async () =
   await render(<StaticMapPreview center={[34.5,32.5]} />);
   await layout();
   expect(await screen.findByText('Basemap unavailable')).toBeVisible();
+  expect(screen.queryByRole('link',{name:'OpenFreeMap'})).toBeNull();
+});
+
+test('ride fallback replaces an offline basemap with explicit station information', async () => {
+  capture.mockRejectedValueOnce(Error('offline'));
+  await render(<StaticMapPreview center={[35.6,32.6]} unavailable={<Text>Board at the public stop</Text>}/>);
+  await layout();
+  expect(await screen.findByText('Board at the public stop')).toBeVisible();
   expect(screen.queryByRole('link',{name:'OpenFreeMap'})).toBeNull();
 });

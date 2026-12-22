@@ -1,29 +1,16 @@
-import { typeSize, typeWeight } from '@/theme/typography';
-import { ServiceBadge } from '@/components/service-badge';
-import { isRail } from '@/api/transport-mode';
-import { FeedbackPressable } from '@/components/feedback-pressable';
 import { type ComponentRef, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
+import { FeedbackPressable } from '@/components/feedback-pressable';
+import { AtlasHeading, AtlasRule, AtlasNote, AtlasAction, AtlasSheet, AtlasFact, atlasCopy as t, isolateTransitValue as iso } from '@/components/fold-atlas';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { RideRing, rideAccent } from './ride-ring';
-import { colors, buttons, typography, spacing, radii } from '@/theme';
-import { rideStepTitle } from '@/api/journey';
-import { Wordmark } from '@/components/brand/wordmark';
-import { Icon } from '@/components/icon';
-import { rideIcon } from './ride-guidance';
+import { atlas } from '@/theme';
+
+import { foldStepLabel } from './fold-step-label';
+import { FoldRideMap } from './fold-ride-map';
+import { FoldRideNote } from './fold-ride-note';
 import { useActiveJourney } from './active-journey-context';
-
-const green = colors.accentBright;
-
-function Button({ label, onPress, secondary = false }: { label: string; onPress: () => void; secondary?: boolean }) {
-  return (
-    <FeedbackPressable accessibilityRole="button" onPress={onPress} style={[styles.button, secondary && styles.secondary]}>
-      <Text style={[styles.buttonLabel, secondary && styles.secondaryLabel]}>{label}</Text>
-    </FeedbackPressable>
-  );
-}
 
 export function JourneyScreen() {
   const ride = useActiveJourney();
@@ -75,145 +62,86 @@ type JourneyViewProps = {
 };
 
 const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: JourneyViewProps) {
-  const { width, height } = useWindowDimensions();
-  const ringSize = Math.min(188, width - 72, Math.max(112, height * 0.22));
+  const { width } = useWindowDimensions();
   const {
-    status, mode, journey, currentStepIndex, remainingMinutes, routeLine, disruptionIndex,
+    status, mode, journey, currentStepIndex, routeLine, disruptionIndex,
     acknowledgedUpdate, feedStatus, autoSimulate, advanceStep, triggerDisruption,
     acknowledgeDisruption, setFeedStatus, setAutoSimulate,
   } = ride;
   const [toolsOpen, setToolsOpen] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const previousMode = useRef(mode);
+  const noteKey = [mode, currentStepIndex, journey?.steps[currentStepIndex]?.action].join(':');
+  const previousNote = useRef(noteKey);
   useEffect(() => {
     // A local update needs its new instruction in view, not another screen entrance.
-    if (previousMode.current !== mode) scroll.current?.scrollTo({ y: 0, animated: false });
-    previousMode.current = mode;
-  }, [mode]);
+    if (previousNote.current !== noteKey) scroll.current?.scrollTo({ y: 0, animated: false });
+    previousNote.current = noteKey;
+  }, [noteKey]);
 
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (mode === 'updates') {
-        acknowledgeDisruption();
-        return true;
-      }
-      if (status === 'active' || status === 'disrupted') {
+      if (mode === 'updates' || status === 'active' || status === 'disrupted') {
         goHome();
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [mode, status, acknowledgeDisruption, goHome]));
+  }, [mode, status, goHome]));
 
   if (!journey) {
-    return (
-      <SafeAreaView style={styles.screen}>
-        <View style={styles.center}>
-          <Text style={styles.heading}>{unavailable ? 'Journey unavailable' : 'Loading journey…'}</Text>
-          {unavailable && <Button label="Home" onPress={goHome} />}
-        </View>
-      </SafeAreaView>
-    );
+    return <SafeAreaView style={styles.screen}><AtlasSheet style={styles.note}>
+      <AtlasHeading title={unavailable ? t('Journey unavailable','הנסיעה אינה זמינה') : t('Loading journey…','הנסיעה בטעינה…')}/>
+      {unavailable && <AtlasAction label={t('Home','בית')} onPress={goHome}/>}
+    </AtlasSheet></SafeAreaView>;
   }
-
-  const { trip, scenario, steps } = journey;
-  const activeStep = steps[Math.min(currentStepIndex, steps.length - 1)];
-  const line = activeStep.kind === 'bus' ? routeLine ?? activeStep.line : activeStep.line;
-  const symbol = rideIcon(activeStep);
-  const progress = currentStepIndex / Math.max(1, steps.length - 1);
-  const accent = rideAccent(activeStep);
+  const { scenario, steps, route } = journey;
+  const step = steps[currentStepIndex];
+  if (!step) return null;
   const next = steps[currentStepIndex + 1];
-  const info = scenario.disruptions[disruptionIndex];
-
-  const statusText = feedStatus === 'scheduled'
-    ? 'Scheduled times'
-    : feedStatus === 'stale'
-      ? 'Stale prediction · Using last observation'
-      : acknowledgedUpdate ?? (feedStatus === 'simulated' ? 'Simulated tracking' : 'Live tracking');
-
-  return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar barStyle="light-content" />
-      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View><Wordmark size={24} /><Text style={styles.meta}>Sample ride</Text></View>
-          <View style={styles.arrival}>
-            <Text style={styles.time}>Arrive {scenario.arrival}</Text>
-            <Text style={styles.meta}>{remainingMinutes} min remaining</Text>
-          </View>
-        </View>
-        {mode === 'zen' && (
-          <View style={styles.modeSection}>
-            <View style={styles.center}>
-              <Text accessibilityLiveRegion="polite" style={[styles.status, feedStatus === 'stale' ? styles.warning : feedStatus !== 'live' && styles.neutral]}>●  {statusText}</Text>
-              <RideRing size={ringSize} progress={progress} color={accent}>
-                <Icon name={symbol} size={ringSize / 3} color={colors.white} />
-              </RideRing>
-              <View accessible accessibilityLiveRegion="polite" style={styles.instructions}>
-                <Text accessibilityRole="header" style={styles.heading}>{activeStep.action}</Text>
-                <Text style={styles.place}>{activeStep.action === 'Enjoy the ride' ? 'Get off at ' : ''}{activeStep.stopName}</Text>
-                {line && (activeStep.kind === 'bus' || isRail(activeStep.kind)) && (
-                  <ServiceBadge mode={activeStep.kind} line={line} variant="guidance" />
-                )}
-                <Text style={styles.caption}>{activeStep.action === 'Enjoy the ride'
-                  ? activeStep.stops + ' stops remaining · ' + activeStep.minutes + ' min'
-                  : activeStep.detail}</Text>
-              </View>
-            </View>
-            {next && (
-              <View style={styles.summary}>
-                <Text style={styles.eyebrow}>UP NEXT · STEP {currentStepIndex + 2} OF {steps.length}</Text>
-                <Text style={styles.cardTitle}>{rideStepTitle(next, routeLine)}</Text>
-                <Text style={styles.meta}>{next.detail}</Text>
-              </View>
-            )}
-            <Button label="Minimize to map" onPress={goHome} secondary />
-            <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }}
-              onPress={() => setToolsOpen(!toolsOpen)} style={styles.tools}>
-              <Text style={styles.meta}>{toolsOpen ? 'Hide simulation controls' : 'Show simulation controls'}</Text>
+  const alert = mode === 'updates' ? scenario.disruptions[disruptionIndex] : undefined;
+  const sample = ride.source !== 'server';
+  const provenance = feedStatus === 'stale' ? t('Prediction stale · Use the schedule','התחזית אינה עדכנית · יש להיעזר בלוח הזמנים')
+    : feedStatus === 'scheduled' ? t('Schedule only','לוח זמנים בלבד') : sample ? t('Simulated · Scheduled times','הדמיה · שעות מתוכננות')
+      : t('Service updates · Scheduled times','עדכוני שירות · שעות מתוכננות');
+  return <SafeAreaView style={styles.screen}>
+    <StatusBar barStyle="dark-content"/>
+    <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+      <View style={styles.header}><Text variant="atlasSubhead" accessibilityLabel="Loba">loba</Text><Text variant="atlasKicker">
+        {sample ? t('Sample ride','נסיעה לדוגמה') : t('Journey','נסיעה')}</Text></View>
+      <FoldRideMap step={step} previous={steps[currentStepIndex - 1]} width={Math.min(520,width)}/>
+      <AtlasSheet style={styles.note}>
+        {alert ? <>
+          <AtlasHeading eyebrow={t('Field note / Service update','הנחיה / עדכון שירות')} title={alert.title} detail={alert.detail}/>
+          <AtlasRule/><View accessibilityRole="alert"><AtlasNote tone="warning">{alert.action}</AtlasNote></View>
+          {alert.rerouteLine && <AtlasAction label={t('Use line ', 'שימוש בקו ') + iso(alert.rerouteLine)} onPress={() => acknowledgeDisruption(true)}/>}
+          <AtlasAction secondary={!!alert.rerouteLine} label={t('Review on map','בדיקה במפה')} onPress={goHome}/>
+          <AtlasAction secondary label={alert.rerouteLine ? t('Keep original route','שמירה על המסלול המקורי') : t('Return to guidance','חזרה להנחיות')} onPress={() => acknowledgeDisruption(false)}/>
+        </> : <>
+          <FoldRideNote route={route} step={step} next={next} busLine={routeLine}/>
+          {next && next.kind !== 'arrived' && <><AtlasFact label={t('Next planned step','השלב הבא בתכנון')}
+            value={next.kind === 'transfer' ? t('Change at ','החלפה ב') + step.stopName : foldStepLabel(next, routeLine)}/></>}
+          <AtlasFact label={t('Scheduled arrival','הגעה מתוכננת')} value={iso(scenario.arrival)}/>
+          <View accessibilityLiveRegion="polite"><AtlasNote tone={feedStatus === 'stale' ? 'warning' : 'neutral'}>{provenance}</AtlasNote></View>
+          {!!acknowledgedUpdate && <AtlasNote>{acknowledgedUpdate}</AtlasNote>}
+          <AtlasAction label={t('Minimize to map','חזרה למפה')} onPress={goHome}/>
+          {sample && <>
+            <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }} onPress={() => setToolsOpen(!toolsOpen)} style={styles.tools}>
+              <Text variant="atlasBody">{toolsOpen ? t('Hide simulation controls','הסתרת בקרי ההדמיה') : t('Show simulation controls','הצגת בקרי ההדמיה')}</Text>
             </FeedbackPressable>
-            {toolsOpen && (
-              <View style={styles.simRow}>
-                <FeedbackPressable accessibilityRole="button" onPress={advanceStep} style={styles.simChip}>
-                  <Text style={styles.meta}>Next cue</Text>
-                </FeedbackPressable>
-                <FeedbackPressable accessibilityRole="button" onPress={triggerDisruption} style={styles.simChip}>
-                  <Text style={styles.meta}>Simulate alert</Text>
-                </FeedbackPressable>
-                <FeedbackPressable accessibilityRole="switch" accessibilityState={{ checked: autoSimulate }}
-                  onPress={() => setAutoSimulate(!autoSimulate)} style={styles.simChip}>
-                  <Text style={styles.meta}>{autoSimulate ? 'Auto: On' : 'Auto: Off'}</Text>
-                </FeedbackPressable>
-                <FeedbackPressable accessibilityRole="button" accessibilityLabel="Cycle feed freshness"
-                  onPress={() => setFeedStatus(feedStatus === 'simulated' || feedStatus === 'live' ? 'stale' : feedStatus === 'stale' ? 'scheduled' : 'simulated')} style={styles.simChip}>
-                  <Text style={styles.meta}>Feed: {feedStatus}</Text>
-                </FeedbackPressable>
-              </View>
-            )}
-          </View>
-        )}
-        {mode === 'updates' && (
-          <View style={styles.modeSection}>
-            <View style={styles.center}>
-              <Text style={styles.meta}>Simulated update · Line {routeLine ?? trip.line}</Text>
-              <RideRing size={ringSize} progress={progress} color={info.color}>
-                <Icon name={info.rerouteLine ? 'swap' : 'bus'} size={ringSize / 3} color={info.color} />
-              </RideRing>
-              <Text accessibilityRole="header" style={styles.heading}>{info.title}</Text>
-              <Text style={styles.caption}>{info.detail}</Text>
-            </View>
-            <View accessibilityRole="alert" style={styles.summary}>
-              <Text style={[styles.eyebrow, { color: info.color }]}>NEXT ACTION</Text>
-              <Text style={styles.cardTitle}>{info.action}</Text>
-            </View>
-            <Button label="Return to Zen" onPress={() => acknowledgeDisruption()} />
-            <Button label="Show updated journey" secondary onPress={() => { acknowledgeDisruption(); goHome(); }} />
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
-  );
+            {toolsOpen && <View style={styles.note}>
+              <AtlasAction secondary label={t('Next cue','להנחיה הבאה')} onPress={advanceStep}/>
+              <AtlasAction secondary label={t('Simulate alert','הדמיית התראה')} onPress={triggerDisruption}/>
+              <FeedbackPressable accessibilityRole="switch" accessibilityState={{ checked: autoSimulate }} onPress={() => setAutoSimulate(!autoSimulate)} style={styles.tools}>
+                <Text variant="atlasBody">{autoSimulate ? t('Auto: On','הדמיה אוטומטית: פעילה') : t('Auto: Off','הדמיה אוטומטית: כבויה')}</Text>
+              </FeedbackPressable>
+              <AtlasAction secondary label={t('Cycle feed freshness','שינוי עדכניות המידע')} onPress={() => setFeedStatus(feedStatus === 'simulated' || feedStatus === 'live' ? 'stale' : feedStatus === 'stale' ? 'scheduled' : 'simulated')}/>
+            </View>}
+          </>}
+        </>}
+      </AtlasSheet>
+    </ScrollView>
+  </SafeAreaView>;
 }, (previous, next) => {
   // Keep the outgoing scene intact until the stack removes it. The provider
   // emits an arrival step and then clears the ride before the navigator finishes returning to Home.
@@ -223,29 +151,8 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
 });
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.dark },
-  content: { flexGrow: 1, width: '100%', maxWidth: 490, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
-  modeSection: { flexGrow: 1, gap: spacing.sm },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  arrival: { alignItems: 'flex-end', flexShrink: 1 },
-  time: { ...typography.cardTitle, fontVariant: ['tabular-nums'], color: colors.white },
-  meta: { ...typography.description, color: colors.onDarkMuted },
-  status: { ...typography.description, fontWeight: typeWeight.semibold, color: green, textAlign: 'center' },
-  neutral: { color: colors.onDarkMuted },
-  warning: { color: colors.warningBright },
-  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
-  instructions: { alignItems: 'center', gap: spacing.xs },
-  heading: { ...typography.bigTitle, color: colors.white, textAlign: 'center' },
-  place: { ...typography.sectionTitle, color: colors.white, textAlign: 'center' },
-  caption: { ...typography.description, color: colors.onDarkMuted, textAlign: 'center', fontSize: typeSize.body },
-  cardTitle: { ...typography.cardTitle, color: colors.white },
-  simRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs, flexWrap: 'wrap' },
-  tools: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  simChip: { ...buttons.secondary, backgroundColor: colors.darkElevated },
-  button: { ...buttons.primary, backgroundColor: colors.surface },
-  buttonLabel: { ...typography.buttonLabel, color: colors.ink },
-  secondary: { backgroundColor: 'transparent' },
-  secondaryLabel: { color: colors.onDarkMuted },
-  eyebrow: { ...typography.eyebrow, color: colors.onDarkMuted },
-  summary: { backgroundColor: colors.darkElevated, borderRadius: radii.lg, padding: spacing.md, gap: spacing.xs },
+  screen: { flex: 1, backgroundColor: atlas.paper },
+  content: { flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingBottom: atlas.gutter },
+  header: { paddingHorizontal: atlas.gutter, paddingVertical: atlas.rowGap, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: atlas.rowGap },
+  note: { gap: atlas.rowGap }, tools: { minHeight: atlas.touch, justifyContent: 'center', alignItems: 'center' },
 });

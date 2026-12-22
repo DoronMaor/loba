@@ -1,14 +1,14 @@
-import { typeWeight } from '@/theme/typography';
+
 import { useRef, useState } from 'react';
 import { router, useNavigation } from 'expo-router';
 import { CommonActions } from 'expo-router/react-navigation';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import { FeedbackPressable } from '@/components/feedback-pressable';
+import { AtlasAction, atlasCopy as t } from '@/components/fold-atlas';
 import { playHaptic } from '@/components/selection-feedback';
 import { useActiveJourney, type StartJourneyParams } from '@/features/journey/active-journey-context';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { colors, radii, typography } from '@/theme';
+import { atlas, colors, typography } from '@/theme';
 import { RideNavigationMark } from './ride-navigation-mark';
 
 export function StartRideButton({ params }: { params: StartJourneyParams }) {
@@ -53,31 +53,17 @@ export function StartRideButton({ params }: { params: StartJourneyParams }) {
   return (
     <>
       {state === 'failed' && (
-        <Text accessibilityRole="alert" style={styles.error}>Couldn’t start the ride. Tap Start ride to retry.</Text>
+        <Text accessibilityRole="alert" style={styles.error}>{t('Couldn’t start the ride. Tap Start ride to retry.','לא ניתן להתחיל את הנסיעה. לחצו שוב על התחלת נסיעה.')}</Text>
       )}
-      <FeedbackPressable
-        accessibilityRole="button"
-        accessibilityLabel="Start ride"
-        accessibilityState={{ busy, disabled: busy }}
-        disabled={busy}
-        onPress={() => { void start(); }}
-        style={styles.button}
-      >
-        {busy && reducedMotion === false ? <ActivityIndicator color={colors.brandGreen} style={styles.indicator} /> : (
-          <RideNavigationMark opacity={busy ? 0.55 : 1} />
-        )}
-        <Text style={styles.label}>{busy ? 'Starting ride…' : 'Start ride'}</Text>
-      </FeedbackPressable>
+      <AtlasAction label={busy ? t('Starting ride…','הנסיעה מתחילה…') : t('Start ride','התחלת נסיעה')}
+        accessibilityLabel={t('Start ride','התחלת נסיעה')} busy={busy} disabled={busy} onPress={() => { void start(); }}
+        leading={busy && reducedMotion === false ? <ActivityIndicator color={atlas.ink} style={styles.indicator}/> :
+          <RideNavigationMark color={busy ? atlas.ink : atlas.onAction} opacity={busy ? 0.55 : 1}/>} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    width: '100%', minHeight: 56, borderRadius: radii.pill, backgroundColor: colors.darkElevated,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 10,
-  },
   indicator: { width: 22, height: 22 },
-  label: { ...typography.buttonLabel, fontWeight: typeWeight.semibold },
   error: { ...typography.description, color: colors.warning, textAlign: 'center', marginBottom: 6 },
 });

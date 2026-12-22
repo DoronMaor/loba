@@ -1,6 +1,6 @@
 import { AnimatedAppText } from '@/components/animated-app-text';
 import { typeSize } from '@/theme/typography';
-import { buttons, colors, radii, spacing, typography } from '@/theme';
+import { atlas, buttons, colors, radii, spacing, typography } from '@/theme';
 import { useRef, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
@@ -8,7 +8,9 @@ import { useReducedMotion } from '@/animations/motion-preferences';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Svg, { Line } from 'react-native-svg';
-import { clock, dayLabel, type TripTime } from '@/api/trip-time';
+import { scheduleLabel } from './planning-labels';
+import { type TripTime } from '@/api/trip-time';
+import { atlasCopy as t } from '@/components/fold-atlas';
 import { BackButton } from '@/components/back-button';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { Icon } from '@/components/icon';
@@ -41,7 +43,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
       rotation.value = 0;
     }
     swap();
-    AccessibilityInfo.announceForAccessibility(`Swapped. From ${destination}. To ${origin}.`);
+    AccessibilityInfo.announceForAccessibility(t(`Swapped. From ${destination}. To ${origin}.`,`המוצא והיעד הוחלפו. מוצא: ${destination}. יעד: ${origin}.`));
   }
 
   return (
@@ -49,12 +51,12 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
       <BackButton fallbackHref="/plan" style={styles.back} />
       <View style={styles.row}>
         <View style={styles.fields}>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel={'From: ' + origin}
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('From: ', 'מוצא: ') + origin}
             style={styles.field} onPress={() => edit('origin')}>
             <View style={styles.dot} />
             <View style={styles.place}>
               <AnimatedAppText key={origin} entering={swapped ? morph.entering : undefined}
-                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{origin}</AnimatedAppText>
+                exiting={swapped ? morph.exiting : undefined} style={typography.body}>{origin}</AnimatedAppText>
             </View>
           </FeedbackPressable>
           <View pointerEvents="none" style={styles.endpointSeparator}>
@@ -63,16 +65,16 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
                 strokeWidth={2} strokeDasharray="0 5" strokeLinecap="round" />
             </Svg>
           </View>
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel={'To: ' + destination}
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('To: ', 'יעד: ') + destination}
             style={styles.field} onPress={() => edit('destination')}>
             <Icon name="pin" size={21} color={colors.accent} />
             <View style={styles.place}>
               <AnimatedAppText key={destination} entering={swapped ? morph.entering : undefined}
-                exiting={swapped ? morph.exiting : undefined} style={typography.body} numberOfLines={2}>{destination}</AnimatedAppText>
+                exiting={swapped ? morph.exiting : undefined} style={typography.body}>{destination}</AnimatedAppText>
             </View>
           </FeedbackPressable>
           <View pointerEvents="none" style={styles.divider} />
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel="Swap starting point and destination"
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Swap starting point and destination','החלפה בין מוצא ליעד')}
             onPress={swapEndpoints} style={styles.swap}>
             <Animated.View style={reducedMotion === false ? swapIcon : undefined}>
               <Icon name="swap" size={22} color={colors.ink} />
@@ -84,9 +86,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
         <FeedbackPressable accessibilityRole="button" accessibilityState={{ expanded }}
           onPress={openTime} style={styles.time}>
           <Icon name="calendar" size={17} color={colors.inkMuted} />
-          <Text style={styles.timeText}>{schedule
-            ? `${schedule.mode === 'depart' ? 'Depart at' : 'Arrive by'} ${clock(schedule.at)} · ${dayLabel(schedule.at)}`
-            : 'Leave now'}</Text>
+          <Text style={styles.timeText}>{scheduleLabel(schedule)}</Text>
           <Text style={styles.arrow}>▾</Text>
         </FeedbackPressable>
       </View>
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   controls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
   row: { flexDirection: 'row', paddingStart: 50 },
   back: { top: 2, left: undefined, start: 0 },
-  fields: { flex: 1, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
+  fields: { flex: 1, justifyContent: 'center', backgroundColor: atlas.paper, borderTopWidth:1, borderBottomWidth:1, borderColor:atlas.rule },
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: spacing.xs, paddingStart: spacing.md, paddingEnd: 58, gap: spacing.sm },
   dot: { width: 13, height: 13, borderRadius: radii.pill, marginHorizontal: 4, borderWidth: 3, borderColor: colors.inkMuted },
   endpointSeparator: { height: 0 },

@@ -1,3 +1,4 @@
+import { forwardChevron } from '@/theme/interface-locale';
 import { ServiceBadge } from '@/components/service-badge';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -7,7 +8,7 @@ import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
-import { I18nManager, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
@@ -41,7 +42,7 @@ const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSea
           </View>
         )}
       </View>
-      <Text style={styles.chevron}>{I18nManager.isRTL ? '‹' : '›'}</Text>
+      <Text style={styles.chevron}>{forwardChevron()}</Text>
     </FeedbackPressable>
   );
 });

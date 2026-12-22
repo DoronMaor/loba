@@ -1,24 +1,12 @@
+import { interfaceIsRTL } from '@/theme/interface-locale';
 import type { ReactNode } from 'react';
-import { I18nManager, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { atlas, spacing } from '@/theme';
 import { hasHebrew } from '@/theme/typography';
 import { AppText } from './app-text';
 import { FeedbackPressable } from './feedback-pressable';
 
-// Language and layout direction are independent (e.g. Arabic also uses RTL).
-// Expo's Hermes runtime exposes the device locale through Intl, as does web.
-// The app's existing bilingual type selection continues in AppText.
-export function atlasUsesHebrew(locale: string) { return /^(he|iw)(?:[-_]|$)/i.test(locale); }
-let deviceHebrew: boolean | undefined;
-function currentHebrew() {
-  if (deviceHebrew === undefined) {
-    try { deviceHebrew = atlasUsesHebrew(Intl.DateTimeFormat().resolvedOptions().locale); }
-    catch { deviceHebrew = false; }
-  }
-  return deviceHebrew;
-}
-/** Choose interface copy, never translate operator IDs or API-provided names. */
-export const atlasCopy = (en: string, he: string, hebrew = currentHebrew()) => hebrew ? he : en;
+export { atlasCopy, atlasUsesHebrew } from '@/theme/interface-locale';
 /** Isolate identifiers, times and amounts inside mixed-script sentences. */
 export const isolateTransitValue = (value: string) => value ? '\u2068' + value + '\u2069' : value;
 
@@ -66,17 +54,18 @@ export function AtlasFact({ label, value, detail }: { label: string; value: stri
   </View>;
 }
 
-export function AtlasAction({ label, onPress, disabled = false, secondary = false, testID, accessibilityHint, leading }: {
-  label: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
-  testID?: string; accessibilityHint?: string; leading?: ReactNode;
+export function AtlasAction({ label, onPress, disabled = false, busy = false, secondary = false, testID, accessibilityLabel, accessibilityHint, leading }: {
+  label: string; onPress: NonNullable<PressableProps['onPress']>; disabled?: boolean; busy?: boolean; secondary?: boolean;
+  testID?: string; accessibilityLabel?: string; accessibilityHint?: string; leading?: ReactNode;
 }) {
-  return <FeedbackPressable testID={testID} accessibilityRole="button" accessibilityLabel={label}
-    accessibilityHint={accessibilityHint} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={[styles.action, secondary && styles.secondary, disabled && styles.disabled]}>
+  const unavailable = disabled || busy;
+  return <FeedbackPressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
+    accessibilityHint={accessibilityHint} accessibilityState={{ disabled: unavailable, busy }} disabled={unavailable} onPress={onPress}
+    style={[styles.action, secondary && styles.secondary, unavailable && styles.disabled]}>
     {leading}
-    <AppText variant="atlasFact" style={[styles.actionText, (secondary || disabled) && styles.secondaryText]}>{label}</AppText>
+    <AppText variant="atlasFact" style={[styles.actionText, (secondary || unavailable) && styles.secondaryText]}>{label}</AppText>
     <AppText accessible={false} importantForAccessibility="no" variant="atlasFact"
-      style={[styles.arrow, (secondary || disabled) && styles.secondaryText]}>{I18nManager.isRTL ? '←' : '→'}</AppText>
+      style={[styles.arrow, (secondary || unavailable) && styles.secondaryText]}>{interfaceIsRTL() ? '←' : '→'}</AppText>
   </FeedbackPressable>;
 }
 
@@ -93,7 +82,7 @@ const styles = StyleSheet.create({
   row: { flexDirection:'row', alignItems:'baseline', justifyContent:'space-between', gap: spacing.md },
   column: { gap: spacing.xs },
   factLabel: { flexShrink: 1, minWidth: 0 }, factValue: { flexShrink: 1, minWidth: 0 },
-  trailing: { textAlign: I18nManager.isRTL ? 'left' : 'right' },
+  trailing: { textAlign: interfaceIsRTL() ? 'left' : 'right' },
   action: { backgroundColor: atlas.action, borderRadius: atlas.radius, minHeight: 54, paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm, flexDirection:'row', alignItems:'center', gap: spacing.sm },
   actionText: { color: atlas.onAction, flex: 1, minWidth: 0 }, arrow: { color: atlas.onAction },

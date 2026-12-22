@@ -9,6 +9,8 @@ import { colors } from '@/theme';
 import { createSavedPlaceStore } from '@/api/saved-place-store';
 import { PlanningScreen } from '@/features/planning/planning-screen';
 
+jest.mock('@/features/planning/time-wheel',()=>jest.requireActual('../src/features/planning/time-wheel.tsx'));
+jest.mock('@/features/planning/planning-sheet',()=>jest.requireActual('../src/features/planning/planning-sheet.tsx'));
 jest.mock('@/features/home/open-free-map', () => ({
   OpenFreeMap: (props: any) => require('react').createElement(require('react-native').View, { testID: 'map-camera', ...props }),
 }));
@@ -222,7 +224,7 @@ test('Home and Work overlay only their own endpoint and restore the last manual 
   await tap('destination-unset-home');
   await fireEvent.press(await screen.findByText('Weizmann Institute'));
   await tap('destination-home');
-  expect(field('destination')).toHaveTextContent(/Where to\?$/);
+  expect(field('destination')).toHaveTextContent(/Choose destination$/);
   expect(button('Find routes')).toBeDisabled();
 
   await tap('origin-unset-work');
@@ -256,7 +258,7 @@ test('Home and Work can share an address without selecting four chips or routing
   const selected = (field: string, slot: string, value: boolean) =>
     expect(screen.getByTestId(field + '-' + slot)).toHaveProp('accessibilityState', expect.objectContaining({ selected: value }));
   await tap('origin-unset-home'); await pickMall();
-  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Where to\?$/);
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Choose destination$/);
   await tap('destination-unset-work'); await pickMall();
   selected('origin', 'home', true); selected('origin', 'work', false);
   selected('destination', 'home', false); selected('destination', 'work', true);
@@ -266,7 +268,7 @@ test('Home and Work can share an address without selecting four chips or routing
   selected('origin', 'work', false); selected('origin', 'home', false);
   expect(button('Find routes')).toBeDisabled();
   await tap('destination-work');
-  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Where to\?$/);
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Choose destination$/);
   selected('destination', 'work', false); selected('destination', 'home', false);
 });
 
@@ -299,4 +301,20 @@ test('a failed durable save offers session-only use and a retry that confirms pe
   await press('Retry save');
   expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
   expect(mockApi.setSavedPlace).toHaveBeenCalledTimes(2);
+});
+
+test('New Ride uses the existing time control and sends the selected schedule with its actual endpoints', async () => {
+  await setup();
+  await fireEvent.press(screen.getByTestId('new-ride-destination'));
+  await fireEvent.press(await screen.findByText('Rehovot Mall'));
+  await press('Leave now');
+  await fireEvent.press(screen.getByText('Arrive by'));
+  await fireEvent.press(screen.getByText('Tomorrow'));
+  await press('Apply');
+  expect(screen.getByRole('button',{name:/Arrive by .*Tomorrow/})).toBeVisible();
+  expect(screen.queryByLabelText('Minutes')).toBeNull();
+  await press('Find routes');
+  expect(router.push).toHaveBeenLastCalledWith({pathname:'/plan/results',params:expect.objectContaining({
+    destinationId:expect.any(String),timeMode:'arrive',timeAt:expect.stringMatching(/^\d{13}$/),
+  })});
 });

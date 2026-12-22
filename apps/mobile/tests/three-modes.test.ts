@@ -30,7 +30,7 @@ test.each(examples)('$mode survives search, boarding, ride map and exit guidance
   const board = steps.findIndex(s => s.kind === mode && s.action === 'Wait here');
   const rideIndex = steps.findIndex(s => s.kind === mode && s.action === 'Enjoy the ride');
   expect(rideIcon(steps[board])).toBe(mode);
-  const guidance = (index: number) => rideGuidance(steps, index, trip.origin, undefined, 'live', 390, 380);
+  const guidance = (index: number) => rideGuidance(steps, index, trip.origin, undefined, 'simulated', 390, 380);
   expect(guidance(board).title).toBe('Wait for ' + name);
   expect(guidance(rideIndex).markers.find(m => m.id === 'vehicle')?.guidance).toMatchObject({ icon: mode, label: name, color: transportColors[mode] });
   expect(guidance(rideIndex).route?.sources.itinerary.data.features[0].properties).toMatchObject({ kind: mode, color: transportColors[mode] });
