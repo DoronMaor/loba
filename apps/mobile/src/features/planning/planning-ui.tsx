@@ -2,6 +2,7 @@ import { typeSize, typeWeight } from '@/theme/typography';
 import { savedPlaceLabels, savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
 import { Icon } from '@/components/icon';
 import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
+import { ExpandableRideChip } from './expandable-ride-chip';
 import { SelectionOption } from '@/components/selection-option';
 import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
@@ -77,29 +78,27 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, choose, s
         }
         const place = saved[slot];
         const targetId = field + (place ? '-' : '-unset-') + slot;
+        if (iconOnly) return <ExpandableRideChip key={slot} testID={targetId} surfaceID={targetId + '-surface'}
+          active={!!place && selectedId === place.id} dashed={!place} label={label}
+          accessibilityLabel={place ? `Use ${label} for ${fieldName}: ${place.name}` : `Set ${label} for ${fieldName}`}
+          onPress={() => place ? choose(slot) : setup(slot)}>{color => <Icon name={slot} size={15} color={color} />}</ExpandableRideChip>;
         if (!place) return (
           <FeedbackPressable key={slot} testID={targetId} accessibilityRole="button"
-            accessibilityLabel={iconOnly ? `Set ${label} for ${fieldName}` : `Set ${label}`}
-            onPress={() => setup(slot)} style={iconOnly ? styles.iconTarget : styles.unset}>
-            {iconOnly ? (
-              <View testID={targetId + '-surface'} pointerEvents="none" style={[styles.iconSurface, styles.unsetIcon]}>
-                <Icon name={slot} size={15} color={colors.inkMuted} />
-              </View>
-            ) : <>
-              <Icon name={slot} size={21} color={colors.inkMuted} />
-              <Text style={styles.unsetLabel}>{label}</Text>
-            </>}
+            accessibilityLabel={`Set ${label}`}
+            onPress={() => setup(slot)} style={styles.unset}>
+            <Icon name={slot} size={21} color={colors.inkMuted} />
+            <Text style={styles.unsetLabel}>{label}</Text>
           </FeedbackPressable>
         );
         return (
           <SelectionOption key={slot} testID={targetId} selected={selectedId === place.id}
             accessibilityLabel={`Use ${label} for ${fieldName}: ${place.name}`}
-            style={iconOnly ? styles.iconTarget : styles.pickerChoice}
-            surfaceStyle={iconOnly ? styles.iconSurface : undefined} surfaceTestID={iconOnly ? targetId + '-surface' : undefined}
+            style={styles.pickerChoice}
+
             onPress={() => choose(slot)}>
             {(color) => <>
-              <Icon name={slot} size={iconOnly ? 15 : 21} color={color} />
-              {!iconOnly && <Text numberOfLines={1} style={[styles.savedLabel, { color }]}>{label}</Text>}
+              <Icon name={slot} size={21} color={color} />
+              <Text numberOfLines={1} style={[styles.savedLabel, { color }]}>{label}</Text>
             </>}
           </SelectionOption>
         );
@@ -113,7 +112,6 @@ const styles = StyleSheet.create({
   iconTarget: { width: rideChipTouchSize, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'flex-start', paddingTop: rideChipTopInset },
   iconSurface: { width: rideChipHeight, height: rideChipHeight, borderRadius: rideChipHeight / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
-  unsetIcon: { borderStyle: 'dashed', borderColor: colors.controlBorder },
   pickerChoices: { flexDirection: 'row', gap: 10 },
   pickerChoice: { flex: 1, flexDirection: 'row', justifyContent: 'flex-start', gap: 9, paddingHorizontal: 12, minHeight: 52, borderRadius: 14 },
   unset: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, minHeight: 52,

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { mockApi } from '@/api';
 import { colors } from '@/theme';
@@ -61,12 +61,12 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   await fireEvent.press(await screen.findByText('Weizmann Institute'));
   expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
   expect(screen.getByTestId('origin-home')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
-  expect(screen.getByTestId('origin-home')).not.toHaveTextContent('Home');
+  expect(screen.getByTestId('origin-home')).toHaveTextContent('Home');
   expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 44, height: 44, minHeight: 44, justifyContent: 'flex-start', paddingTop: 2 });
   expect(screen.getByTestId('destination-home-surface')).toHaveStyle({ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bg, borderColor: colors.surfaceMuted });
   const selectedSurface = screen.getByTestId('origin-home-surface');
-  expect(within(selectedSurface).getByTestId('selection-fill')).toHaveStyle({ backgroundColor: colors.dark, borderRadius: 14 });
-  expect(selectedSurface.props.style.minHeight).toBeUndefined();
+  expect(selectedSurface).toHaveStyle({ backgroundColor: colors.dark, borderRadius: 14 });
+  expect(selectedSurface).toHaveStyle({ minHeight: 28 });
   expect(button('Find routes')).toBeDisabled();
 
   expect(button(/Use Home for destination/)).toBeVisible();
@@ -77,7 +77,7 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   expect(button('Save Work')).toBeEnabled();
   await press('Save Work');
   expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Mada St. 10$/);
-  expect(screen.getByTestId('destination-work')).not.toHaveTextContent('Work');
+  expect(screen.getByTestId('destination-work')).toHaveTextContent('Work');
   await press('Find routes');
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/plan/results',

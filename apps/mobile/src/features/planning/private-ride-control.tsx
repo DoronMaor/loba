@@ -1,13 +1,12 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
-import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { ExpandableRideChip } from './expandable-ride-chip';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { FeedbackPressable } from '@/components/feedback-pressable';
 import { confirmSelection } from '@/components/selection-feedback';
 
 const min = 5;
@@ -45,19 +44,13 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
     <View style={styles.group}>
       <View style={styles.chipRow}>
         {children}
-        <FeedbackPressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: enabled }} onPress={() => {
-          confirmSelection();
-          onToggle(!enabled);
-        }} style={styles.target}>
-          <View testID={'private-ride-' + direction + '-surface'} pointerEvents="none" style={[styles.row, enabled && styles.rowActive]}>
-            <View style={[styles.icon, enabled && styles.iconActive]}>
-              <Svg width={14} height={14} viewBox="0 0 24 24">
-                <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={enabled ? colors.white : colors.inkMuted} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
-              </Svg>
-            </View>
-            <Text style={[styles.label, enabled && styles.labelActive]}>Private ride</Text>
-          </View>
-        </FeedbackPressable>
+        <ExpandableRideChip label="Private ride" active={enabled} dashed={!enabled} role="switch"
+          accessibilityLabel={label} surfaceID={'private-ride-' + direction + '-surface'}
+          onPress={() => { confirmSelection(); onToggle(!enabled); }}>
+          {color => (<Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={color} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>)}
+        </ExpandableRideChip>
       </View>
       {timing && (
         <Animated.View
@@ -138,14 +131,6 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
 const styles = StyleSheet.create({
   group: { gap: 0 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
-  target: { minHeight: rideChipTouchSize, minWidth: rideChipTouchSize, justifyContent: 'flex-start', alignItems: 'center', paddingTop: rideChipTopInset },
-  row: { minHeight: rideChipHeight, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8,
-    borderRadius: rideChipHeight / 2, borderWidth: 1, borderColor: colors.surfaceMuted, backgroundColor: colors.bg },
-  rowActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  icon: { alignItems: 'center', justifyContent: 'center' },
-  iconActive: { opacity: 0.95 },
-  label: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, color: colors.ink },
-  labelActive: { color: colors.white },
   clip: { overflow: 'hidden' },
   revealBody: { flexShrink: 0, width: '100%', maxWidth: 330, paddingTop: 7 },
   sliderArea: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 10, borderRadius: 14, backgroundColor: colors.ink, borderWidth: 1, borderColor: colors.ink },

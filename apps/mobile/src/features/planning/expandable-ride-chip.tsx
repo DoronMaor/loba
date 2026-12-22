@@ -1,0 +1,35 @@
+import { useMorph } from '@/animations/use-morph';
+import { AppText } from '@/components/app-text';
+import { FeedbackPressable } from '@/components/feedback-pressable';
+import { colors } from '@/theme';
+import { typeSize, typeWeight } from '@/theme/typography';
+import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
+
+export function ExpandableRideChip({ active, dashed = false, label, role = 'button', accessibilityLabel, onPress,
+  testID, surfaceID, children }: {
+  active: boolean; dashed?: boolean; label: string; role?: 'button' | 'switch'; accessibilityLabel: string;
+  onPress: () => void; testID?: string; surfaceID: string; children: (color: string) => ReactNode;
+}) {
+  const morph = useMorph();
+  return <FeedbackPressable accessibilityRole={role} accessibilityLabel={accessibilityLabel}
+    accessibilityState={role === 'switch' ? { checked: active } : { selected: active }}
+    onPress={onPress} testID={testID} style={[styles.target, !active && styles.collapsedTarget]}>
+    <Animated.View testID={surfaceID} layout={morph.layout} pointerEvents="none"
+      style={[styles.surface, active ? styles.expanded : styles.circle, dashed && styles.dashed]}>
+      {children(active ? colors.white : dashed ? colors.inkMuted : colors.ink)}
+      {active && <AppText numberOfLines={1} style={styles.label}>{label}</AppText>}
+    </Animated.View>
+  </FeedbackPressable>;
+}
+const styles = StyleSheet.create({
+  target: { minHeight: rideChipTouchSize, minWidth: rideChipTouchSize, justifyContent: 'flex-start', alignItems: 'center', paddingTop: rideChipTopInset },
+  collapsedTarget: { width: rideChipTouchSize, height: rideChipTouchSize },
+  surface: { minHeight: rideChipHeight, borderRadius: rideChipHeight / 2, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderColor: colors.surfaceMuted },
+  circle: { width: rideChipHeight, height: rideChipHeight },
+  expanded: { gap: 4, paddingHorizontal: 8, backgroundColor: colors.dark, borderColor: colors.dark },
+  dashed: { borderStyle: 'dashed', borderColor: colors.controlBorder },
+  label: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, color: colors.white },
+});
