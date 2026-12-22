@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { mockApi } from '@/api';
 import { colors } from '@/theme';
@@ -23,7 +23,9 @@ async function setup(children = <PlanningScreen />) {
   jest.spyOn(mockApi, 'getSavedPlaces').mockImplementation(store.get);
   jest.spyOn(mockApi, 'setSavedPlace').mockImplementation(store.set);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+  const view = await render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+  await screen.findAllByRole('button', { name: /Set Home/ });
+  return view;
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.press(button(name));
@@ -123,4 +125,22 @@ test('back from a dashed icon on the New Ride form returns to that form without 
   expect(button('Set Home for starting point')).toBeVisible();
   expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
   expect(button('Find routes')).toBeDisabled();
+});
+
+test('cold hydration never announces unset, and reopening paints cached shortcuts immediately', async () => {
+  const place = (await mockApi.searchPlaces('Weizmann'))[0];
+  let resolve!: (value: { home: typeof place }) => void;
+  const read = jest.spyOn(mockApi, 'getSavedPlaces').mockImplementation(() => new Promise(done => { resolve = done; }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const mount = () => render(<QueryClientProvider client={client}><PlanningScreen /></QueryClientProvider>);
+  const view = await mount();
+  expect(screen.queryByTestId('origin-unset-home')).toBeNull();
+  expect(screen.queryByTestId('origin-unset-work')).toBeNull();
+  await act(async () => resolve({ home: place }));
+  expect(await screen.findByTestId('origin-home')).toBeVisible();
+  expect(screen.getByTestId('origin-unset-work')).toBeVisible();
+  await view.unmount();
+  await mount();
+  expect(screen.getByTestId('origin-home')).toBeVisible();
+  expect(read).toHaveBeenCalledTimes(1);
 });

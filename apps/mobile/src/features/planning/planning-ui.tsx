@@ -49,9 +49,10 @@ export function PlanningButton({ label, onPress, disabled, showNavigationMark }:
   );
 }
 
-export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup, iconOnly = false }: {
+export function SavedPlaceShortcuts({ field, saved, retry, selectedId, choose, setup, iconOnly = false }: {
   field: 'origin' | 'destination';
-  saved: SavedPlaces;
+  saved?: SavedPlaces;
+  retry?: () => void;
   selectedId?: string;
   choose: (slot: SavedPlaceSlot) => void;
   setup: (slot: SavedPlaceSlot) => void;
@@ -63,6 +64,17 @@ export function SavedPlaceShortcuts({ field, saved, selectedId, choose, setup, i
     <View style={iconOnly ? styles.iconChoices : styles.pickerChoices}>
       {savedPlaceSlots.map((slot) => {
         const label = savedPlaceLabels[slot];
+        if (!saved) {
+          const surface = <View style={iconOnly ? styles.iconSurface : undefined}>
+            <Icon name={slot} size={iconOnly ? 15 : 21} color={colors.inkMuted} />
+          </View>;
+          const style = iconOnly ? styles.iconTarget : styles.pickerChoice;
+          return retry ? (
+            <FeedbackPressable key={slot} style={style} accessibilityRole="button"
+              accessibilityLabel={`Retry loading ${label}`} onPress={retry}>{surface}</FeedbackPressable>
+          ) : <View key={slot} style={style} accessible accessibilityState={{ busy: true }}
+            accessibilityLabel={`Loading ${label}`}>{surface}</View>;
+        }
         const place = saved[slot];
         const targetId = field + (place ? '-' : '-unset-') + slot;
         if (!place) return (

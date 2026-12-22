@@ -7,7 +7,8 @@ import { RouteMapPreview } from './route-map-preview';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { BackButton } from '@/components/back-button';
 import { SheetScroll, SheetInput } from './planning-sheet-controls';
-import { useQuery } from '@tanstack/react-query';
+import { savedPlacesQuery } from '@/api/saved-places-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/selection-feedback';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
@@ -71,7 +72,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [destination, setDestination] = useState<Place>();
   const [query, setQuery] = useState('');
   const inputFace = useInputTypeface(query, styles.input);
-  const [saved, setSaved] = useState<SavedPlaces>({});
+  const client = useQueryClient();
+  const { data: saved, isError: savedError, refetch: retrySaved } = useQuery(savedPlacesQuery);
   const [mapChoices, setMapChoices] = useState<Place[]>([]);
   const [filter, setFilter] = useState<Filter>('All');
   const [pickup, setPickup] = useState(false);
@@ -83,12 +85,6 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) + Math.abs(gesture.dy) > 12,
     onPanResponderRelease: () => setMapIndex((value) => value + 1),
   }), []);
-
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    void placesClient.getSavedPlaces().then((value) => { if (active) setSaved(value); }, () => {});
-    return () => { active = false; };
-  }, []));
 
   useEffect(() => {
     let active = true;
@@ -127,7 +123,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   }
 
   function shortcut(slot: SavedPlaceSlot, target: typeof field) {
-    const place = saved[slot];
+    const place = saved?.[slot];
     if (place) choose(place, target);
   }
 
@@ -146,7 +142,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
       const value = await placesClient.setSavedPlace(setupSlot, place.id);
       setSaving(false);
       if (!value) return;
-      setSaved(previous => ({ ...previous, [setupSlot]: value }));
+      client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous => ({ ...previous, [setupSlot]: value }));
       setSetup(undefined);
       choose(value);
       return;
@@ -239,14 +235,14 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                 </View>
               </FeedbackPressable>
               <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
-                <SavedPlaceShortcuts field="origin" iconOnly saved={saved} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')}
+                <SavedPlaceShortcuts field="origin" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={origin.id} choose={(slot) => shortcut(slot, 'origin')}
                   setup={(slot) => beginSetup(slot, 'origin')} />
               </PrivateRideControl>
             </View>
             <View testID="new-ride-destination-group" style={styles.endpointGroup}>
               <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>TO</Text><Text style={styles.value}>{destination?.name ?? 'Where to?'}</Text></FeedbackPressable>
               <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
-                <SavedPlaceShortcuts field="destination" iconOnly saved={saved} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')}
+                <SavedPlaceShortcuts field="destination" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={destination?.id} choose={(slot) => shortcut(slot, 'destination')}
                   setup={(slot) => beginSetup(slot, 'destination')} />
               </PrivateRideControl>
             </View>
@@ -270,7 +266,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                     <Text style={styles.actionText}>Current location</Text>
                   </FeedbackPressable>
                 )}
-                <SavedPlaceShortcuts field={field} saved={saved} selectedId={selectedId}
+                <SavedPlaceShortcuts field={field} saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={selectedId}
                   choose={(slot) => shortcut(slot, field)} setup={beginSetup} />
               </View>
             )}
