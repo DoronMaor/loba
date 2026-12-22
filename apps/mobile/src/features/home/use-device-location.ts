@@ -1,3 +1,4 @@
+import { forgetCamera, readCamera, rememberCamera, type CameraHint } from './initial-camera';
 import {
   Accuracy, getCurrentPositionAsync, getForegroundPermissionsAsync, getLastKnownPositionAsync,
   requestForegroundPermissionsAsync, watchPositionAsync,
@@ -9,7 +10,7 @@ import { AppState, Platform } from 'react-native';
 type Point = [number, number];
 const LocationContext = createContext<Point | undefined>(undefined);
 export type LocationStatus = 'locating' | 'denied' | 'unavailable';
-const StatusContext = createContext({ status: 'locating' as LocationStatus, retry: () => {} });
+const StatusContext = createContext({ status: 'locating' as LocationStatus, cameraHint: undefined as CameraHint, retry: () => {} });
 export const useLocationStatus = () => useContext(StatusContext);
 const cachePolicy = { maxAge: 30_000, requiredAccuracy: 75 };
 function usableCachedFix(fix: LocationObject) {
@@ -26,8 +27,9 @@ export function HomeLocationProvider({ enabled, canPrompt, children }: {
   const [status, setStatus] = useState<LocationStatus>('locating');
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(n => n + 1), []);
-  const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt);
-  return createElement(StatusContext.Provider, {value: {status, retry}},
+  const [cameraHint, setCameraHint] = useState<CameraHint>();
+  const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt, setCameraHint);
+  return createElement(StatusContext.Provider, {value: {status, retry, cameraHint}},
     createElement(LocationContext.Provider, { value: enabled ? point : undefined }, children));
 
 }
@@ -37,7 +39,7 @@ export function useDeviceLocation(enabled: boolean) {
   return enabled ? point : undefined;
 }
 
-export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean, report?: (status: LocationStatus) => void, attempt = 0) {
+export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean, report?: (status: LocationStatus) => void, attempt = 0, hint?: (value: CameraHint) => void) {
   const [location, setLocation] = useState<[number, number]>();
   const requested = useRef(false);
   const pending = useRef<ReturnType<typeof requestForegroundPermissionsAsync> | undefined>(undefined);
@@ -48,7 +50,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
   // Loading fonts is not a location dependency for previously granted permission.
   const promptNow = waitingForUi && canPrompt;
   useEffect(() => {
-    if (!enabled) { setLocation(undefined); return; }
+    if (!enabled) { setLocation(undefined); hint?.(undefined); return; }
     let epoch = 0;
     let running = false;
     let sub: LocationSubscription | undefined;
@@ -64,10 +66,11 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
       if (running) return;
       running = true;
       report?.('locating');
+      let allowed = false;
       const token = ++epoch;
       let live = false;
       let newestTimestamp = -Infinity;
-      function publish({ timestamp, coords: { longitude, latitude } }: LocationObject) {
+      function publish({ timestamp, coords: { longitude, latitude, accuracy } }: LocationObject) {
         if (epoch !== token || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
           Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return false;
         if (Number.isFinite(timestamp)) {
@@ -76,6 +79,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
             timestamp - Date.now() > 5000) return false;
           newestTimestamp = timestamp;
         }
+        rememberCamera(longitude, latitude, timestamp, accuracy);
         setLocation(prev => prev?.[0] === longitude && prev[1] === latitude ? prev : [longitude, latitude]);
         return true;
       }
@@ -83,6 +87,8 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
         let permission = await getForegroundPermissionsAsync();
         if (epoch !== token) return;
         if (!permission.granted) {
+          hint?.(null);
+          if (permission.status === 'denied') forgetCamera();
           if (permission.canAskAgain && !requested.current && !readyRef.current) {
             setWaitingForUi(true);
             return;
@@ -94,8 +100,9 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
           if (pending.current) permission = await pending.current;
         }
         if (epoch !== token) return;
-        if (!permission.granted) { report?.('denied'); setLocation(undefined); return; }
+        if (!permission.granted) { forgetCamera(); hint?.(null); report?.('denied'); setLocation(undefined); return; }
 
+        allowed = true;
         // A stale, missing or failed cache must never block the live subscription.
         // Android's high-priority watch may wait for GNSS even when the fused
         // provider can already supply an accurate network position indoors.
@@ -107,23 +114,25 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
           const first = await getCurrentPositionAsync({ accuracy: Accuracy.Balanced, mayShowUserSettingsDialog: false });
           if (epoch === token && !live && usableCachedFix(first)) publish(first);
         }).catch(() => {});
-        const watch = await watchPositionAsync({
+        const startingWatch = watchPositionAsync({
           accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000,
         }, fix => { if (publish(fix)) live = true; });
+        if (hint) hint(readCamera());
+        const watch = await startingWatch;
         if (epoch === token) sub = watch;
         else watch.remove();
       } catch {
-        if (epoch === token) { running = false; report?.('unavailable'); setLocation(undefined); }
+        if (epoch === token) { running = false; if (!allowed) hint?.(null); report?.('unavailable'); setLocation(undefined); }
       }
     }
 
     const state = AppState.addEventListener('change', value => {
       if (value === 'active') void start();
-      else { stop(); setLocation(undefined); }
+      else { stop(); setLocation(undefined); hint?.(undefined); }
     });
     if (AppState.currentState == null || AppState.currentState === 'active') void start();
     return () => { state.remove(); stop(); };
-  }, [enabled, promptNow, report, attempt]);
+  }, [enabled, promptNow, report, attempt, hint]);
 
   return location;
 }

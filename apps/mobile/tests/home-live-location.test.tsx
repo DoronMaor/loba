@@ -150,3 +150,20 @@ test('Android cache miss races a recent accurate balanced seed; slow or coarse s
     await late.unmount();
   } finally {Object.defineProperty(Platform, 'OS', {configurable:true,value:os});}
 });
+
+test('only a granted foreground session reads a camera hint, and revocation clears the saved coordinate', async () => {
+  const store = require('@/features/home/camera-storage').cameraStorage;
+  const read = jest.spyOn(store,'read').mockReturnValue(JSON.stringify([34.9,31.1,Date.now()]));
+  const clear = jest.spyOn(store,'clear').mockImplementation(() => {});
+  const hint = jest.fn();
+  const view = await renderHook(() => useHomeLocationAcquisition(true,false,undefined,0,hint));
+  expect(hint).toHaveBeenLastCalledWith([34.9,31.1]);
+  expect(view.result.current).toBeUndefined();
+  await act(() => onState('background'));
+  jest.mocked(gps.getForegroundPermissionsAsync).mockResolvedValue(granted(false));
+  await act(() => onState('active'));
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(clear).toHaveBeenCalled();
+  expect(hint).toHaveBeenLastCalledWith(null);
+  await view.unmount();
+});

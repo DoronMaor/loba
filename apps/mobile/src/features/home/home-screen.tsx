@@ -20,7 +20,8 @@ import { useHomeTransit } from './use-home-transit';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { Icon } from '@/components/icon';
 import { NewRideSheet } from '@/features/planning/new-ride-sheet';
-import { HomeMap, IllustratedMap } from './home-map';
+import { israelCenter, israelZoom } from './initial-camera';
+import { HomeMap } from './home-map';
 import { openFreeMapCenter, openFreeMapZoom } from './open-free-map-config';
 import { StopPreview } from './stop-preview';
 import { useDeviceLocation, useLocationStatus } from './use-device-location';
@@ -58,7 +59,7 @@ export function HomeScreen() {
   const activeStep = journey?.steps[activeJourney.currentStepIndex];
   const alert = status === 'disrupted' ? journey?.scenario.disruptions[activeJourney.disruptionIndex] : undefined;
   const location = useDeviceLocation(true);
-  const {status: locationStatus, retry: retryLocation} = useLocationStatus();
+  const {status: locationStatus, retry: retryLocation, cameraHint} = useLocationStatus();
   // Keep feeding the live marker after a pan, without moving the rider's camera.
   const [exploredFrom, setExploredFrom] = useState<[number, number]>();
   const explore = useCallback(() => {
@@ -99,7 +100,10 @@ export function HomeScreen() {
   ) : undefined, [journey, activeStep, activeJourney.currentStepIndex, routeLine, feedStatus, screenWidth, height, mapTop, mapBottom, preview, alert]);
 
 
-  const cameraCenter = guidance?.center ?? (location ? exploredFrom ?? location : undefined);
+  const savedCenter = locationStatus === 'denied' ? null : cameraHint;
+  const cameraCenter = guidance?.center ?? (location ? exploredFrom ?? location :
+    savedCenter === undefined ? undefined : savedCenter ?? israelCenter);
+  const overview = !guidance && !location && !savedCenter;
   const rideMeta = feedStatus === 'scheduled' ? 'Scheduled only' : feedStatus === 'stale' ? 'Stale feed' : 'Simulated tracking';
 
   function open(action: Action) {
@@ -161,7 +165,8 @@ export function HomeScreen() {
             {cameraCenter ? <HomeMap
               center={cameraCenter}
               onExplore={explore}
-              zoom={guidance?.zoom}
+              zoom={guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : undefined)}
+              plainFallback={!guidance}
               cameraMode={guidance ? undefined : exploredFrom ? 'explore' : location ? 'follow' : undefined}
               animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}
@@ -173,7 +178,7 @@ export function HomeScreen() {
               showHeading
               onPress={handleMapPress}
               recenterKey={recenterKey}
-            /> : <IllustratedMap />}
+            /> : <View style={[StyleSheet.absoluteFill, {backgroundColor: colors.mapBg}]} />}
           </View>
         </View>
 

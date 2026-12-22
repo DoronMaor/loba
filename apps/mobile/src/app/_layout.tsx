@@ -35,7 +35,7 @@ export default function RootLayout() {
   const pathname = usePathname();
   const [loaded, error] = useFonts(fontSources);
   // Load only the coordinate-free style while GPS and the original intro run.
-  // First geographic tiles are still requested only for an accepted Home center.
+  // First geographic tiles are still requested only after selecting the initial Home camera.
   useEffect(() => { if (pathname === '/') void getThemedMapStyle(); }, [pathname]);
   const ready = loaded || !!error;
   return (
