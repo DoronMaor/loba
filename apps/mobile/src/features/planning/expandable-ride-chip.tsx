@@ -14,15 +14,18 @@ export function ExpandableRideChip({ active, dashed = false, label, role = 'butt
   onPress: () => void; testID?: string; surfaceID: string; children: (color: string) => ReactNode;
 }) {
   const morph = useMorph();
-  return <FeedbackPressable accessibilityRole={role} accessibilityLabel={accessibilityLabel}
-    accessibilityState={role === 'switch' ? { checked: active } : { selected: active }}
-    onPress={onPress} testID={testID} style={[styles.target, !active && styles.collapsedTarget]}>
-    <Animated.View testID={surfaceID} layout={morph.layout} pointerEvents="none"
-      style={[styles.surface, active ? styles.expanded : styles.circle, dashed && styles.dashed]}>
-      {children(active ? colors.white : dashed ? colors.inkMuted : colors.ink)}
-      {active && <AppText numberOfLines={1} style={styles.label}>{label}</AppText>}
-    </Animated.View>
-  </FeedbackPressable>;
+  // Animate the actual target's frame, not just the painted pill inside it.
+  return <Animated.View layout={morph.layout} collapsable={false} testID={surfaceID + '-frame'}>
+    <FeedbackPressable accessibilityRole={role} accessibilityLabel={accessibilityLabel}
+      accessibilityState={role === 'switch' ? { checked: active } : { selected: active }}
+      onPress={onPress} testID={testID} style={[styles.target, !active && styles.collapsedTarget]}>
+      <Animated.View testID={surfaceID} layout={morph.layout} pointerEvents="none"
+        style={[styles.surface, active ? styles.expanded : styles.circle, dashed && styles.dashed]}>
+        {children(active ? colors.white : dashed ? colors.inkMuted : colors.ink)}
+        {active && <AppText numberOfLines={1} style={styles.label}>{label}</AppText>}
+      </Animated.View>
+    </FeedbackPressable>
+  </Animated.View>;
 }
 const styles = StyleSheet.create({
   target: { minHeight: rideChipTouchSize, minWidth: rideChipTouchSize, justifyContent: 'flex-start', alignItems: 'center', paddingTop: rideChipTopInset },

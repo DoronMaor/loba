@@ -1,11 +1,11 @@
 import { colors, radii, spacing, typography } from '@/theme';
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { I18nManager, PanResponder, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { ExpandableRideChip } from './expandable-ride-chip';
-import { useReducedMotion } from '@/animations/motion-preferences';
+import { useMorph } from '@/animations/use-morph';
 import { confirmSelection } from '@/components/selection-feedback';
 
 const min = 5;
@@ -24,24 +24,11 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
   onToggle: (value: boolean) => void;
   timing?: { minutes: number; onChange: (minutes: number) => void };
 }) {
-  const reducedMotion = useReducedMotion();
-  const hasTiming = Boolean(timing);
-  const bodyHeight = useSharedValue(0);
-  const progress = useSharedValue(Number(enabled));
-  useLayoutEffect(() => {
-    progress.value = reducedMotion !== false || !hasTiming
-      ? Number(enabled)
-      : withTiming(Number(enabled), { duration: 200, easing: Easing.out(Easing.cubic) });
-  }, [enabled, progress, reducedMotion, hasTiming]);
-  const reveal = useAnimatedStyle(() => ({
-    height: bodyHeight.value ? progress.value * bodyHeight.value : enabled ? 'auto' : 0,
-    opacity: progress.value,
-  }));
-
+  const morph = useMorph();
   const label = `Private ride ${direction} transit`;
   return (
-    <View style={styles.group}>
-      <View style={styles.chipRow}>
+    <Animated.View layout={morph.layout} style={styles.group}>
+      <Animated.View layout={morph.layout} style={styles.chipRow}>
         {children}
         <ExpandableRideChip label="Private ride" active={enabled} dashed={!enabled} role="switch"
           accessibilityLabel={label} surfaceID={'private-ride-' + direction + '-surface'}
@@ -50,21 +37,22 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
                 <Path d="m4 11 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h1m8 0h1" fill="none" stroke={color} strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" />
               </Svg>)}
         </ExpandableRideChip>
-      </View>
+      </Animated.View>
       {timing && (
         <Animated.View
-          style={[styles.clip, reveal]}
+          testID={'private-ride-' + direction + '-panel'} layout={morph.layout}
+          style={styles.clip}
           pointerEvents={enabled ? 'auto' : 'none'}
           accessibilityElementsHidden={!enabled}
           importantForAccessibility={enabled ? 'auto' : 'no-hide-descendants'}
           aria-hidden={!enabled}
         >
-          <View style={styles.revealBody} onLayout={({ nativeEvent }) => { bodyHeight.value = nativeEvent.layout.height; }}>
-            <TimeSlider {...timing} enabled={enabled} />
-          </View>
+          {enabled && <Animated.View entering={morph.entering} exiting={morph.exiting} style={styles.revealBody}>
+            <TimeSlider {...timing} enabled />
+          </Animated.View>}
         </Animated.View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

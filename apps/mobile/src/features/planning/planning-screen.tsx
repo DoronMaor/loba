@@ -247,7 +247,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
             <View style={styles.row}><Text accessibilityRole="header" style={styles.heading}>New ride</Text></View>
-            <View testID="new-ride-origin-group" style={styles.endpointGroup}>
+            <Animated.View layout={morph.layout} testID="new-ride-origin-group" style={styles.endpointGroup}>
               <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
                 <Text style={styles.label}>FROM</Text>
                 <View style={styles.originValue}>
@@ -259,24 +259,26 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
                 <SavedPlaceShortcuts field="origin" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.origin.shortcut?.slot} choose={(slot) => shortcut(slot, 'origin')}
                   setup={(slot) => beginSetup(slot, 'origin')} />
               </PrivateRideControl>
-            </View>
-            <View testID="new-ride-destination-group" style={styles.endpointGroup}>
+            </Animated.View>
+            <Animated.View layout={morph.layout} testID="new-ride-destination-group" style={styles.endpointGroup}>
               <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>TO</Text><Text style={styles.value}>{destination?.name ?? 'Where to?'}</Text></FeedbackPressable>
               <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
                 <SavedPlaceShortcuts field="destination" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.destination.shortcut?.slot} choose={(slot) => shortcut(slot, 'destination')}
                   setup={(slot) => beginSetup(slot, 'destination')} />
               </PrivateRideControl>
-            </View>
-            {sameEndpoint && <Text accessibilityLiveRegion="polite" style={styles.label}>Choose a different starting point or destination.</Text>}
-            <PlanningButton
-              label="Find routes"
-              showNavigationMark
-              disabled={!destination || sameEndpoint}
-              onPress={() => {
-                if (!destination || sameEndpoint) return;
-                router.push({ pathname: '/plan/results', params: { ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
-              }}
-            />
+            </Animated.View>
+            <Animated.View layout={morph.layout} testID="new-ride-actions-frame" style={styles.endpointGroup}>
+              {sameEndpoint && <Text accessibilityLiveRegion="polite" style={styles.label}>Choose a different starting point or destination.</Text>}
+              <PlanningButton
+                label="Find routes"
+                showNavigationMark
+                disabled={!destination || sameEndpoint}
+                onPress={() => {
+                  if (!destination || sameEndpoint) return;
+                  router.push({ pathname: '/plan/results', params: { ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
+                }}
+              />
+            </Animated.View>
           </> : null}
           {mode === 'search' ? <>
             {setupLabel && <Text style={styles.muted}>Choose a place to save as {setupLabel}.</Text>}

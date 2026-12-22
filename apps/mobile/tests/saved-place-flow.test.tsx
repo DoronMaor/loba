@@ -1,3 +1,5 @@
+import { AccessibilityInfo } from 'react-native';
+import { MotionPreferences } from '@/animations/motion-preferences';
 jest.mock('@/api/reverse-address', () => ({ reverseAddress: jest.fn(async () => '10 Example Street, Jerusalem') }));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -266,4 +268,21 @@ test('Home and Work can share an address without selecting four chips or routing
   await tap('destination-work');
   expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Where to\?$/);
   selected('destination', 'work', false); selected('destination', 'home', false);
+});
+
+test.each([false, true])('actual Home/Work/Private ride frames and following form sections respect reduced motion: %s', async reduced => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
+  await setup(<MotionPreferences><PlanningScreen /></MotionPreferences>);
+  const layout = reduced ? undefined : require('./motion-mock').LinearTransition;
+  for (const id of ['origin-unset-home-surface-frame', 'origin-unset-work-surface-frame',
+    'private-ride-to-surface-frame', 'private-ride-to-panel', 'new-ride-destination-group', 'new-ride-actions-frame']) {
+    expect(screen.getByTestId(id, {includeHiddenElements: true}).props.layout).toBe(layout);
+  }
+  const toggle = () => fireEvent.press(screen.getByRole('switch', {name: 'Private ride to transit'}));
+  await toggle();
+  expect(screen.getByRole('adjustable')).toBeVisible();
+  await toggle();
+  expect(screen.queryByRole('adjustable')).toBeNull();
+  await fireEvent.press(screen.getByTestId('new-ride-destination'));
+  expect(screen.getByRole('header', {name: 'Destination'})).toBeVisible();
 });

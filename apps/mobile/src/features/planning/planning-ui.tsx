@@ -62,54 +62,51 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
 }) {
   const fieldName = field === 'origin' ? 'starting point' : 'destination';
 
-  return (
-    <View style={iconOnly ? styles.iconChoices : styles.pickerChoices}>
-      {savedPlaceSlots.map((slot) => {
-        const label = savedPlaceLabels[slot];
-        if (!saved) {
-          const surface = <View style={iconOnly ? styles.iconSurface : undefined}>
-            <Icon name={slot} size={iconOnly ? 15 : 21} color={colors.inkMuted} />
-          </View>;
-          const style = iconOnly ? styles.iconTarget : styles.pickerChoice;
-          return retry ? (
-            <FeedbackPressable key={slot} style={style} accessibilityRole="button"
-              accessibilityLabel={`Retry loading ${label}`} onPress={retry}>{surface}</FeedbackPressable>
-          ) : <View key={slot} style={style} accessible accessibilityState={{ busy: true }}
-            accessibilityLabel={`Loading ${label}`}>{surface}</View>;
-        }
-        const place = saved[slot];
-        const targetId = field + (place ? '-' : '-unset-') + slot;
-        if (iconOnly) return <ExpandableRideChip key={slot} testID={targetId} surfaceID={targetId + '-surface'}
-          active={!!place && activeSlot === slot} dashed={!place} label={label}
-          accessibilityLabel={place ? `Use ${label} for ${fieldName}: ${place.name}` : `Set ${label} for ${fieldName}`}
-          onPress={() => place ? choose(slot) : setup(slot)}>{color => <Icon name={slot} size={15} color={color} />}</ExpandableRideChip>;
-        if (!place) return (
-          <FeedbackPressable key={slot} testID={targetId} accessibilityRole="button"
-            accessibilityLabel={`Set ${label}`}
-            onPress={() => setup(slot)} style={styles.unset}>
-            <Icon name={slot} size={21} color={colors.inkMuted} />
-            <Text style={styles.unsetLabel}>{label}</Text>
-          </FeedbackPressable>
-        );
-        return (
-          <SelectionOption key={slot} testID={targetId} selected={activeSlot === slot || selectedId === place.id}
-            accessibilityLabel={`Use ${label} for ${fieldName}: ${place.name}`}
-            style={styles.pickerChoice}
+  const choices = savedPlaceSlots.map((slot) => {
+    const label = savedPlaceLabels[slot];
+    if (!saved) {
+      const surface = <View style={iconOnly ? styles.iconSurface : undefined}>
+        <Icon name={slot} size={iconOnly ? 15 : 21} color={colors.inkMuted} />
+      </View>;
+      const style = iconOnly ? styles.iconTarget : styles.pickerChoice;
+      return retry ? (
+        <FeedbackPressable key={slot} style={style} accessibilityRole="button"
+          accessibilityLabel={`Retry loading ${label}`} onPress={retry}>{surface}</FeedbackPressable>
+      ) : <View key={slot} style={style} accessible accessibilityState={{ busy: true }}
+        accessibilityLabel={`Loading ${label}`}>{surface}</View>;
+    }
+    const place = saved[slot];
+    const targetId = field + (place ? '-' : '-unset-') + slot;
+    if (iconOnly) return <ExpandableRideChip key={slot} testID={targetId} surfaceID={targetId + '-surface'}
+      active={!!place && activeSlot === slot} dashed={!place} label={label}
+      accessibilityLabel={place ? `Use ${label} for ${fieldName}: ${place.name}` : `Set ${label} for ${fieldName}`}
+      onPress={() => place ? choose(slot) : setup(slot)}>{color => <Icon name={slot} size={15} color={color} />}</ExpandableRideChip>;
+    if (!place) return (
+      <FeedbackPressable key={slot} testID={targetId} accessibilityRole="button"
+        accessibilityLabel={`Set ${label}`}
+        onPress={() => setup(slot)} style={styles.unset}>
+        <Icon name={slot} size={21} color={colors.inkMuted} />
+        <Text style={styles.unsetLabel}>{label}</Text>
+      </FeedbackPressable>
+    );
+    return (
+      <SelectionOption key={slot} testID={targetId} selected={activeSlot === slot || selectedId === place.id}
+        accessibilityLabel={`Use ${label} for ${fieldName}: ${place.name}`}
+        style={styles.pickerChoice}
 
-            onPress={() => choose(slot)}>
-            {(color) => <>
-              <Icon name={slot} size={21} color={color} />
-              <Text numberOfLines={1} style={[styles.savedLabel, { color }]}>{label}</Text>
-            </>}
-          </SelectionOption>
-        );
-      })}
-    </View>
-  );
+        onPress={() => choose(slot)}>
+        {(color) => <>
+          <Icon name={slot} size={21} color={color} />
+          <Text numberOfLines={1} style={[styles.savedLabel, { color }]}>{label}</Text>
+        </>}
+      </SelectionOption>
+    );
+  });
+  // The three form chips must be siblings in a single wrapping and animating row.
+  return iconOnly ? <>{choices}</> : <View style={styles.pickerChoices}>{choices}</View>;
 }
 
 const styles = StyleSheet.create({
-  iconChoices: { flexDirection: 'row' },
   iconTarget: { width: rideChipTouchSize, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'flex-start', paddingTop: rideChipTopInset },
   iconSurface: { width: rideChipHeight, height: rideChipHeight, borderRadius: rideChipHeight / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
