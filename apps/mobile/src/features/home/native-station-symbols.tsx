@@ -13,7 +13,7 @@ const images = {
 const hitbox = {top:24,right:24,bottom:24,left:24};
 
 // Symbols don't expose per-feature accessibility nodes. While a screen reader
-// is enabled, keep the actual named, actionable station views instead.
+// is enabled, add transparent named, actionable station targets; visuals stay in map space.
 export function useStationScreenReader() {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
@@ -29,15 +29,15 @@ export function useStationScreenReader() {
   return enabled;
 }
 
-export const NativeStationSymbols = memo(function NativeStationSymbols({ library, data, onSelect, onExpand }: {
-  library: Library; data: GeoJSON.FeatureCollection; onSelect?: (id:string)=>void;
+export const NativeStationSymbols = memo(function NativeStationSymbols({ library, data, selected, screenReader=false, onSelect, onExpand }: {
+  library: Library; data: GeoJSON.FeatureCollection; selected?:GeoJSON.Feature<GeoJSON.Point>; screenReader?:boolean; onSelect?: (id:string)=>void;
   onExpand?: (center:[number,number],zoom:number)=>void;
 }) {
   const {Images, Layer, GeoJSONSource} = library;
   const source = useRef<GeoJSONSourceRef>(null);
   const generation = useRef(0);
   useEffect(() => () => { generation.current++; },[onExpand,data]);
-  if (!data.features.length) return null;
+  if (!data.features.length && !selected) return null;
   function press(e: NativeSyntheticEvent<PressEventWithFeatures>) {
     const hit = stationHit(e.nativeEvent.features[0]);
     if (!hit) return;
@@ -54,7 +54,7 @@ export const NativeStationSymbols = memo(function NativeStationSymbols({ library
   }
   return <>
     <Images images={images}/>
-    <GeoJSONSource id="loba-stations" ref={source} data={data} cluster clusterRadius={40}
+    {!!data.features.length && <GeoJSONSource id="loba-stations" ref={source} data={data} cluster={!screenReader} clusterRadius={40}
       clusterMaxZoom={STATION_CLUSTER_MAX_ZOOM} onPress={onSelect || onExpand ? press : undefined} hitbox={hitbox}>
       <Layer id="loba-station-signs" type="symbol" filter={['!', ['has','point_count']]}
         layout={{'icon-image':['get','sprite'],'icon-size':['get','iconScale'],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
@@ -63,6 +63,9 @@ export const NativeStationSymbols = memo(function NativeStationSymbols({ library
       <Layer id="loba-station-counts" type="symbol" filter={['has','point_count']}
         layout={{'text-field':['to-string',['get','point_count_abbreviated']],'text-font':['Noto Sans Regular'],'text-size':13,'text-allow-overlap':true,'text-ignore-placement':true}}
         paint={{'text-color':colors.surface}}/>
-    </GeoJSONSource>
+    </GeoJSONSource>}
+    {selected && <GeoJSONSource id="loba-selected-station" data={selected} hitbox={hitbox} onPress={onSelect ? press : undefined}>
+      <Layer id="loba-selected-station-sign" type="symbol" layout={{'icon-image':['get','sprite'],'icon-size':['get','iconScale'],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
+    </GeoJSONSource>}
   </>;
 });

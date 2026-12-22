@@ -14,13 +14,16 @@ function valid(stop: MapStop) {
 /** One bounded entry per mounted map, not a global cache of riders' locations. */
 export function createStationPartition() {
   let data: Stations = {type:'FeatureCollection', features:[]};
-  return (stops: readonly MapStop[] = empty, selected?: string, accessible = false) => {
+  let picked: GeoJSON.Feature<GeoJSON.Point, Properties> | undefined;
+  return (stops: readonly MapStop[] = empty, selected?: string) => {
+    let chosen:MapStop | undefined;
     const markers: MapStop[] = [];
     const stations: MapStop[] = [];
     for (const stop of stops) {
       if (!valid(stop)) continue;
       // Journey/boarding/endpoints/vehicles never disappear inside a cluster.
-      if (accessible || stop.guidance || stop.busLine || stop.id === selected) markers.push(stop);
+      if (stop.guidance || stop.busLine) markers.push(stop);
+      else if (stop.id === selected) chosen=stop;
       else stations.push(stop);
     }
     // React Native MapLibre serializes its whole source on a prop update. Even
@@ -36,7 +39,16 @@ export function createStationPartition() {
         properties:{stationId:s.id, sprite:'loba-sign-' + (s.stationMode ?? 'bus'), iconScale:s.stationMode ? 1 : 0.75},
       }))};
     }
-    return {data, markers};
+    if (!chosen) picked=undefined;
+    else {
+      const {id,stationMode,coordinates}=chosen;
+      const sprite='loba-sign-'+(stationMode??'bus'), iconScale=(stationMode ? 1 : 0.75)*1.15;
+      if (!picked || picked.properties.stationId!==id || picked.properties.sprite!==sprite || picked.properties.iconScale!==iconScale ||
+          picked.geometry.coordinates[0]!==coordinates[0] || picked.geometry.coordinates[1]!==coordinates[1]) {
+        picked={type:'Feature',geometry:{type:'Point',coordinates:[...coordinates]},properties:{stationId:id,sprite,iconScale}};
+      }
+    }
+    return {data, markers, selected:picked};
   };
 }
 

@@ -28,7 +28,7 @@ test('1,200 static stations cost one source, zero station views and zero source 
   expect(partition(updated).data.features[0].geometry.coordinates).toEqual([35,32]);
 });
 
-test('selected station, boarding point, destination and current vehicle stay out of clusters; reader retains all named stations', () => {
+test('selected station, boarding point, destination and current vehicle stay out of clusters; chosen station stays in its own native source', () => {
   const partition = createStationPartition();
   const target:MapStop = {...station(0),id:'target',guidance:{icon:'pin',label:'Board',color:'currentColor'}};
   const end:MapStop={...target,id:'destination'};
@@ -36,10 +36,10 @@ test('selected station, boarding point, destination and current vehicle stay out
   const markers = [station(1),station(2),end,target,vehicle(34.8),invalid];
   const selected = partition(markers,'1');
   expect(selected.data.features.map(f=>f.properties.stationId)).toEqual(['2']);
-  expect(selected.markers.map(m=>m.id)).toEqual(['1','destination','target','vehicle']);
-  const reader = partition(markers,'1',true);
-  expect(reader.data.features).toHaveLength(0);
-  expect(reader.markers).toEqual(markers.slice(0,-1));
+  expect(selected.markers.map(m=>m.id)).toEqual(['destination','target','vehicle']);
+  expect(selected.selected?.geometry.coordinates).toEqual(station(1).coordinates);
+  expect(selected.selected?.properties.iconScale).toBe(1.15);
+  expect(partition([...markers],'1').selected).toBe(selected.selected);
 });
 
 test('MapLibre station source batches one layer, suppresses map tap, and opens clusters at expansion zoom', async () => {
