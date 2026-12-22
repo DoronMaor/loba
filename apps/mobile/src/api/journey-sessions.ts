@@ -47,7 +47,12 @@ export function createGeneratedJourneySessions(storage: typeof journeyHistorySto
         if (reason === 'completed') {
           const existing = await history();
           const trip = session.preview.trip;
-          const next = [{ ...trip, line: line ?? trip.line, id }, ...existing];
+          // The live plan can contain a precise device fix. History needs labels, not coordinates.
+          const next = [{
+            id, destination: { id: trip.destination.id, name: trip.destination.name, detail: trip.destination.detail },
+            ...(trip.originPlace ? { originPlace: { id: trip.originPlace.id, name: trip.originPlace.name, detail: trip.originPlace.detail } } : {}),
+            origin: trip.origin, minutes: trip.minutes, line: line ?? trip.line, stops: [...trip.stops],
+          }, ...existing];
           await storage.write(JSON.stringify(next));
           rows = next;
         }
