@@ -34,6 +34,10 @@ import { PrivateRideControl } from './private-ride-control';
 import { PlanningButton, PlanningTop, PlanningViewport, SavedPlaceShortcuts } from './planning-ui';
 
 type Place = Awaited<ReturnType<typeof placesClient.searchPlaces>>[number];
+type EndpointIdentity = Pick<Place, 'id' | 'coordinates'>;
+function samePlace(a: EndpointIdentity, b?: EndpointIdentity) {
+  return !!b && (a.id === b.id || (!!a.coordinates && !!b.coordinates && a.coordinates.every((n,i) => n === b.coordinates![i])));
+}
 type Endpoint = { manual?: Place; shortcut?: { slot: SavedPlaceSlot; place: Place } };
 type Mode = 'form' | 'search' | 'map' | 'time';
 type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
@@ -42,7 +46,7 @@ const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
 
 
 export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: {
-  picker?: { field: 'origin' | 'destination'; selectedId?: string; onChoose: (place: Place) => void; onBack: () => void };
+  picker?: { field: 'origin' | 'destination'; selectedId?: string; otherEndpoint?: EndpointIdentity; onChoose: (place: Place) => void; onBack: () => void };
   inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
   const { top, bottom } = useSafeAreaInsets();
   const [schedule,setSchedule] = useState<TripTime>();
@@ -102,9 +106,10 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     const release = [endpoints.origin.manual, endpoints.destination.manual, origin, destination].map(p => retainPin(p?.id));
     return () => release.forEach(done => done());
   }, [endpoints, origin, destination]);
-  const sameEndpoint = !!destination && (origin.id === destination.id ||
-    (!!origin.coordinates && !!destination.coordinates &&
-      origin.coordinates.every((coordinate, axis) => coordinate === destination.coordinates![axis])));
+  // Current location has no static catalog coordinates; only the device can provide them.
+  const resolveIdentity = (place: Place): Place => place.id === 'current-location' ? { ...place, coordinates: deviceFix } : place;
+  const sameEndpoint = samePlace(resolveIdentity(origin), destination && resolveIdentity(destination));
+  const [conflictingChoice, setConflictingChoice] = useState(false);
   const [query, setQuery] = useState('');
   const inputFace = useInputTypeface(query, styles.input);
   const client = useQueryClient();
@@ -152,9 +157,15 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   }
 
   function choose(place: Place, target = field, slot?: SavedPlaceSlot) {
+    const resolved = resolveIdentity(place);
+    if (picker && samePlace(resolved, picker.otherEndpoint)) {
+      setConflictingChoice(true);
+      Keyboard.dismiss();
+      return;
+    }
     confirmSelection();
     Keyboard.dismiss();
-    if (picker) return picker.onChoose(place);
+    if (picker) return picker.onChoose(resolved);
     setEndpoints(previous => {
       const endpoint = previous[target];
       // Shortcuts overlay (never overwrite) the rider's last manually chosen endpoint.
@@ -257,6 +268,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         searchMode && styles.searchSheet,
         mapMode && styles.mapSheet,
       ]}>
+        {picker && conflictingChoice && <Text accessibilityRole="alert" style={styles.label}>{t('Choose a different starting point or destination.','בחרו מוצא או יעד אחרים.')}</Text>}
         {sessionOnly && setupSlot && <View style={styles.saveNotice}>
           <Text accessibilityRole="alert">{t(`${savedLabel(setupSlot)} is saved for this session only.`,`${savedLabel(setupSlot)} נשמר לשימוש זמני בלבד.`)}</Text>
           <View style={styles.noticeActions}>

@@ -51,3 +51,24 @@ test('wrong-scope recovery transfers the original query and opens a station resu
     expect(router.push).toHaveBeenCalledWith({pathname:'/station/[id]',params:{id:'geha'}});
   } finally {stub.mockRestore();}
 });
+
+test('equivalent station searches share one catalog operation without rewriting rider input', async () => {
+  const { transitApi } = require('@/api/transit');
+  const search = jest.spyOn(transitApi, 'search');
+  try {
+    await render(<TransitSearchScreen />, { wrapper: ApiQueryProvider });
+    await fireEvent.press(screen.getByRole('tab', { name: 'Stations' }));
+    const input = () => screen.getByLabelText('Station name, stop number, or line');
+    for (const value of ['Central Station', 'CENTRAL  STATION', 'central station']) {
+      await fireEvent.changeText(input(), value);
+      expect(await screen.findByText('Central Station')).toBeVisible();
+      expect(input().props.value).toBe(value);
+    }
+    expect(search).toHaveBeenCalledTimes(1);
+    await fireEvent.changeText(input(), 'Geha');
+    expect(await screen.findByText('Geha Junction')).toBeVisible();
+    expect(search).toHaveBeenCalledTimes(2);
+  } finally {
+    search.mockRestore();
+  }
+});

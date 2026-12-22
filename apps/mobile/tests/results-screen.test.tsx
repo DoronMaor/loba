@@ -10,6 +10,7 @@ const mockList = jest.mocked(listPreviewRoutes);
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 let mockFocused = true;
+let mockPicker: NonNullable<Parameters<typeof import('../src/features/planning/planning-screen').PlanningScreen>[0]>['picker'];
 
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('expo-router', () => ({
@@ -20,8 +21,7 @@ jest.mock('expo-router', () => ({
   },
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
-jest.mock('../src/features/planning/planning-screen', () => ({ PlanningScreen: ({picker}:any) =>
-  require('react').createElement(require('react-native').Text,{onPress:picker.onBack}, 'Cancel '+picker.field) }));
+jest.mock('../src/features/planning/planning-screen', () => ({ PlanningScreen: ({picker}:any) => { mockPicker = picker; return require('react').createElement(require('react-native').Text,{onPress:picker.onBack}, 'Cancel '+picker.field); } }));
 jest.mock('../src/features/planning/trip-time-picker', () => ({ TripTimePicker: (props: typeof mockTimePicker) => { mockTimePicker = props; return null; } }));
 jest.mock('../src/features/planning/route-itinerary', () => ({ RouteItinerary: () => null }));
 jest.mock('../src/features/planning/start-ride-button', () => ({ StartRideButton: () => null }));
@@ -40,7 +40,11 @@ beforeEach(() => {
   mockList.mockImplementation(loadPreview);
 });
 
+afterEach(() => jest.restoreAllMocks());
+
 test('a comparison pushes only the exact quote; popping restores its same list, card and scroll host', async () => {
+  // The exact quote is stable within a minute; crossing a real minute correctly refreshes it.
+  jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 22, 12, 15));
   const view = await render(<><ResultsScreen/></>);
   const comparison = await screen.findByRole('button', { name: /^Bus 51.*Light rail R1/ });
   const scrollFor = (card: typeof comparison) => {
@@ -199,4 +203,21 @@ test('planner-selected arrival time is passed to the typed quote on first focus'
   await render(<ResultsScreen/>);
   await screen.findByRole('button',{name:/^Bus 51.*Light rail R1/});
   expect(mockList).toHaveBeenCalledWith('home',expect.objectContaining({schedule:{mode:'arrive',at}}));
+});
+
+test('edit origin forwards the current fix to the quote, never through route parameters', async () => {
+  const view = await render(<ResultsScreen/>);
+  await screen.findByRole('button',{name:/^Bus 51.*Light rail R1/});
+  await fireEvent.press(screen.getByRole('button',{name:/From:/}));
+  expect(mockPicker?.otherEndpoint?.id).toBe('home');
+  await act(() => mockPicker!.onChoose({id:'current-location',name:'Current location',detail:'',coordinates:[35.02,32.05]}));
+  await view.rerender(<ResultsScreen/>);
+  expect(mockList).toHaveBeenLastCalledWith('home',expect.objectContaining({originId:'current-location',originCoordinates:[35.02,32.05]}));
+  expect(mockParams).toMatchObject({fixKey:expect.stringMatching(/^\d+$/)});
+  expect(JSON.stringify(mockParams)).not.toMatch(/35.02|32.05/);
+  // A second selection with no fix cannot borrow a prior (potentially revoked) one.
+  await fireEvent.press(screen.getByRole('button',{name:/From:/}));
+  await act(() => mockPicker!.onChoose({id:'current-location',name:'Current location',detail:''}));
+  await view.rerender(<ResultsScreen/>);
+  expect(mockList).toHaveBeenLastCalledWith('home',expect.objectContaining({originCoordinates:undefined}));
 });

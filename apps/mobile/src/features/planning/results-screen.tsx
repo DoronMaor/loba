@@ -8,7 +8,7 @@ import { RouteHeader } from './route-header';
 import { PlanningScreen } from './planning-screen';
 import { placesClient } from '@/api/places-client';
 import { retainPin } from '@/api/map-pins';
-import { readFix } from './planning-location-handoff';
+import { readFix, rememberFix } from './planning-location-handoff';
 import { RouteOption } from './route-option';
 import { atlas, colors, spacing, typography } from '@/theme';
 import { runWhileForeground } from '@/api/foreground-work';
@@ -149,11 +149,18 @@ export function ResultsScreen() {
         <PlanningScreen picker={{
           field: editing,
           selectedId: editing === 'origin' ? originId : destinationId,
+          otherEndpoint: editing === 'origin'
+            ? {id: destinationId!, coordinates: locationInputs.destinationCoordinates}
+            : {id: originId ?? 'current-location', coordinates: locationInputs.originCoordinates},
           onBack: () => setEditing(undefined),
           onChoose: place => {
-            router.setParams(editing === 'origin'
+            const endpointParams = editing === 'origin'
               ? { originId: place.id, origin: place.id.startsWith('pin-') ? '' : place.name }
-              : { destinationId: place.id });
+              : { destinationId: place.id };
+            // Never serialize a device fix/address. Only the in-memory opaque key follows the picker.
+            router.setParams(place.id === 'current-location'
+              ? { ...endpointParams, fixKey: place.coordinates ? rememberFix(place.coordinates) : '' }
+              : endpointParams);
             setEditing(undefined);
           },
         }} />

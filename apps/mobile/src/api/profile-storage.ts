@@ -1,8 +1,3 @@
-import { preserveRecord } from './record-backup';
+import { recoverableStorage } from './recoverable-storage';
 
-const key = 'loba-profile-v1';
-export const profileStorage = {
-  async preserve(value: string) { preserveRecord(key, value); },
-  async read() { return typeof localStorage === 'undefined' ? null : localStorage.getItem(key); },
-  async write(value: string) { localStorage.setItem(key, value); },
-};
+export const profileStorage = recoverableStorage('loba-profile-v1');

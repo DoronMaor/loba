@@ -318,3 +318,26 @@ test('New Ride uses the existing time control and sends the selected schedule wi
     destinationId:expect.any(String),timeMode:'arrive',timeAt:expect.stringMatching(/^\d{13}$/),
   })});
 });
+
+test.each(['origin','destination'] as const)('comparison %s editor rejects the opposite stop and lets the rider pick again', async field => {
+  const onChoose=jest.fn();
+  await setup(<PlanningScreen picker={{field,otherEndpoint:{id:'azrieli'},onChoose,onBack:jest.fn()}}/>);
+  await fireEvent.press(await screen.findByText('Rehovot Mall'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a different starting point or destination.');
+  expect(onChoose).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Weizmann Institute'));
+  expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({id:'sarona'}));
+});
+
+test('current-location selection uses an actual fix and rejects an equivalent address with a different ID', async () => {
+  const live=jest.spyOn(require('@/features/home/use-device-location'),'useDeviceLocation').mockReturnValue([35.02,32.05]);
+  const onChoose=jest.fn();
+  await setup(<PlanningScreen picker={{field:'origin',otherEndpoint:{id:'another-id',coordinates:[35.02,32.05]},onChoose,onBack:jest.fn()}}/>);
+  await press('Current location');
+  expect(onChoose).not.toHaveBeenCalled();
+  live.mockReturnValue([35.02,32.06]);
+  await fireEvent.changeText(screen.getByLabelText(/Search/),'X');
+  await fireEvent.changeText(screen.getByLabelText(/Search/),'');
+  await press('Current location');
+  expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({id:'current-location',coordinates:[35.02,32.06]}));
+});

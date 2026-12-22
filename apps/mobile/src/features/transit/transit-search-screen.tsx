@@ -1,3 +1,4 @@
+import { catalogSearchTerm } from '@/api/catalog-index';
 import { forwardChevron, interfaceIsRTL } from '@/theme/interface-locale';
 import { AtlasHeading, AtlasAction, atlasCopy as t } from '@/components/fold-atlas';
 import { ServiceBadge } from '@/components/service-badge';
@@ -62,10 +63,11 @@ export function TransitSearchScreen() {
 
   const query = queries[kind];
   const inputFace = useInputTypeface(query, styles.input);
-  const hasQuery = query.trim().length > 0;
+  const searchTerm = catalogSearchTerm(query);
+  const hasQuery = searchTerm.length > 0;
   const results = useQuery({
-    queryKey: ['transit-search', kind, query.trim()],
-    queryFn: () => transitApi.search(kind, query),
+    queryKey: ['transit-search', kind, searchTerm],
+    queryFn: () => transitApi.search(kind, searchTerm),
     enabled: hasQuery,
   });
   const entries = hasQuery ? (results.data ?? []) : recents[kind];
