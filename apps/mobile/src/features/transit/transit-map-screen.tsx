@@ -1,11 +1,10 @@
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
 import type { ReactNode } from 'react';
-import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
-import { FeedbackPressable } from '@/components/feedback-pressable';
+import { FavoriteMapButton } from './map-actions';
 import { HomeMap } from '@/features/home/home-map';
 
 export function TransitMapScreen({ children, map, favorite, onFavorite, kind }: {
@@ -22,9 +21,7 @@ export function TransitMapScreen({ children, map, favorite, onFavorite, kind }: 
       <ScrollView contentContainerStyle={[styles.page, { paddingTop: top + 8, paddingBottom: bottom }]}>
         <View style={styles.mapHeader}>
           <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
-          <FeedbackPressable accessibilityRole="button" accessibilityLabel={favorite ? 'Remove favorite ' + kind : 'Favorite ' + kind} accessibilityState={{ selected: favorite }} onPress={onFavorite} style={styles.mapButton}>
-            <Text style={[styles.favorite, favorite && styles.favoriteActive]}>{favorite ? '★' : '☆'}</Text>
-          </FeedbackPressable>
+          <FavoriteMapButton kind={kind} favorite={favorite} onPress={onFavorite} />
         </View>
         {map}
         <View style={styles.sheet}>{children}</View>
@@ -50,9 +47,6 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 520, alignSelf: 'center', flexGrow: 1 },
   mapHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14 },
   mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${colors.shadow}` },
-  arrow: { color: colors.ink, fontSize: 26, fontWeight: '500' },
-  favorite: { fontSize: 22, color: colors.ink },
-  favoriteActive: { color: colors.accent },
   sheet: { minHeight: 380, flexGrow: 1, padding: 16, gap: 12, borderTopLeftRadius: 27, borderTopRightRadius: 27, backgroundColor: colors.bg },
   tabs: { flexDirection: 'row', padding: 3, gap: 4, borderRadius: 14, backgroundColor: colors.surfaceMuted },
   tab: { flex: 1, minHeight: 48, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

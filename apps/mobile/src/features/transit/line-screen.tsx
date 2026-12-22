@@ -1,3 +1,5 @@
+import { ServiceBadge } from '@/components/service-badge';
+import { ExpandMapButton, FavoriteMapButton } from './map-actions';
 import { SelectionOption } from '@/components/selection-option';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -55,19 +57,11 @@ export function LineScreen() {
     <Screen variant="floating" backFallback="/search" contentStyle={styles.content}>
       <Animated.View layout={morph.layout} style={[styles.map, expanded && styles.mapExpanded]}>
         <LineMap line={line} ride={personal} reverse={reverse} selectedId={focusedStop} />
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={saved ? 'Remove favorite line' : 'Favorite line'}
-          accessibilityState={{ selected: saved }} onPress={() => setSaved(!saved)} style={styles.favorite}>
-          <Text style={styles.star}>{saved ? '★' : '☆'}</Text>
-        </FeedbackPressable>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? 'Collapse map' : 'Expand map'} accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.mapToggle}>
-          <Text style={styles.link}>{expanded ? 'Collapse' : 'Expand map'}</Text>
-        </FeedbackPressable>
+        <FavoriteMapButton kind="line" favorite={saved} onPress={() => setSaved(!saved)} style={styles.favorite} />
+        <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} />
       </Animated.View>
       <View style={styles.headingRow}>
-        <View style={[styles.badge, { backgroundColor: color }]}>
-          <Icon name={line.mode} size={20} color={colors.white} />
-          <Text style={styles.number}>{line.id}</Text>
-        </View>
+        <ServiceBadge mode={line.mode} line={line.id} variant="heading" />
         <View style={styles.stopName}>
           <Text accessibilityRole="header" style={styles.title}>{personal ? personal.stops[personal.stops.length - 1] : destination}</Text>
           <Text style={styles.muted}>{personal ? `${transportLabels[line.mode]} · ${personal.stops.length} stops` :
@@ -124,13 +118,9 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.md, gap: spacing.sm },
   map: { height: 156, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.mapBg, justifyContent: 'flex-end', alignItems: 'flex-end', padding: spacing.xs },
   mapExpanded: { height: 290 },
-  favorite: { ...buttons.iconCircle, position: 'absolute', top: spacing.xs, end: spacing.xs },
-  star: { fontSize: 21, color: colors.ink },
-  mapToggle: { ...buttons.secondary, backgroundColor: colors.surface, borderRadius: radii.pill },
+  favorite: { position: 'absolute', top: spacing.xs, end: spacing.xs },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
   title: typography.sectionTitle,
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 8, borderRadius: radii.sm },
-  number: { ...typography.cardTitle, color: colors.white },
   muted: { ...typography.description, fontSize: 13, flexShrink: 1 },
   direction: { ...buttons.iconCircle, width: 44, height: 44, borderRadius: radii.pill },
   toggle: buttons.secondary,

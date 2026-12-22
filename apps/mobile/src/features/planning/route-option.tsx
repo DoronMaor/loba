@@ -1,4 +1,5 @@
-import { isRail, transportColors, transportLabels } from '@/api/transport-mode';
+import { ServiceBadge } from '@/components/service-badge';
+import { isRail, transportLabels } from '@/api/transport-mode';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import type { PreviewRoute } from '@/api/planning';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -48,10 +49,7 @@ export function RouteOption({ route, baseline, arriveBy, onSelect }: {
           <View key={index} style={styles.step}>
             {index > 0 && <Text style={styles.separator}>{I18nManager.isRTL ? '‹' : '›'}</Text>}
             {'line' in leg ? (
-              <View style={[styles.badge, { backgroundColor: transportColors[leg.kind] }]}>
-                <Icon name={leg.kind} size={17} color={colors.white} />
-                <Text style={styles.line}>{leg.line}</Text>
-              </View>
+              <ServiceBadge mode={leg.kind} line={leg.line} />
             ) : leg.kind === 'private' ? (
               <Text style={styles.note}>{index === 0 ? 'Pickup' : 'Drop-off'} {leg.duration} min</Text>
             ) : (
@@ -98,8 +96,6 @@ const styles = StyleSheet.create({
   steps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   separator: { color: colors.inkSubtle, fontSize: 18, marginEnd: 3 },
-  badge: { flexDirection: 'row', alignItems: 'center', borderRadius: radii.sm, paddingHorizontal: 8, paddingVertical: 4, gap: 4 },
-  line: { ...typography.body, color: colors.white, fontWeight: '700', writingDirection: 'ltr' },
   note: { ...typography.description, fontSize: 13 },
   warning: { ...typography.description, fontSize: 13, lineHeight: 18 },
   caution: { color: colors.warning, fontWeight: '600' },
