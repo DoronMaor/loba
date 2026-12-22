@@ -1,3 +1,5 @@
+import { preserveRecord } from './record-backup.native';
+
 async function journeyFile() {
   // Expo FileSystem is already bundled and autolinked. Keep loading optional
   // so an older preview with no native module can still use session state.
@@ -6,6 +8,7 @@ async function journeyFile() {
 }
 
 export const journeyHistoryStorage = {
+  async preserve(value: string) { await preserveRecord(await journeyFile(), value); },
   async read() {
     const file = await journeyFile();
     return file.exists ? file.text() : null;

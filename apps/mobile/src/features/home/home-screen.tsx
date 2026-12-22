@@ -109,6 +109,7 @@ export function HomeScreen() {
   ) : undefined, [journey, activeStep, activeJourney.currentStepIndex, routeLine, feedStatus, screenWidth, height, mapTop, mapBottom, preview, alert]);
 
 
+  const approximate = locationStatus === 'approximate';
   const savedCenter = locationStatus === 'denied' ? null : cameraHint;
   const resolvedCenter = guidance?.center ?? (location ? exploredFrom ?? location :
     savedCenter === undefined ? undefined : savedCenter ?? israelCenter);
@@ -128,22 +129,22 @@ export function HomeScreen() {
   const [focused, setFocused] = useState(true);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const showRideSheet = rideSheetOpen && !hasActiveRide && !arrival;
-  const resolvedZoom = guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : undefined);
+  const resolvedZoom = guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : approximate ? 11 : undefined);
   // The Home route owns the renderer, not the location subscription. Keep the
   // mounted map through Results even though off-route GPS releases its fix.
-  const [backdrop, setBackdrop] = useState<{center:[number, number]; zoom?:number}>();
+  const [backdrop, setBackdrop] = useState<{center:[number, number]; zoom?:number; approximate:boolean}>();
   useLayoutEffect(() => {
-    if (locationStatus === 'denied' || hasActiveRide || (!showRideSheet && resolvedCenter)) {
+    if (locationStatus === 'denied' || (approximate && backdrop && !backdrop.approximate) || hasActiveRide || (!showRideSheet && resolvedCenter)) {
       if (backdrop) setBackdrop(undefined);
     } else if (showRideSheet && !backdrop && resolvedCenter && (!AppState.currentState || AppState.currentState === 'active')) {
-      setBackdrop({center:resolvedCenter, zoom:resolvedZoom});
+      setBackdrop({center:resolvedCenter, zoom:resolvedZoom, approximate});
     }
-  }, [locationStatus, hasActiveRide, showRideSheet, backdrop, resolvedCenter, resolvedZoom]);
+  }, [locationStatus, approximate, hasActiveRide, showRideSheet, backdrop, resolvedCenter, resolvedZoom]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => { if (state !== 'active') setBackdrop(undefined); });
     return () => sub.remove();
   }, []);
-  const held = locationStatus !== 'denied' && !hasActiveRide ? backdrop : undefined;
+  const held = locationStatus !== 'denied' && !hasActiveRide && (!approximate || backdrop?.approximate) ? backdrop : undefined;
   const cameraCenter = resolvedCenter ?? held?.center;
 
   useEffect(() => {
@@ -191,7 +192,7 @@ export function HomeScreen() {
         <View style={StyleSheet.absoluteFill}>
           <View style={[styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             {cameraCenter ? <HomeMap
-              key={locationStatus === 'denied' ? 'public' : 'home'}
+              key={locationStatus === 'denied' ? 'public' : approximate ? 'approximate' : 'home'}
               paused={showRideSheet || !focused}
               center={cameraCenter}
               onExplore={explore}
@@ -204,7 +205,7 @@ export function HomeScreen() {
               stops={guidance?.markers ?? nearby?.stations}
               selectedStopId={selectedStopId}
               onSelectStop={hasActiveRide ? undefined : handleSelectStop}
-              userLocation={location}
+              userLocation={approximate ? undefined : location}
               showHeading
               onPress={handleMapPress}
               recenterKey={recenterKey}
@@ -213,6 +214,7 @@ export function HomeScreen() {
         </View>
 
         <View pointerEvents="box-none" style={[styles.attribution, { bottom: insets.bottom + 4, end: 12 + insets.right }]}>
+          {approximate && <Text style={styles.credit}>Approximate location</Text>}
           <Text style={styles.credit} accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>© OpenStreetMap</Text>
           <Text style={styles.credit} accessibilityRole="link" onPress={() => void Linking.openURL('https://openmaptiles.org/')}>© OpenMapTiles</Text>
         </View>

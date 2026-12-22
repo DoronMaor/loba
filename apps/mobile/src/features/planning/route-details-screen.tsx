@@ -11,7 +11,19 @@ import { RouteItinerary } from './route-itinerary';
 type Preview = Awaited<ReturnType<typeof getPreviewRoute>>;
 
 export function RouteDetailsScreen() {
-  const { destinationId, routeId, origin, pickup, dropoff } = useLocalSearchParams<{ destinationId?: string; routeId?: string; origin?: string; pickup?: string; dropoff?: string }>();
+  const raw = useLocalSearchParams();
+  const keys = ['destinationId', 'routeId', 'origin', 'pickup', 'dropoff'] as const;
+  const invalid = keys.some(key => Array.isArray(raw[key])) ||
+    ![raw.destinationId, raw.routeId].every(id => typeof id === 'string' && id.trim()) ||
+    (raw.pickup != null && raw.pickup !== '' && !/^(0|5|10|15|20|25|30|35)$/.test(String(raw.pickup))) ||
+    (raw.dropoff != null && !['','0','1'].includes(String(raw.dropoff)));
+  const params = Object.fromEntries(keys.map(key => [key, !invalid && typeof raw[key] === 'string' ? raw[key] : undefined]));
+  // A different URL owns a different quote; discard the old CTA before its first render.
+  return <RouteDetails key={JSON.stringify(params)} {...params} />;
+}
+function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
+  destinationId?:string; routeId?:string; origin?:string; pickup?:string; dropoff?:string;
+}) {
   const [preview, setPreview] = useState<Preview>();
   const [loading, setLoading] = useState(Boolean(destinationId && routeId));
 

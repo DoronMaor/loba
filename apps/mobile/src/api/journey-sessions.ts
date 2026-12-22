@@ -1,4 +1,5 @@
-import type { Trip } from './index';
+import { readRecord, record, type RecordStorage } from './local-record';
+import type { Place, Trip } from './index';
 import { getJourneyPreview } from './journey';
 import type { RouteRequest } from './planning';
 import { journeyHistoryStorage } from './journey-history-storage';
@@ -12,17 +13,29 @@ export interface JourneySessions {
   end(id: string, reason: 'completed' | 'cancelled', line?: string): Promise<void>;
   listHistory(): Promise<Trip[]>;
 }
-export function createGeneratedJourneySessions(storage: typeof journeyHistoryStorage): JourneySessions {
+function place(v: unknown): v is Place {
+  return record(v) && typeof v.id === 'string' && typeof v.name === 'string' && typeof v.detail === 'string';
+}
+function trip(v: unknown): v is Trip {
+  return record(v) && typeof v.id === 'string' && typeof v.line === 'string' && typeof v.origin === 'string' &&
+    typeof v.minutes === 'number' && Number.isFinite(v.minutes) && v.minutes >= 0 && place(v.destination) &&
+    (v.originPlace === undefined || place(v.originPlace)) && Array.isArray(v.stops) && v.stops.every(s => typeof s === 'string');
+}
+export function createGeneratedJourneySessions(storage: RecordStorage): JourneySessions {
   const sessions = new Map<string, JourneySession>();
   let rows: Trip[] | undefined;
   let queue: Promise<unknown> = Promise.resolve();
+  let preserve = async () => {};
   let sequence = 0;
   async function history(): Promise<Trip[]> {
     if (!rows) {
-      const json = await storage.read();
-      const parsed: unknown = json ? JSON.parse(json) : [];
-      if (!Array.isArray(parsed)) throw new Error('Invalid ride history');
-      rows = parsed as Trip[];
+      const loaded = await readRecord<Trip[]>(storage, [], data => {
+        const source = record(data) && data.version === 1 ? data.rides : data;
+        const value = Array.isArray(source) ? source.filter(trip) : [];
+        return { value, damaged: !Array.isArray(source) || value.length !== source.length };
+      });
+      rows = loaded.value;
+      preserve = loaded.preserve;
     }
     return rows;
   }
@@ -53,7 +66,9 @@ export function createGeneratedJourneySessions(storage: typeof journeyHistorySto
             ...(trip.originPlace ? { originPlace: { id: trip.originPlace.id, name: trip.originPlace.name, detail: trip.originPlace.detail } } : {}),
             origin: trip.origin, minutes: trip.minutes, line: line ?? trip.line, stops: [...trip.stops],
           }, ...existing];
-          await storage.write(JSON.stringify(next));
+          await preserve();
+          await storage.write(JSON.stringify({ version: 1, rides: next }));
+          preserve = async () => {};
           rows = next;
         }
         sessions.delete(id);

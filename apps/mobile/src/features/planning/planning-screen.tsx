@@ -1,6 +1,6 @@
 import { OpenFreeMap } from '../home/open-free-map';
 import { israelCenter } from '../home/initial-camera';
-import { validPoint, type Point } from '@/api/map-pins';
+import { retainPin, validPoint, type Point } from '@/api/map-pins';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { savedPlaceLabels, type SavedPlaces, type SavedPlaceSlot } from '@/api/saved-place-store';
@@ -44,6 +44,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
   const [setup, setSetup] = useState<{ slot: SavedPlaceSlot; fromForm: boolean }>();
   const setupSlot = setup?.slot;
+  const [sessionOnly, setSessionOnly] = useState<Place>();
   const [saving, setSaving] = useState(false);
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
@@ -70,7 +71,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     return () => subscription.remove();
   }, [inSheet, stepBack]));
   const [field, setField] = useState<'origin' | 'destination'>(picker?.field ?? 'destination');
-  const { cameraHint } = useLocationStatus();
+  const { cameraHint, status: locationStatus } = useLocationStatus();
   const deviceFix = useDeviceLocation(true);
   const [currentLocation] = useState(placesClient.getCurrentLocation);
   const [endpoints, setEndpoints] = useState<Record<typeof field, Endpoint>>({
@@ -78,6 +79,10 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   });
   const origin = endpoints.origin.shortcut?.place ?? endpoints.origin.manual ?? currentLocation;
   const destination = endpoints.destination.shortcut?.place ?? endpoints.destination.manual;
+  useEffect(() => {
+    const release = [endpoints.origin.manual, endpoints.destination.manual, origin, destination].map(p => retainPin(p?.id));
+    return () => release.forEach(done => done());
+  }, [endpoints, origin, destination]);
   const sameEndpoint = !!destination && (origin.id === destination.id ||
     (!!origin.coordinates && !!destination.coordinates &&
       origin.coordinates.every((coordinate, axis) => coordinate === destination.coordinates![axis])));
@@ -85,6 +90,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const inputFace = useInputTypeface(query, styles.input);
   const client = useQueryClient();
   const { data: saved, isError: savedError, refetch: retrySaved } = useQuery(savedPlacesQuery);
+  const [approximateStart, setApproximateStart] = useState(false);
   const [mapStart, setMapStart] = useState<Point>(israelCenter);
   const [mapPoint, setMapPoint] = useState<Point>();
   const [addressLookup, setAddressLookup] = useState<{point: Point; place?: Place}>();
@@ -147,6 +153,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   }
 
   function beginSetup(slot: SavedPlaceSlot, target = field) {
+    setSessionOnly(undefined);
     setSetup({ slot, fromForm: mode === 'form' });
     setField(target);
     setQuery('');
@@ -158,12 +165,15 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
     if (saving) return;
     if (setupSlot) {
       setSaving(true);
-      const value = await placesClient.setSavedPlace(setupSlot, place.id);
-      setSaving(false);
+      let value;
+      try { value = await placesClient.setSavedPlace(setupSlot, place.id); }
+      finally { setSaving(false); }
       if (!value) return;
-      client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous => ({ ...previous, [setupSlot]: value }));
+      client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous => ({ ...previous, [setupSlot]: value.place }));
+      if (!value.persisted) { setSessionOnly(value.place); return; }
+      setSessionOnly(undefined);
       setSetup(undefined);
-      choose(value, field, setupSlot);
+      choose(value.place, field, setupSlot);
       return;
     }
     choose(place);
@@ -190,7 +200,9 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   function openMap() {
     Keyboard.dismiss();
     setMapPoint(undefined);
-    setMapStart(placesClient.getMapPlace(selectedId)?.coordinates ?? deviceFix ?? cameraHint ?? israelCenter);
+    const selected = placesClient.getMapPlace(selectedId)?.coordinates;
+    setApproximateStart(!selected && !!deviceFix && locationStatus === 'approximate');
+    setMapStart(selected ?? deviceFix ?? cameraHint ?? israelCenter);
     setMode('map');
   }
 
@@ -209,7 +221,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
       )}
       {mapMode && (
         <View style={styles.mapCanvas}>
-          <OpenFreeMap center={mapStart} zoom={mapStart === israelCenter ? 6 : 16} cameraMode="explore" onPickerCenter={p => setMapPoint(validPoint(p) ? p : undefined)} />
+          <OpenFreeMap center={mapStart} zoom={mapStart === israelCenter ? 6 : approximateStart ? 11 : 16} cameraMode="explore" onPickerCenter={p => setMapPoint(validPoint(p) ? p : undefined)} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <Text style={{ color: colors.dark, fontSize: 30 }}>⊕</Text>
           </View>
@@ -222,6 +234,18 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
         searchMode && styles.searchSheet,
         mapMode && styles.mapSheet,
       ]}>
+        {sessionOnly && setupSlot && <View style={styles.saveNotice}>
+          <Text accessibilityRole="alert">{savedPlaceLabels[setupSlot]} is saved for this session only.</Text>
+          <View style={styles.noticeActions}>
+            <FeedbackPressable accessibilityRole="button" disabled={saving} onPress={() => void chooseResult(sessionOnly)}>
+              <Text>Retry save</Text>
+            </FeedbackPressable>
+            <FeedbackPressable accessibilityRole="button" disabled={saving} onPress={() => {
+              const slot = setupSlot;
+              setSetup(undefined); setSessionOnly(undefined); choose(sessionOnly, field, slot);
+            }}><Text>Use for now</Text></FeedbackPressable>
+          </View>
+        </View>}
         {mode === 'form' && !inSheet && <View style={styles.handle} />}
         {searchMode && (
           <View style={styles.searchField}>
@@ -343,6 +367,8 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 }
 
 const styles = StyleSheet.create({
+  saveNotice: { gap: 8, padding: 12 },
+  noticeActions: { flexDirection: 'row', gap: 20 },
   pickerTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8, paddingBottom: 10 },
   direction: { fontSize: typeSize.hint, fontWeight: typeWeight.extrabold, letterSpacing: 1.3, color: colors.inkMuted },
   title: { fontSize: typeSize.compactDisplay, fontWeight: typeWeight.extrabold, color: colors.ink },

@@ -1,6 +1,6 @@
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
-import { memo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -45,32 +45,35 @@ export const TimeWheel = memo(function TimeWheel({ label, value, onChange }: Whe
   const position = useSharedValue(value);
   const origin = useSharedValue(value);
 
-  function settle(row: number) {
-    'worklet';
-    const target = Math.round(row);
-    const distance = Math.abs(target - position.value);
-    const duration = Math.min(700, 100 + 155 * Math.sqrt(distance));
-    position.value = withTiming(target, { duration, easing: Easing.out(Easing.cubic) });
-    scheduleOnRN(onChange, wrapRow(target, count));
-  }
+  const gesture = useMemo(() => {
+    function settle(row: number) {
+      'worklet';
+      const target = Math.round(row);
+      const distance = Math.abs(target - position.value);
+      const duration = Math.min(700, 100 + 155 * Math.sqrt(distance));
+      position.value = withTiming(target, { duration, easing: Easing.out(Easing.cubic) });
+      scheduleOnRN(onChange, wrapRow(target, count));
+    }
 
-  const pan = Gesture.Pan().minDistance(2).maxPointers(1)
-    .onStart(() => {
-      cancelAnimation(position);
-      origin.value = position.value;
-    })
-    .onUpdate(event => {
-      position.value = origin.value - event.translationY / wheelRowHeight;
-    })
-    .onEnd((event, success) => {
-      settle(snapRow(position.value, success ? event.velocityY : 0));
+    const pan = Gesture.Pan().minDistance(2).maxPointers(1)
+      .onStart(() => {
+        cancelAnimation(position);
+        origin.value = position.value;
+      })
+      .onUpdate(event => {
+        position.value = origin.value - event.translationY / wheelRowHeight;
+      })
+      .onEnd((event, success) => {
+        settle(snapRow(position.value, success ? event.velocityY : 0));
+      });
+    const tap = Gesture.Tap().onEnd((event, success) => {
+      if (success) settle(Math.round(position.value) + Math.floor(event.y / wheelRowHeight) - 1);
     });
-  const tap = Gesture.Tap().onEnd((event, success) => {
-    if (success) settle(Math.round(position.value) + Math.floor(event.y / wheelRowHeight) - 1);
-  });
+    return Gesture.Exclusive(pan, tap);
+  }, [position, origin, count, onChange]);
 
   return (
-    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+    <GestureDetector gesture={gesture}>
       <View accessible accessibilityRole="adjustable" accessibilityLabel={label}
         accessibilityValue={{ min: 0, max: count - 1, now: value, text: String(value).padStart(2, '0') }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}

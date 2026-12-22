@@ -135,3 +135,14 @@ describe('route quote freshness', () => {
     expect(mockList).toHaveBeenCalledTimes(4);
   });
 });
+
+test('a failed quote offers retry with identical input, unlike an empty result', async () => {
+  mockList.mockRejectedValueOnce(new Error('offline'));
+  await render(<ResultsScreen />);
+  expect(await screen.findByText('Couldn’t load routes.')).toBeVisible();
+  const original = mockList.mock.calls[0];
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('button', { name: /^Recommended/ })).toBeVisible();
+  expect(mockList.mock.calls[1]).toEqual(original);
+  expect(screen.queryByText('Couldn’t load routes.')).toBeNull();
+});

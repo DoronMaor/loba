@@ -2,14 +2,14 @@ import { useFavorite } from '@/features/profile/use-rider-profile';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMorph } from '@/animations/use-morph';
-import { getTransitServiceDay, transitApi } from '@/api/transit';
+import { getTransitServiceDay, stationTimetable, transitApi } from '@/api/transit';
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
@@ -61,10 +61,11 @@ export function StationScreen() {
   const [opposite, setOpposite] = useState(direction === '1');
   const [saved, toggleFavorite] = useFavorite('station', id);
   const morph = useMorph();
-  const station = transitApi.getStation(id, opposite);
+  const station = useMemo(() => transitApi.getStation(id, opposite), [id, opposite]);
   const today = getTransitServiceDay();
   const serviceDay = dateAt(today, dayOffset).toISOString().slice(0, 10);
-  const timetable = tab === 'Timetable' ? transitApi.getStationTimetable(id, serviceDay, opposite, line) : [];
+  const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
+    [station, today, serviceDay, line, tab]);
 
   function back() {
     if (router.canGoBack()) router.back();

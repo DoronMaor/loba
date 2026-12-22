@@ -212,3 +212,27 @@ test('background and recenter during an idle watch install never attach stale fi
     await hook.unmount();
   } finally {jest.useRealTimers();}
 });
+
+test('Android approximate permission accepts coarse fixes without chasing precision, rereads grant on resume', async () => {
+  const originalOS = Platform.OS;
+  Object.defineProperty(Platform, 'OS', {configurable:true,value:'android'});
+  try {
+    const report=jest.fn(), hint=jest.fn();
+    const intent={current:{ride:true,pulse:()=>{}}};
+    jest.mocked(gps.getForegroundPermissionsAsync).mockResolvedValueOnce({...granted(true),android:{accuracy:'coarse'}});
+    const view=await renderHook(()=>useHomeLocationAcquisition(true,true,report,0,hint,intent));
+    expect(report).toHaveBeenCalledWith('approximate');
+    expect(gps.getLastKnownPositionAsync).not.toHaveBeenCalled();
+    expect(gps.getCurrentPositionAsync).not.toHaveBeenCalled();
+    expect(gps.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(jest.mocked(gps.watchPositionAsync).mock.calls[0][0].accuracy).toBe(gps.Accuracy.Balanced);
+    await act(()=>callbacks[0](cached(0,2200)));
+    await act(()=>intent.current.pulse());
+    expect(view.result.current).toEqual([34.5,31.9]);
+    expect(callbacks).toHaveLength(1);
+    await act(()=>onState('background'));
+    await act(()=>onState('active'));
+    expect(jest.mocked(gps.watchPositionAsync).mock.calls[1][0].accuracy).toBe(gps.Accuracy.High);
+    await view.unmount();
+  } finally {Object.defineProperty(Platform,'OS',{configurable:true,value:originalOS});}
+});

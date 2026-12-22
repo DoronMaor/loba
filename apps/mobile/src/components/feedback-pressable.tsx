@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, type PressableProps } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useReducedMotion } from '@/animations/motion-preferences';
 
@@ -11,7 +11,11 @@ const feedback = {
   large: { opacity: 0.9, scale: 0.995 },
 } as const;
 
-export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHoverIn, onHoverOut, ...props }: PressableProps) {
+type FeedbackProps = Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle> | ((state: Readonly<{ pressed: boolean; hovered: boolean }>) => StyleProp<ViewStyle>);
+};
+
+export function FeedbackPressable({ onLayout, style, onPressIn, onPressOut, onHoverIn, onHoverOut, ...props }: FeedbackProps) {
   const [size, setSize] = useState<keyof typeof feedback>('regular');
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);

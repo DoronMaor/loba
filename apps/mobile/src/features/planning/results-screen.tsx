@@ -1,5 +1,5 @@
 import { currentMinute, minute, type TripTime } from '@/api/trip-time';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, BackHandler, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
@@ -7,6 +7,7 @@ import { TripTimePicker } from './trip-time-picker';
 import { RouteHeader } from './route-header';
 import { PlanningScreen } from './planning-screen';
 import { placesClient } from '@/api/places-client';
+import { retainPin } from '@/api/map-pins';
 import { readFix } from './planning-location-handoff';
 import { RouteOption } from './route-option';
 import { colors, spacing, typography } from '@/theme';
@@ -23,6 +24,10 @@ export function ResultsScreen() {
     originCoordinates: originId === 'current-location' ? readFix(fixKey) : placesClient.getMapPlace(originId)?.coordinates,
     destinationCoordinates: destinationId === 'current-location' ? readFix(fixKey) : placesClient.getMapPlace(destinationId)?.coordinates,
   }), [originId, destinationId, fixKey]);
+  useEffect(() => {
+    const a = retainPin(originId), b = retainPin(destinationId);
+    return () => { a(); b(); };
+  }, [originId, destinationId]);
   const [completedSearch, setCompletedSearch] = useState<string>();
   const [editing, setEditing] = useState<'origin' | 'destination'>();
   const [timeOpen, setTimeOpen] = useState(false);
@@ -33,6 +38,9 @@ export function ResultsScreen() {
   const [now, setNow] = useState(currentMinute);
   const compare = !selectedRouteId && !editing && !timeOpen;
   const [preview, setPreview] = useState<Preview>();
+  const [retryAttempt, setRetryAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const retryAt = useRef<{ search: string; at: number } | undefined>(undefined);
   const [pending, setPending] = useState(true);
   const searching = pending || completedSearch !== searchKey;
   const mode = schedule?.mode ?? 'depart';
@@ -48,10 +56,11 @@ export function ResultsScreen() {
       function update() {
         const time = currentMinute();
         setNow(time);
-        const at = fixedAt ?? time;
+        const at = retryAt.current?.search === searchKey ? retryAt.current.at : fixedAt ?? time;
+        retryAt.current = undefined;
         const key = JSON.stringify([searchKey, locationInputs, mode, at]);
         if (lastQuote.current?.key !== key) {
-          setPending(true);
+          setPending(true); setFailed(false);
           lastQuote.current = { key, promise: listPreviewRoutes(destinationId, {
             originId, origin, ...locationInputs, schedule: { mode, at },
             pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1',
@@ -62,7 +71,7 @@ export function ResultsScreen() {
           observed = quote;
           void quote.then(
             value => { if (active && observed === quote) { setPreview(value); setCompletedSearch(searchKey); setPending(false); } },
-            () => { if (active && observed === quote) { lastQuote.current = undefined; setPreview(undefined); setCompletedSearch(searchKey); setPending(false); } },
+            () => { if (active && observed === quote) { lastQuote.current = undefined; retryAt.current = { search: searchKey, at }; setFailed(true); setPreview(undefined); setCompletedSearch(searchKey); setPending(false); } },
           );
         }
         if (fixedAt === undefined || mode === 'arrive') timer = setTimeout(update, minute - Date.now() % minute);
@@ -70,7 +79,7 @@ export function ResultsScreen() {
       update();
       return () => { active = false; clearTimeout(timer); };
     });
-  }, [compare, destinationId, originId, origin, locationInputs, pickup, dropoff, mode, fixedAt, searchKey]));
+  }, [compare, destinationId, originId, origin, locationInputs, pickup, dropoff, mode, fixedAt, searchKey, retryAttempt]));
 
   useFocusEffect(useCallback(() => {
     if (!selectedRouteId) return;
@@ -115,6 +124,8 @@ export function ResultsScreen() {
           <StatusBar barStyle="dark-content" />
           {!trip ? (pending
             ? <ActivityIndicator accessibilityLabel="Finding routes" color={colors.ink} />
+            : failed ? <View><Text accessibilityRole="alert" style={styles.muted}>Couldn’t load routes.</Text>
+              <Text accessibilityRole="button" onPress={() => setRetryAttempt(n => n + 1)}>Retry</Text></View>
             : <Text style={styles.muted}>No preview routes are available. Choose another destination.</Text>
           ) : <>
             <RouteHeader origin={trip.origin} destination={trip.destination.name} schedule={schedule}

@@ -1,3 +1,4 @@
+import { createCatalogIndex } from './catalog-index';
 import { modeSearchTerms, transportColors, type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
 import { mockApi } from './index';
@@ -122,29 +123,35 @@ function lineResult(line: Line) {
   return { ...line, kind: 'lines' as const, mode: line.mode ?? 'bus', operator: line.operator ?? 'Dan' };
 }
 
+const linesById = new Map(lines.map(line => [line.id, line]));
+
 function stationResult(stop: Stop) {
   return {
     id: stop.id, kind: 'stations' as const, name: stop.name, number: stop.number, mode: stop.mode,
     lines: stop.lineIds.flatMap((id) => {
-      const line = lines.find((item) => item.id === id);
+      const line = linesById.get(id);
       return line ? [{ id, color: line.color }] : [];
     }),
   };
 }
 
-function searchRecords(kind: TransitSearchKind): TransitSearchResult[] {
-  return kind === 'lines' ? lines.map(lineResult) : stops.map(stationResult);
+// Demand-load each immutable feed index, never during an unrelated Home launch.
+function once<T>(build: () => T) {
+  let result: T | undefined;
+  return () => result ??= build();
 }
+const catalog = {
+  lines: once(() => createCatalogIndex(lines.map(lineResult), entry =>
+    [entry.id, entry.from, entry.to, entry.operator, modeSearchTerms[entry.mode]])),
+  stations: once(() => createCatalogIndex(stops.map(stationResult), entry =>
+    [entry.name, entry.number, modeSearchTerms[entry.mode], ...entry.lines.map(line => line.id)])),
+};
 
-function matches(fields: string[], query: string) {
-  const haystack = fields.join(' ').toLocaleLowerCase();
-  return query.split(/\s+/).every((word) => haystack.includes(word));
-}
-
+const serviceDayFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 export function getTransitServiceDay(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(now);
+  const parts = serviceDayFormatter.formatToParts(now);
   const read = (type: 'year' | 'month' | 'day') => parts.find((part) => part.type === type)?.value;
   return [read('year'), read('month'), read('day')].join('-');
 }
@@ -231,34 +238,23 @@ export const transitApi = {
     return { id: station.id, name: station.name, number: station.number, mode: station.mode, departures };
   },
   getStationTimetable(id: string, serviceDay: string, opposite = false, lineId?: string): TransitDeparture[] {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDay)) return [];
-    const today = getTransitServiceDay();
-    if (serviceDay < today) return [];
-    const station = transitApi.getStation(id, opposite);
-    if (!station) return [];
-    const entries = station.schedule.filter((entry) => station.lineIds.includes(entry.line) && (!lineId || entry.line === lineId));
-    return serviceDay === today ? entries : entries.map((entry) => ({
-      ...entry, expected: entry.time, status: 'Scheduled',
-    }));
+    return stationTimetable(transitApi.getStation(id, opposite), getTransitServiceDay(), serviceDay, lineId);
   },
   search(kind: TransitSearchKind, query: string): TransitSearchResult[] {
-    const filter = query.trim().toLocaleLowerCase();
-    if (!filter) return [];
-    return searchRecords(kind).filter((entry) => entry.kind === 'lines'
-      ? matches([entry.id, entry.from, entry.to, entry.operator, modeSearchTerms[entry.mode]], filter)
-      : matches([entry.name, entry.number, modeSearchTerms[entry.mode], ...entry.lines.map((line) => line.id)], filter));
+    return catalog[kind]().search(query);
   },
   getRecentSearches(kind: TransitSearchKind): TransitSearchResult[] {
-    const records = searchRecords(kind);
-    return recentIds[kind].flatMap((id) => records.filter((entry) => entry.id === id));
+    if (!recentIds[kind].length) return [];
+    const index = catalog[kind]().byId;
+    return recentIds[kind].flatMap(id => { const item = index.get(id); return item ? [item] : []; });
   },
   rememberSearch(kind: TransitSearchKind, id: string): void {
-    if (!searchRecords(kind).some((entry) => entry.id === id)) return;
-    recentIds[kind] = [id, ...recentIds[kind].filter((recent) => recent !== id)].slice(0, 8);
+    if (!catalog[kind]().byId.has(id)) return;
+    recentIds[kind] = [id, ...recentIds[kind].filter(recent => recent !== id)].slice(0, 8);
   },
   listLines(query: string) {
-    const filter = query.trim().toLowerCase();
-    return lines.map(lineResult).filter((line) => matches([line.id, line.from, line.to, line.operator, modeSearchTerms[line.mode]], filter));
+    const index = catalog.lines();
+    return query.trim() ? index.search(query) : Array.from(index.byId.values());
   },
   getLine(id: string) {
     const line = lines.find((entry) => entry.id === id);
@@ -286,3 +282,10 @@ export const transitApi = {
     };
   },
 };
+
+export function stationTimetable(station: { schedule: TransitDeparture[]; lineIds: string[] } | undefined,
+  today: string, serviceDay: string, lineId?: string): TransitDeparture[] {
+  if (!station || !/^\d{4}-\d{2}-\d{2}$/.test(serviceDay) || serviceDay < today) return [];
+  const entries = station.schedule.filter(entry => station.lineIds.includes(entry.line) && (!lineId || entry.line === lineId));
+  return serviceDay === today ? entries : entries.map(entry => ({ ...entry, expected: entry.time, status: 'Scheduled' }));
+}

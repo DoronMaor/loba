@@ -286,3 +286,17 @@ test.each([false, true])('actual Home/Work/Private ride frames and following for
   await fireEvent.press(screen.getByTestId('new-ride-destination'));
   expect(screen.getByRole('header', {name: 'Destination'})).toBeVisible();
 });
+
+test('a failed durable save offers session-only use and a retry that confirms persistence', async () => {
+  await setup();
+  const place = (await mockApi.searchPlaces('Weizmann'))[0];
+  jest.mocked(mockApi.setSavedPlace).mockResolvedValueOnce({place, persisted:false});
+  await fireEvent.press(screen.getByTestId('new-ride-origin'));
+  await press('Set Home');
+  await fireEvent.changeText(screen.getByLabelText('Search for a place to save as Home'), 'Weizmann');
+  await fireEvent.press(await screen.findByText('Weizmann Institute'));
+  expect(await screen.findByText('Home is saved for this session only.')).toBeVisible();
+  await press('Retry save');
+  expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
+  expect(mockApi.setSavedPlace).toHaveBeenCalledTimes(2);
+});

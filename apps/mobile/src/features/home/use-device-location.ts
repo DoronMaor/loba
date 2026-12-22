@@ -10,7 +10,7 @@ import { AppState, Platform } from 'react-native';
 
 type Point = [number, number];
 const LocationContext = createContext<Point | undefined>(undefined);
-export type LocationStatus = 'locating' | 'denied' | 'unavailable';
+export type LocationStatus = 'locating' | 'denied' | 'unavailable' | 'approximate';
 const StatusContext = createContext({ status: 'locating' as LocationStatus, cameraHint: undefined as CameraHint, retry: () => {} });
 export const useLocationStatus = () => useContext(StatusContext);
 type Intent = { ride:boolean; pulse:()=>void };
@@ -85,6 +85,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
       report?.('locating');
       let allowed = false;
       const token = ++epoch;
+      let approximate = false;
       let live = false;
       let newestTimestamp = -Infinity;
       function publish({ timestamp, coords: { longitude, latitude, accuracy } }: LocationObject) {
@@ -96,7 +97,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
             timestamp - Date.now() > 5000) return false;
           newestTimestamp = timestamp;
         }
-        rememberCamera(longitude, latitude, timestamp, accuracy);
+        if (!approximate) rememberCamera(longitude, latitude, timestamp, accuracy);
         setLocation(prev => prev?.[0] === longitude && prev[1] === latitude ? prev : [longitude, latitude]);
         return true;
       }
@@ -120,11 +121,16 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
         if (!permission.granted) { forgetCamera(); hint?.(null); report?.('denied'); setLocation(undefined); return; }
 
         allowed = true;
+        approximate = Platform.OS === 'android' && permission.android?.accuracy === 'coarse';
+        if (approximate) {
+          // Never reuse a previously granted precise location on a downgraded permission.
+          forgetCamera(); hint?.(null); report?.('approximate');
+        }
         // A stale, missing or failed cache must never block the live subscription.
         // Android's high-priority watch may wait for GNSS even when the fused
         // provider can already supply an accurate network position indoors.
         // One foreground-only seed on cache miss, not a second ongoing watch.
-        void getLastKnownPositionAsync(cachePolicy).catch(() => null).then(async cached => {
+        if (!approximate) void getLastKnownPositionAsync(cachePolicy).catch(() => null).then(async cached => {
           if (epoch !== token || live) return;
           if (cached && usableCachedFix(cached) && publish(cached)) return;
           if (Platform.OS !== 'android') return;
@@ -138,8 +144,8 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
           if (epoch !== token) return;
           clearTimeout(idleTimer);
           const left = policy.idleAt() - Date.now();
-          const idle = !intent?.current.ride && left <= 0;
-          if (!intent?.current.ride && left > 0 && Number.isFinite(left)) idleTimer = setTimeout(refresh,left);
+          const idle = approximate || (!intent?.current.ride && left <= 0);
+          if (!approximate && !intent?.current.ride && left > 0 && Number.isFinite(left)) idleTimer = setTimeout(refresh,left);
           const tier = idle ? 'idle' : 'precise';
           if (tier === desired) return;
           desired = tier;
@@ -154,11 +160,12 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
               : { accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000 },
               fix => {
                 if (!current()) return;
-                if (idle && (fix.coords.accuracy == null || fix.coords.accuracy > 35)) {
+                if (!approximate && idle && (fix.coords.accuracy == null || fix.coords.accuracy > 35)) {
                   policy.intent(Date.now()); refresh(); return; // reacquire rather than displaying a coarse jump
                 }
                 if (!publish(fix)) return;
                 live = true;
+                if (approximate) return;
                 policy.observe([fix.coords.longitude,fix.coords.latitude],fix.coords.speed,fix.coords.accuracy,Date.now());
                 refresh();
               });
@@ -169,7 +176,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
         }
         if (intent) intent.current.pulse = () => { policy.intent(Date.now()); refresh(); };
         refresh();
-        if (hint) hint(readCamera());
+        if (!approximate && hint) hint(readCamera());
       } catch {
         if (epoch === token) { running = false; if (!allowed) hint?.(null); report?.('unavailable'); setLocation(undefined); }
       }

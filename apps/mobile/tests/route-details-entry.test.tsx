@@ -1,0 +1,31 @@
+import {act, render, screen} from '@testing-library/react-native';
+import {RouteDetailsScreen} from '@/features/planning/route-details-screen';
+import {getPreviewRoute} from '@/api/planning';
+
+let mockParams:Record<string,string|string[]> = {};
+jest.mock('expo-router',()=>({useLocalSearchParams:()=>mockParams}));
+jest.mock('@/api/planning',()=>({getPreviewRoute:jest.fn()}));
+jest.mock('@/components/screen',()=>({Screen:({children,footer}:any)=><>{children}{footer}</>}));
+jest.mock('@/features/planning/route-itinerary',()=>({RouteItinerary:()=>null}));
+jest.mock('@/features/planning/start-ride-button',()=>({StartRideButton:({params}:any)=>{
+  const Text=require('react-native').Text; return <Text>{'Start '+params.routeId}</Text>;
+}}));
+test('changing links never exposes the previous quote; ambiguous or missing IDs cannot start',async()=>{
+  const resolve=(id:string)=>({trip:{destination:{id:'d',name:'D'},origin:'O'},route:{id,departure:10}} as Awaited<ReturnType<typeof getPreviewRoute>>);
+  let finish!:(x:ReturnType<typeof resolve>)=>void;
+  jest.mocked(getPreviewRoute).mockResolvedValueOnce(resolve('A')).mockReturnValueOnce(new Promise(r=>{finish=r}));
+  mockParams={destinationId:'d',routeId:'A'};
+  const view=await render(<RouteDetailsScreen/>);
+  expect(await screen.findByText('Start A')).toBeVisible();
+  mockParams={destinationId:'d',routeId:'B'};
+  await view.rerender(<RouteDetailsScreen/>);
+  expect(screen.queryByText(/^Start /)).toBeNull();
+  mockParams={destinationId:'d',routeId:['B','C']};
+  await view.rerender(<RouteDetailsScreen/>);
+  await act(()=>finish(resolve('B')));
+  expect(screen.queryByText(/^Start /)).toBeNull();
+  expect(screen.getByText(/This route is unavailable/)).toBeVisible();
+  mockParams={destinationId:'d'};
+  await view.rerender(<RouteDetailsScreen/>);
+  expect(getPreviewRoute).toHaveBeenCalledTimes(2);
+});

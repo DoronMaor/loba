@@ -28,7 +28,7 @@ test('completing a ride does not persist a precise endpoint fix', async () => {
   });
   expect(session?.preview.trip.destination.coordinates).toBeDefined();
   await api.end(session!.id, 'completed');
-  const saved = JSON.parse(storage.write.mock.calls[0][0])[0];
+  const saved = JSON.parse(storage.write.mock.calls[0][0]).rides[0];
   expect(saved.destination.name).toBe('Current location');
   expect(saved.destination.coordinates).toBeUndefined();
   expect(saved.originPlace.id).toBe('work');
