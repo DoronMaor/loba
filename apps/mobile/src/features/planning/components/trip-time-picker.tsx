@@ -10,6 +10,7 @@ import { Icon } from '@/components/icons/icon';
 import { playHaptic } from '@/components/ui/selection-feedback';
 import { AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
+import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { adjustmentDelta, wheelAccessibility, wheelDigits } from '../lib/wheel-accessibility';
 import { transitDay } from '../lib/planning-labels';
 import { PlanningSheet } from './planning-sheet';
@@ -253,24 +254,25 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
         )}
       </View>
 
-      <View style={styles.segmentTrack} accessibilityRole="tablist">
+      <SelectionGroup value={mode} highlightStyle={styles.segmentThumbActive} style={styles.segmentTrack} accessibilityRole="tablist">
         {(['depart', 'arrive'] as const).map((value) => {
           const selected = mode === value;
           return (
-            <FeedbackPressable
+            <SelectionOption
               key={value}
+              optionKey={value}
               accessibilityRole="tab"
-              accessibilityState={{ selected }}
+              selected={selected}
               onPress={() => setMode(value)}
-              style={[styles.segmentThumb, selected && styles.segmentThumbActive]}
+              style={styles.segmentThumb}
             >
-              <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>
+              {() => <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>
                 {value === 'depart' ? t('Depart at', 'יציאה בשעה') : t('Arrive by', 'הגעה עד')}
-              </Text>
-            </FeedbackPressable>
+              </Text>}
+            </SelectionOption>
           );
         })}
-      </View>
+      </SelectionGroup>
 
       <View style={styles.pickerCard}>
         <View pointerEvents="none" style={styles.selectionBand} />
@@ -332,7 +334,7 @@ const styles = StyleSheet.create({
   closeTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   closeCircle: { width: 36, height: 36, borderRadius: radii.pill, backgroundColor: atlas.soft, alignItems: 'center', justifyContent: 'center' },
   segmentTrack: { flexDirection: 'row', backgroundColor: atlas.soft, borderRadius: radii.md, padding: 3, gap: 3 },
-  segmentThumb: { flex: 1, minHeight: 38, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
+  segmentThumb: { flex: 1, minHeight: 38, borderRadius: radii.sm, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   segmentThumbActive: { backgroundColor: atlas.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule, shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segmentText: { ...typography.body, fontSize: typeSize.label, fontWeight: typeWeight.medium, color: atlas.muted },
   segmentTextActive: { color: atlas.ink, fontWeight: typeWeight.semibold },

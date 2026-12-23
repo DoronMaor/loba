@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { withSpring } from 'react-native-reanimated';
-import { SelectionOption } from '@/components/ui/selection-option';
+import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { colors } from '@/theme/index';
 
 let mockReducedMotion: boolean | null;
@@ -14,22 +14,21 @@ jest.mock('react-native-reanimated', () => ({
   withSpring: jest.fn((value: number) => value),
 }));
 
-function Choices() {
+function Choices({ grouped = false }: { grouped?: boolean }) {
   const [selected, select] = useState('Stops');
-  return (
-    <View accessibilityRole="tablist">
-      {['Stops', 'Departures', 'Vehicles'].map((label) => (
-        <SelectionOption key={label} accessibilityRole="tab" selected={selected === label}
-          disabled={label === 'Vehicles'} style={{ borderRadius: 8 }} onPress={() => select(label)}>
-          {(color) => <Text style={{ color }}>{label}</Text>}
-        </SelectionOption>
-      ))}
-    </View>
-  );
+  const options = ['Stops', 'Departures', 'Vehicles'].map((label) => (
+    <SelectionOption key={label} optionKey={grouped ? label : undefined} accessibilityRole="tab" selected={selected === label}
+      disabled={label === 'Vehicles'} style={{ borderRadius: 8 }} onPress={() => select(label)}>
+      {(color) => <Text style={{ color }}>{label}</Text>}
+    </SelectionOption>
+  ));
+  return grouped
+    ? <SelectionGroup value={selected} accessibilityRole="tablist">{options}</SelectionGroup>
+    : <View accessibilityRole="tablist">{options}</View>;
 }
 
 function inkLayers() {
-  return screen.queryAllByTestId('selection-fill');
+  return screen.queryAllByTestId('selection-fill', { includeHiddenElements: true });
 }
 
 beforeEach(() => {
@@ -68,5 +67,23 @@ test.each([true, null])('reduced or unresolved motion (%s) keeps immediate visua
   expect(screen.getByText('Departures')).toHaveStyle({ color: colors.white });
   expect(inkLayers()).toHaveLength(1);
   expect(inkLayers()[0]).toHaveStyle({ backgroundColor: colors.dark });
+  expect(withSpring).not.toHaveBeenCalled();
+});
+
+test.each([false, true])('the group reuses one fill at the next measured position with reduce motion %s', async (preference) => {
+  mockReducedMotion = preference;
+  await render(<Choices grouped />);
+  const stops = screen.getByRole('tab', { name: 'Stops' });
+  const departures = screen.getByRole('tab', { name: 'Departures' });
+  await fireEvent(stops, 'layout', { nativeEvent: { layout: { x: 130, y: 4, width: 72, height: 44 } } });
+  await fireEvent(departures, 'layout', { nativeEvent: { layout: { x: 4, y: 4, width: 122, height: 44 } } });
+  const [fill] = inkLayers();
+  expect(fill).toHaveStyle({ start: 130, width: 72 });
+  expect(Boolean(fill.props.layout)).toBe(!preference);
+
+  await fireEvent.press(departures);
+  expect(inkLayers()).toEqual([fill]);
+  expect(fill).toHaveStyle({ start: 4, width: 122 });
+  expect(screen.getByRole('tab', { name: 'Departures', selected: true })).toBeTruthy();
   expect(withSpring).not.toHaveBeenCalled();
 });

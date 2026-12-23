@@ -2,14 +2,13 @@ import * as copy from '../../src/i18n/interface-locale';
 import { stopIndexById } from '../../src/features/transit/lib/stop-index';
 import { planningClient } from '../../src/services/planning/planning';
 import { transitReader } from '../../src/services/transit/transit-reader';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ApiQueryProvider } from '../../src/lib/query/query-provider';
 import { transitApi } from '../../src/services/transit/transit';
 import { HomeMap } from '../../src/features/home/components/home-map';
 import { LineScreen } from '../../src/features/transit/screens/line-screen';
 import { StationScreen } from '../../src/features/transit/screens/station-screen';
-import { JourneyScreen } from '../../src/features/transit/screens/transit-screens';
 
 let mockParams: { id: string; direction?: string; vehicle?: string; routeId?: string;legId?:string; departure?:string };
 
@@ -32,7 +31,7 @@ const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('butto
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockParams = { id: '51', vehicle: '1032' };
+  mockParams = { id: '51' };
 });
 
 test('line times follow the stop, direction and service clock across midnight', () => {
@@ -57,8 +56,7 @@ test('a stop expands in place and the menu opens departures for that stop', asyn
   expect(screen.queryByLabelText('Options for Central Station')).toBeNull();
   await press('Options for Geha Junction');
   await press('Timetable');
-  expect(screen.getByRole('button', { name: 'Geha Junction', selected: true })).toBeVisible();
-  expect(router.push).not.toHaveBeenCalled();
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/station/[id]', params: { id: 'geha', opposite: '0', timetable: '51' } });
 });
 
 test('reversing clears the preview and station details retain direction', async () => {
@@ -75,14 +73,26 @@ test('reversing clears the preview and station details retain direction', async 
   expect(router.push).toHaveBeenCalledWith({ pathname: '/station/[id]', params: { id: 'central', opposite: '1' } });
 });
 
-test('vehicle timeline shares stop times and opens a line-filtered timetable on request', async () => {
-  await render(<JourneyScreen />, { wrapper: ApiQueryProvider });
-  await screen.findByRole("button", { name: 'Geha Junction, Next' });
-  await press('Geha Junction, Next');
+test('vehicle details follow the marker projection as the map moves', async () => {
+  mockParams = { id: '51' };
+  await render(<LineScreen />, { wrapper: ApiQueryProvider });
+  await screen.findByRole('button', { name: /^Central Station,/ });
+  await fireEvent(screen.getByTestId('line-map'), 'layout', { nativeEvent: { layout: { width: 360, height: 380 } } });
+  const map = jest.mocked(HomeMap).mock.calls.at(-1)![0];
+  expect(map.stops?.find(stop => stop.id === 'vehicle:1032')).toMatchObject({ busLine: '51', selectable: true });
+  await act(() => map.onSelectStop?.('vehicle:1032'));
+  const anchor = jest.mocked(HomeMap).mock.calls.at(-1)![0].anchor!;
+  await act(() => anchor.onProject([180, 250]));
+  expect(screen.getByTestId('vehicle-map-callout')).toHaveStyle({ start: 55, bottom: 147 });
+  expect(screen.getByRole('header', { name: 'Vehicle 1032' })).toBeVisible();
+  expect(screen.getByText('Next stop: Geha Junction')).toBeVisible();
+  await act(() => anchor.onProject([110, 90]));
+  expect(screen.getByTestId('vehicle-map-callout')).toHaveStyle({ start: 8, top: 107 });
+  await press('Close vehicle details');
+  expect(screen.queryByRole('header', { name: 'Vehicle 1032' })).toBeNull();
+
+  expect(screen.queryByRole('tab')).toBeNull();
   expect(router.push).not.toHaveBeenCalled();
-  await press('Options for Geha Junction');
-  await press('Timetable');
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/station/[id]', params: { id: 'geha', opposite: '0', timetable: '51' } });
 });
 
 test('line map uses the journey renderer and moves its pin with the expanded stop', async () => {
@@ -95,6 +105,24 @@ test('line map uses the journey renderer and moves its pin with the expanded sto
   expect(map.route?.sources.itinerary.data.features[0].geometry.coordinates).toEqual(
     transitApi.getLine('51')!.stops.map((stop) => stop.coordinates),
   );
+});
+
+test('tapping a map stop opens its departures and fit route reissues the camera request', async () => {
+  await render(<LineScreen />, { wrapper: ApiQueryProvider });
+  await screen.findByRole('button', { name: /^Central Station,/ });
+  await fireEvent(screen.getByTestId('line-map'), 'layout', { nativeEvent: { layout: { width: 360, height: 280 } } });
+  await press('Expand map');
+  const map = jest.mocked(HomeMap).mock.calls.at(-1)![0];
+  expect(map.interactive).toBe(true);
+  expect(map.stops?.find(stop => stop.id === 'geha')?.selectable).toBe(true);
+  await act(() => map.onSelectStop?.('geha'));
+  const stops = within(screen.getByTestId('line-stop-scroll'));
+  expect(stops.getByRole('button', { name: /^Geha Junction,/, expanded: true })).toBeVisible();
+  expect(stops.queryByTestId('line-map')).toBeNull();
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Expand map', expanded: false })).toBeVisible();
+  await press('Fit route');
+  expect(jest.mocked(HomeMap).mock.calls.at(-1)![0].recenterKey).toBe((map.recenterKey ?? 0) + 1);
 });
 
 test('station number is a static label, not an expandable control', async () => {
@@ -136,9 +164,6 @@ test('vehicle lookup never substitutes another vehicle and progress uses the act
   expect(trip?.line.stops[trip.nextStopIndex].id).toBe('geha');
   const reverse = await transitReader.getLineDirection('51', 'reverse');
   expect(reverse?.stops[0].id).toBe('azrieli');
-  mockParams = { id: '51', vehicle: 'missing' };
-  await render(<JourneyScreen />, { wrapper: ApiQueryProvider });
-  expect(await screen.findByText('Vehicle not found')).toBeVisible();
 });
 
 test('line and station favorites use the same profile source after returning to the screens', async () => {
@@ -166,7 +191,7 @@ test('line and station favorites use the same profile source after returning to 
   } finally { read.mockRestore(); write.mockRestore(); }
 });
 
-test('a selected line opens the normal tabs with the precise ride highlighted', async () => {
+test('a selected line opens the stop list with the precise ride highlighted', async () => {
   const { routes } = await planningClient.listPreviewRoutes('home', {
     pickupMinutes: 15, dropoff: true, schedule: { mode: 'depart', at: new Date(2026,6,1,9,30).getTime() },
   });
@@ -179,10 +204,7 @@ test('a selected line opens the normal tabs with the precise ride highlighted', 
   expect(await screen.findByRole('button', {name: board})).toBeVisible();
   expect(screen.queryByText("Your ride")).toBeNull();
   expect(screen.getByRole('button', {name:exit})).toBeVisible();
-  await fireEvent.press(screen.getByRole('tab',{name:'Departures'}));
-  expect(screen.getByText('Departure stop')).toBeVisible();
-  await fireEvent.press(screen.getByRole('tab',{name:'Vehicles'}));
-  await fireEvent.press(screen.getByRole('tab',{name:'Stops'}));
+  expect(screen.queryByRole('tab')).toBeNull();
   expect(screen.queryByText('Planned service')).toBeNull();
   expect(screen.queryByText('Catalog service')).toBeNull();
   expect(screen.getByRole('button',{name:/Kiryat Moshe,/})).toBeVisible();
@@ -197,7 +219,7 @@ test('expired context leaves the regular line screen usable', async () => {
   mockParams = {id:'51',routeId:'expired',legId:'expired'};
   await render(<LineScreen />, {wrapper: ApiQueryProvider});
   expect(await screen.findByText('Your planned ride is unavailable. Showing the line.')).toBeVisible();
-  expect(screen.getByRole('tab',{name:'Vehicles'})).toBeVisible();
+  expect(screen.getByTestId('line-stop-scroll')).toBeVisible();
 });
 
 test('unrelated parent renders retain departure rows until their inputs change',async()=>{
@@ -242,20 +264,17 @@ test('a planned stop timetable uses the occurrence even without a catalog statio
   await render(<LineScreen />, {wrapper:ApiQueryProvider});
   await fireEvent.press(await screen.findByRole('button',{name:/Get off here/}));
   expect(screen.getByText('Departure times unavailable for this stop.')).toBeVisible();
-  await press('Options for '+leg.to);
-  await press('Timetable');
-  expect(screen.getByRole('button', {name:leg.to,selected:true})).toBeVisible();
-  expect(screen.getByText('Departure times unavailable for this stop.')).toBeVisible();
+  expect(screen.getByRole('button', {name:/Get off here/, expanded:true})).toBeVisible();
   expect(router.push).not.toHaveBeenCalled();
 });
 
-test.each([true,false])('vehicle Back uses the caller, and only replaces Home without history (%p)', async history => {
-  jest.mocked(router.canGoBack).mockReturnValue(history);
-  await render(<JourneyScreen />, {wrapper:ApiQueryProvider});
-  await screen.findByText(/Trip simulation · Observation age at sampling:/);
-  await press('Back');
-  if (history) {expect(router.back).toHaveBeenCalledTimes(1);expect(router.replace).not.toHaveBeenCalled();}
-  else {expect(router.replace).toHaveBeenCalledWith('/');expect(router.back).not.toHaveBeenCalled();}
+test('a vehicle deep link opens the corresponding popup without leaving Line Details', async () => {
+  mockParams = { id: '51', vehicle: '1032' };
+  await render(<LineScreen />, { wrapper: ApiQueryProvider });
+  await fireEvent(await screen.findByTestId('line-map'), 'layout', { nativeEvent: { layout: { width: 360, height: 380 } } });
+  await act(() => jest.mocked(HomeMap).mock.calls.at(-1)![0].anchor?.onProject([180, 240]));
+  expect(await screen.findByRole('header', { name: 'Vehicle 1032' })).toBeVisible();
+  expect(router.push).not.toHaveBeenCalled();
 });
 
 

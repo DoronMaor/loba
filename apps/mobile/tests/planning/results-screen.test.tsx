@@ -53,6 +53,7 @@ test('a comparison pushes only the exact quote; popping restores its same list, 
     return host;
   };
   const scroll = scrollFor(comparison);
+  const cardStyle = comparison.props.style;
   expect(scroll).not.toBeNull();
   await fireEvent.press(comparison);
   await fireEvent.press(comparison);
@@ -70,7 +71,8 @@ test('a comparison pushes only the exact quote; popping restores its same list, 
   mockParams = original; mockFocused = true;
   await view.rerender(<><ResultsScreen/></>);
   expect(route()).toBe(comparison);
-  expect(route().props.accessibilityState.selected).toBe(true);
+  expect(route().props.style).toEqual(cardStyle);
+  expect(route().props.accessibilityState?.selected).toBeUndefined();
   expect(scrollFor(route())).toBe(scroll);
   expect(mockList).toHaveBeenCalledTimes(1);
 });

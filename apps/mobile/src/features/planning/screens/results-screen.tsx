@@ -44,7 +44,6 @@ export function ResultsScreen() {
   });
   const searchKey = JSON.stringify([destinationId, originId, origin, pickup, dropoff, schedule?.mode, schedule?.at]);
   const openingItinerary = useRef(false);
-  const [lastOpenedQuote, setLastOpenedQuote] = useState<string>();
   // One push per tap sequence. The navigator restores this exact comparison on pop.
   useFocusEffect(useCallback(() => { openingItinerary.current = false; }, []));
   const [now, setNow] = useState(currentMinute);
@@ -101,11 +100,10 @@ export function ResultsScreen() {
   const baseline = options.find((route) => route.recommended)?.minutes;
 
   const cards = options.map(route => (
-    <RouteOption key={route.id} route={route} baseline={baseline} arriveBy={schedule?.mode === 'arrive'} selected={route.id === lastOpenedQuote}
+    <RouteOption key={route.id} route={route} baseline={baseline} arriveBy={schedule?.mode === 'arrive'}
       onSelect={() => {
         if (searching || !trip || openingItinerary.current) return;
         openingItinerary.current = true;
-        setLastOpenedQuote(route.id);
         // Opaque API quote identifies the exact itinerary, including time and private legs.
         // No coordinates, addresses or serialized route objects go in the URL.
         router.push({ pathname: '/plan/details', params: { destinationId: trip.destination.id, routeId: route.id } });

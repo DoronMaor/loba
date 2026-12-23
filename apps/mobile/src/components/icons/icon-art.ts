@@ -1,6 +1,7 @@
 // Shared vector masters for the interface and native map glyphs.
 export const baseIconPaths = {
   expand: 'M5 13V5h8M19 5h8v8M27 19v8h-8M13 27H5v-8',
+  fit: 'M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7m6 0 4-7 6 5',
   close: 'M7 7l18 18M25 7L7 25',
   dot: 'M16 6a10 10 0 1 0 0 20 10 10 0 1 0 0-20',
   flag: 'M7 29V4m0 1c7-5 11 5 19 0v14c-8 5-12-5-19 0',

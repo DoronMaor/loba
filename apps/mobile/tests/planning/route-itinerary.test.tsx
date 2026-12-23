@@ -35,7 +35,7 @@ test('the timeline shows both services, transfer guidance and the scheduled star
   mockLineParams = (jest.mocked(router.push).mock.calls.at(-1)![0] as {params: Record<string,string>}).params;
   await view.rerender(<ApiQueryProvider><LineScreen /></ApiQueryProvider>);
   expect(await screen.findByRole('button', {name: /Board here/})).toBeVisible();
-  expect(screen.getByRole('tab', {name:'Vehicles'})).toBeVisible();
+  expect(screen.getByTestId('line-stop-scroll')).toBeVisible();
   await fireEvent.press(screen.getByRole('button', {name:'Back'}));
   expect(router.back).toHaveBeenCalledTimes(1);
 

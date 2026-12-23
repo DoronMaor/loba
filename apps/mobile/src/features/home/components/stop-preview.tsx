@@ -1,23 +1,34 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors, radii } from '@/theme/index';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useMorph } from '@/animations/use-morph';
 import { AppText as Text } from '@/components/ui/app-text';
 import type { HomeStopPreview } from '@/features/home/api/home-transit';
 import { StationSign } from '@/components/transit/station-sign';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
-import { GhostList } from '@/components/ui/ghost-loader';
+import { GhostBar } from '@/components/ui/ghost-loader';
 import { Icon } from '@/components/icons/icon';
 
 import { atlasCopy as t } from '@/i18n/interface-locale';
 const sourceLabel = {sample: ['Departures','יציאות'], scheduled: ['Scheduled only','לוח זמנים בלבד'], realtime: ['Live departures','יציאות בזמן אמת']} as const;
 
-export function StopPreview({ stop, onOpen, onDismiss }: {
+export function StopPreview({ stop, onOpen, onDismiss, bottom }: {
   stop: HomeStopPreview;
   onOpen: () => void;
   onDismiss: () => void;
+  bottom?: ViewStyle['bottom'];
 }) {
+  const morph = useMorph();
+  const loading = stop.departures.length === 0 && stop.boardState === 'loading';
+
   return (
-    <View style={styles.card}>
+    <Animated.View
+      layout={morph.layout}
+      entering={morph.entering}
+      exiting={morph.exiting}
+      style={[styles.card, bottom !== undefined && { position: 'absolute', bottom }]}
+    >
       <View style={styles.header}>
         <StationSign mode={stop.mode} size={32} />
         <View style={styles.nameBlock}>
@@ -35,21 +46,27 @@ export function StopPreview({ stop, onOpen, onDismiss }: {
           </View>
         </FeedbackPressable>
       </View>
-      {!!stop.servingLines?.length && <Text style={styles.meta}>{t('Lines: ','קווים: ')}{stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
-      {stop.departures.length ? stop.departures.map((departure) => (
-        <View key={departure.id} accessible accessibilityLabel={t(`Line ${departure.line} to ${departure.destination}, ${departure.minutes} minutes`, `קו ${departure.line} לכיוון ${departure.destination}, ${departure.minutes} דקות`)} style={styles.departure}>
-          <Text style={[styles.line, { color: departure.color }]}>{departure.line}</Text>
-          <Text style={styles.destination}>{departure.destination}</Text>
-          <Text style={styles.minutes}>{departure.minutes} {t('min','דק׳')}</Text>
+      {loading ? (
+        <View accessible accessibilityLabel={t('Loading departures…','היציאות בטעינה…')} accessibilityState={{ busy: true }} style={styles.loading}>
+          <GhostBar width="42%" height={4} />
         </View>
-      )) : stop.boardState === 'loading' ? (
-        <GhostList count={2} leading trailing accessibilityLabel={t('Loading departures…','היציאות בטעינה…')} />
       ) : (
-        <Text accessibilityLiveRegion="polite" style={styles.meta}>
-          {stop.boardState==='unavailable'?t('Departures unavailable','נתוני היציאות אינם זמינים'):t('No upcoming departures','אין יציאות קרובות')}
-        </Text>
+        <Animated.View key={stop.id} entering={morph.entering} style={styles.board}>
+          {!!stop.servingLines?.length && <Text style={styles.meta}>{t('Lines: ','קווים: ')}{stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
+          {stop.departures.length ? stop.departures.map((departure) => (
+            <View key={departure.id} accessible accessibilityLabel={t(`Line ${departure.line} to ${departure.destination}, ${departure.minutes} minutes`, `קו ${departure.line} לכיוון ${departure.destination}, ${departure.minutes} דקות`)} style={styles.departure}>
+              <Text style={[styles.line, { color: departure.color }]}>{departure.line}</Text>
+              <Text style={styles.destination}>{departure.destination}</Text>
+              <Text style={styles.minutes}>{departure.minutes} {t('min','דק׳')}</Text>
+            </View>
+          )) : (
+            <Text accessibilityLiveRegion="polite" style={styles.meta}>
+              {stop.boardState==='unavailable'?t('Departures unavailable','נתוני היציאות אינם זמינים'):t('No upcoming departures','אין יציאות קרובות')}
+            </Text>
+          )}
+        </Animated.View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -60,6 +77,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.glassSurface, boxShadow: `0px 8px 24px ${colors.shadow}`,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  loading: { paddingVertical: 4 },
+  board: { gap: 5 },
   nameBlock: { flex: 1, gap: 2 },
   name: { color: colors.ink, fontSize: typeSize.cardTitle, fontWeight: typeWeight.extrabold },
   meta: { color: colors.inkSubtle, fontSize: typeSize.hint },

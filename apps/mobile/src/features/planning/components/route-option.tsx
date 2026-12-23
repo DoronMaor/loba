@@ -10,8 +10,8 @@ import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { atlas, colors, radii, spacing, typography } from '@/theme/index';
 import { typeSize, typeWeight } from '@/theme/typography';
 
-export function RouteOption({route,baseline,arriveBy,selected,onSelect}: {
-  route: PreviewRoute; baseline?:number; arriveBy?:boolean; selected?:boolean; onSelect?:()=>void;
+export function RouteOption({route,baseline,arriveBy,onSelect}: {
+  route: PreviewRoute; baseline?:number; arriveBy?:boolean; onSelect?:()=>void;
 }) {
   const {fontScale,width} = useWindowDimensions();
   const stacked = fontScale > 1.25 || width < 350;
@@ -64,13 +64,12 @@ export function RouteOption({route,baseline,arriveBy,selected,onSelect}: {
     {!!transferWarning && <AtlasNote tone="warning">{transferWarning}</AtlasNote>}
   </>;
   return onSelect ? <FeedbackPressable testID={'route-'+route.id} accessibilityRole="button" accessibilityLabel={label}
-    accessibilityHint={t('Show the map and itinerary','הצגת המפה ופירוט המסלול')} accessibilityState={{selected}} onPress={onSelect}
-    style={[styles.row,selected&&styles.selected]}>{content}</FeedbackPressable>
+    accessibilityHint={t('Show the map and itinerary','הצגת המפה ופירוט המסלול')} onPress={onSelect}
+    style={styles.row}>{content}</FeedbackPressable>
     : <View style={styles.row}>{content}</View>;
 }
 const styles=StyleSheet.create({
   row:{borderTopWidth:1,borderColor:atlas.rule,paddingVertical:spacing.md,gap:spacing.xs,backgroundColor:atlas.paper},
-  selected:{backgroundColor:atlas.soft,borderStartColor:atlas.ink,borderStartWidth:3,paddingStart:spacing.sm},
   columns:{flexDirection:'row',alignItems:'flex-start',gap:spacing.sm},
   stack:{gap:spacing.sm}, clock:{width:78},clockStack:{flexDirection:'row',alignItems:'baseline',flexWrap:'wrap',gap:spacing.sm},
   digits:{fontVariant:['tabular-nums'],writingDirection:'ltr'},serviceColumn:{flex:1,minWidth:0,gap:spacing.xs},

@@ -7,8 +7,8 @@ import { createStationPartition } from '../lib/station-source';
 import { markerStyles } from '../lib/marker-styles';
 import { colors } from '@/theme/index';
 import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { StyleSheet, TurboModuleRegistry, View } from 'react-native';
+import type { CameraRef, MapRef, PressEventWithFeatures } from '@maplibre/maplibre-react-native';
+import { StyleSheet, TurboModuleRegistry, View, type NativeSyntheticEvent } from 'react-native';
 import { getNativeThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from '../lib/open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
 import { useDeviceHeading } from '../hooks/use-device-heading';
@@ -52,7 +52,7 @@ const ReaderTargets = memo(function ReaderTargets({library, stops, selected, onS
 }) {
   const {Marker}=library;
   return <>{stops?.filter(s => s.coordinates?.length === 2 && s.coordinates.every(Number.isFinite)).map(stop => {
-    const action = onSelect && !stop.busLine && !stop.guidance ? () => onSelect(stop.id) : undefined;
+    const action = onSelect && (stop.selectable || (!stop.busLine && !stop.guidance)) ? () => onSelect(stop.id) : undefined;
     return <Marker key={stop.id} lngLat={stop.coordinates} onPress={action}>
       <View accessible accessibilityRole={action ? 'button' : 'image'} accessibilityLabel={mapStopLabel(stop)}
         accessibilityState={action ? {selected:selected===stop.id}:undefined} onAccessibilityTap={action}
@@ -78,24 +78,34 @@ const guidanceImages = {
 };
 // One renderer-owned feature collection. Do not create native ViewAnnotations:
 // Android's annotation plugin otherwise lives for the whole retained map lifetime.
-const GuidanceBadges = memo(function GuidanceBadges({library,stops}: {
+const GuidanceBadges = memo(function GuidanceBadges({library,stops,onSelect,onTapHandled}: {
   library:MapLibre; stops:NonNullable<OpenFreeMapProps['stops']>;
+  onSelect?: (id: string) => void; onTapHandled?: () => void;
 }) {
   const {GeoJSONSource,Layer,Images}=library;
   const data = useMemo(():GeoJSON.FeatureCollection<GeoJSON.Point> => ({
     type:'FeatureCollection',
     features:markerStyles(stops).map(({stop,diameter,iconSize,line}) => ({
       type:'Feature', geometry:{type:'Point',coordinates:stop.coordinates},
-      properties:{color:stop.guidance?.color ?? colors.bus, dot:stop.guidance?.icon==='dot',
+      properties:{stopId:stop.selectable ? stop.id : '', color:stop.guidance?.color ?? colors.bus, dot:stop.guidance?.icon==='dot',
         radius:stop.guidance?.icon==='dot'?2.5:stop.busLine?15:(diameter-4)/2,
         icon:stop.guidance && stop.guidance.icon!=='dot'?'loba-'+stop.guidance.icon:'',
         iconScale:iconSize/64, line:stop.busLine || line || '', alongside:!!line && !stop.busLine},
     }))
   }),[stops]);
   if (!data.features.length) return null;
+  const press = onSelect && data.features.some(feature => feature.properties?.stopId)
+    ? (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
+        const stopId = event.nativeEvent.features.find(feature => typeof feature.properties?.stopId === 'string' && feature.properties.stopId)?.properties?.stopId;
+        if (typeof stopId !== 'string') return;
+        event.stopPropagation();
+        onTapHandled?.();
+        onSelect(stopId);
+      }
+    : undefined;
   return <>
     <Images images={guidanceImages}/>
-    <GeoJSONSource id="loba-guidance" data={data}>
+    <GeoJSONSource id="loba-guidance" data={data} onPress={press} hitbox={press ? {top:22,right:22,bottom:22,left:22} : undefined}>
       <Layer id="loba-guidance-disc" type="circle" paint={{'circle-radius':['get','radius'],
         'circle-color':['case',['==',['get','dot'],true],colors.surface,['get','color']],
         'circle-stroke-width':2,'circle-stroke-color':['case',['==',['get','dot'],true],['get','color'],colors.surface],
@@ -145,6 +155,7 @@ function NativeMap({
   route,
   stops,
   selectedStopId,
+  anchor,
   onSelectStop,
   userLocation,
   paused = false,
@@ -165,6 +176,32 @@ function NativeMap({
   const suspended = paused || backgrounded;
   const initialView = useRef({center,zoom}).current;
   const camera = useRef<CameraRef>(null);
+  const map = useRef<MapRef>(null);
+  const projectAnchor = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    if (!anchor || status || suspended || failed) return;
+    const { coordinates, onProject } = anchor;
+    let active = true;
+    let pending = false;
+    let queued = false;
+    function project() {
+      const view = map.current;
+      if (!active || !view) return;
+      if (pending) { queued = true; return; }
+      pending = true;
+      void view.project(coordinates).then(point => {
+        if (active) onProject(point);
+      }).catch(() => {
+        // The native view can be detached while a projection is in flight.
+      }).finally(() => {
+        pending = false;
+        if (queued && active) { queued = false; project(); }
+      });
+    }
+    projectAnchor.current = project;
+    project();
+    return () => { active = false; projectAnchor.current = undefined; };
+  }, [anchor, status, suspended, failed]);
   const pickerReady = useRef(false);
   const pickerPending = useRef(false);
   const pickerPoint = useRef(center);
@@ -215,6 +252,7 @@ function NativeMap({
   return (
     <>
       {mapStyle && <Map
+        ref={map}
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
         contentInset={contentInset}
@@ -232,11 +270,14 @@ function NativeMap({
           onPickerCenter?.();
           if (event.nativeEvent.userInteraction) onExplore?.();
         }}
+        onRegionIsChanging={anchor ? () => projectAnchor.current?.() : undefined}
         onRegionDidChange={event => {
+          projectAnchor.current?.();
           pickerPoint.current = event.nativeEvent.center;
           if (suspended) { pickerPending.current = true; return; }
           if (pickerReady.current) onPickerCenter?.(pickerPoint.current);
         }}
+        onLayout={anchor ? () => projectAnchor.current?.() : undefined}
         onDidFinishLoadingMap={() => {
           setStatus(''); pickerReady.current = true;
           if (suspended) pickerPending.current = true; else onPickerCenter?.(pickerPoint.current);
@@ -248,7 +289,8 @@ function NativeMap({
         <ItineraryOverlay library={library} route={route} />
         <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader} onSelect={interactive && !suspended ? onSelectStop : undefined}
           onExpand={interactive && !suspended ? expandCluster : undefined} onTapHandled={markStationTap} />
-        <GuidanceBadges library={library} stops={partition.markers}/>
+        <GuidanceBadges library={library} stops={partition.markers} onSelect={interactive && !suspended ? onSelectStop : undefined}
+          onTapHandled={markStationTap}/>
         {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onSelect={interactive ? onSelectStop : undefined}/>}
         {Array.isArray(userLocation) && userLocation.length === 2 && (
           <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading && !backgrounded} />

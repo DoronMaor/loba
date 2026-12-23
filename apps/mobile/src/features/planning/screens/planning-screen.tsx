@@ -4,7 +4,7 @@ import { retainPin, validPoint, type Point } from '@/lib/geo/map-pins';
 import { useInputTypeface } from '@/components/ui/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { type SavedPlaces, type SavedPlaceSlot } from '@/services/places/saved-place-store';
-import { SelectionOption } from '@/components/ui/selection-option';
+import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { atlas, buttons, colors, radii, spacing, typography } from '@/theme/index';
 import { AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { TimeForm } from '../components/trip-time-picker';
@@ -472,13 +472,13 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
               <Text style={styles.actionText}>{t('Choose on map','בחירה במפה')}</Text>
             </FeedbackPressable>
             {hasQuery && (
-              <View style={styles.filters}>
+              <SelectionGroup value={filter} style={styles.filters}>
                 {filters.map((item) => (
-                  <SelectionOption key={item} selected={filter === item} onPress={() => setFilter(item)} style={styles.chip}>
+                  <SelectionOption key={item} optionKey={item} selected={filter === item} onPress={() => setFilter(item)} style={styles.chip}>
                     {(color) => <Text style={[styles.muted, { color }]}>{t(item,{All:'הכול',Places:'מקומות',Addresses:'כתובות',Stations:'תחנות'}[item])}</Text>}
                   </SelectionOption>
                 ))}
-              </View>
+              </SelectionGroup>
             )}
             <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.sectionTitle}>
               {loading ? t('Searching…','בחיפוש…') : error ? t('Search unavailable','החיפוש אינו זמין') : hasQuery ? t(`${matching.length} matching ${matching.length === 1 ? 'place' : 'places'}`,`תוצאות מתאימות: ${matching.length}`) : t('Suggested places','מקומות מוצעים')}

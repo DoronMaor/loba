@@ -10,13 +10,20 @@ export type MapStop = {
   coordinates: [number, number];
   busLine?: string;
   stationMode?: TransportMode;
+  selectable?: boolean;
   guidance?: { icon: 'walk' | 'swap' | 'car' | 'pin' | 'bus' | 'train' | 'lightRail' | 'check' | 'home' | 'work' | 'flag' | 'dot'; label: string; color: string };
 };
 
-export function mapStopLabel({ name, guidance, busLine, stationMode }: MapStop) {
+export function mapStopLabel({ name, guidance, busLine, stationMode, selectable }: MapStop) {
+  if (selectable && guidance) return guidance.label;
   if (guidance || busLine) return name;
   return stationMode ? `${transportLabels[stationMode]} stop · ${name}` : `Stop near ${name}`;
 }
+
+export type MapAnchor = {
+  coordinates: [number, number];
+  onProject: (point: [number, number]) => void;
+};
 
 export type OpenFreeMapProps = {
   /** Only use outside a retained, rounded or sheet-transformed native container. */
@@ -31,6 +38,7 @@ export type OpenFreeMapProps = {
   route?: ReturnType<typeof createRouteMapStyle>;
   stops?: readonly MapStop[];
   selectedStopId?: string;
+  anchor?: MapAnchor;
   onSelectStop?: (id: string) => void;
   userLocation?: [number, number];
   showHeading?: boolean;

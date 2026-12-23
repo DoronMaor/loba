@@ -56,7 +56,7 @@ The design chat records 18 screen families, including provisional approval for r
 | Active ride / Zen | Show the current action with minimal distraction. Minimize to map opens the whole journey on Home. Active ride returns to Zen or an unresolved update. |
 | Active ride / live map | On Home, show the active route, relevant vehicle markers, and a compact current action. Active ride returns to Zen and Search stays available. Tapping End ride turns the button red and asks “Are you sure?” A second tap ends the ride. Label sample vehicles and hide them when the feed falls back to scheduled data. |
 | Lines search | Find a service by line and distinguish directions |
-| Line details | Stops, Departures, and Vehicles synchronized with the expandable map |
+| Line details | A fixed, expandable map above a scrolling stop list with departures in each stop row |
 | Station details | Arrivals, Where to?, and Timetable with date and line filters |
 | My Rides | Browse ride history |
 | Profile | Keep preferences focused on meaningful controls |
@@ -99,7 +99,7 @@ Use the [route comparison](design/mockups/route_start.png) and [itinerary](desig
 - Keep the starting point and destination editable. Swapping them retains the time preference. Label sample data near the time control.
 - Offer Leave now, Depart at, and Arrive by. Trip time uses independent vertical wheels for hours (00–23) and minutes (00–59). Both wheels loop in either direction without changing the other wheel or the selected date. Snap values to the highlighted center row and keep hours on the left in both layouts. Apply commits the selection. Accept local times to the minute through the same local minute seven days ahead. Dismissal keeps the previous selection. When no route can meet the deadline, keep the locations visible and let the rider choose a later arrival.
 - Keep duration, departure and arrival, legs, and transfers in the same order on every card. Compare duration with the recommended route only when it is available. Explain a tight connection using the time needed to reach the stop and the scheduled boarding time.
-- Tapping anywhere on a card opens that route. Back immediately restores the comparison and its scroll position.
+- Tapping anywhere on a card gives brief press feedback and opens that route. Back immediately restores the comparison and its scroll position with the standard card styling.
 - Swap rotates the control and fades the endpoint names over 150 ms while the markers stay anchored. Show progress for a new endpoint or time search, then fade the new cards in together over 150 ms. Minute-by-minute refresh keeps the cards in place. Opening a selected itinerary is a native hierarchy push. Do not animate the whole itinerary a second time. Reduced motion applies each state change immediately.
 
 ### Follow a selected route
@@ -113,15 +113,19 @@ Use the [shared itinerary](../apps/mobile/src/features/planning/components/route
 
 Check the [itinerary tests](../apps/mobile/tests/planning/route-itinerary.test.tsx) and [time boundaries](../apps/mobile/tests/lib/time/trip-time.test.ts). On device, verify long Hebrew stop names with Latin line IDs, large text, chronological screen-reader order, and access to the final step above the fixed action.
 
-### Line and vehicle stops
+### Line Details
 
-Use the journey map renderer and route fitting for the line, selected segment and vehicle timeline. In the Stops tab and vehicle timeline, tapping a stop highlights its marker and expands up to four upcoming times for that line and direction. Tap again to collapse. Keep times in chronological order. Pair green Live and gray Scheduled styling with text and identify sample predictions. Offer Station details and Timetable from the expanded row’s side menu. Preserve the chosen direction and stop. [Stop and map checks](../apps/mobile/tests/transit/line-stops.test.tsx)
+Use the journey map renderer and route fitting for the line and selected segment. Tapping a stop highlights its marker and expands up to four upcoming times for that line and direction. Tap again to collapse. Keep times in chronological order. Pair green Live and gray Scheduled styling with text and identify sample predictions. For catalog stops, the expanded row’s side menu opens Station details or the line-filtered station timetable. [Stop and map checks](../apps/mobile/tests/transit/line-stops.test.tsx)
+
+Start Line Details with an edge-to-edge map and overlay Back and Favorite in its safe area. Keep the map fixed while the light summary and stop list scroll below it. Stack Expand and Fit route at the lower trailing edge with localized accessibility labels. Tapping a map stop expands and scrolls to the corresponding row. Clear the selected stop when switching directions. Show My location only while a recent, precise fix is available under existing foreground permission.
+
+Tapping a vehicle marker opens a dismissible callout anchored to its position. Move the callout with the marker as the camera pans or zooms. Keep it inside the visible map and hide it while the marker is offscreen. Show direction, next stop, delay status and speed. The current line catalog supplies simulated observations without GPS coordinates, so place a simulated marker between the previous and next known stops, or at the next stop if it is the first stop. Label simulated vehicle details and marker accessibility names. The old vehicle link redirects to Line Details and opens the matching card when available.
 
 ### Line details from an itinerary
 
 Show the entire ordered line and keep the selected segment visible in context. Use the same boarding and exit indices for the map and stop timeline. Keep stops outside the ride readable in a quieter color. Label the two boundaries “Board here” and “Get off here” with the planned times. Place transfer instructions immediately after the exit. Announce whether each stop is before, on, or after the ride.
 
-The [planned sample patterns](../apps/mobile/src/services/planning/planning.ts) and the standalone line browser use different service areas. Keep them separate even when line numbers match. Standalone browsing retains [Stops](design/mockups/line_details_stops.png), [Departures](design/mockups/line_details_departures.png), and [Vehicles](design/mockups/line_details_vehicles.png). Verify both exits on line 51 with the [line ride tests](../apps/mobile/tests/planning/line-ride.test.tsx).
+The [planned sample patterns](../apps/mobile/src/services/planning/planning.ts) and the standalone line browser use different service areas. Keep them separate even when line numbers match. Verify both exits on line 51 with the [line ride tests](../apps/mobile/tests/planning/line-ride.test.tsx).
 
 ### Active ride
 
@@ -140,13 +144,19 @@ For each family, link the approved variant and record the navigation entry, inte
 
 ## Horizontal selections
 
-Use the shared `SelectionOption` for horizontal tabs, filters and choices, including departure stops, dates and place shortcuts. Give the selected option a charcoal fill (`dark`) with a white label or glyph. Unselected choices are neutral with dark labels. On selection, apply the fill immediately and expand it slightly into place over 150 ms. Preserve tap feedback, accessible selected and disabled states, visual order and touch targets. With reduced motion, update the fill and label immediately without animation.
+Use the shared `SelectionOption` for horizontal tabs, filters and choices, including departure stops, dates and place shortcuts. Give the selected option a charcoal fill (`dark`) with a white label or glyph. Unselected choices are neutral with dark labels. In a single-selection group, slide and resize one fill from the previous option to the new option over 170 ms, using the measured positions in both layout directions. Independent selections expand in place. Preserve tap feedback, accessible selected and disabled states, visual order and touch targets. With reduced motion, update the fill and label immediately.
 
-This treatment does not replace green recommendations and primary actions, transit colors and route cards, map or itinerary focus, progress cues, switches, or time-wheel selection bands.
+Trip Time uses the same sliding transition for the white Depart at and Arrive by selector. Green primary actions, transit colors, map and itinerary focus, progress cues, switches, and time-wheel selection bands keep their own treatments.
 
 ## Map navigation
 
+Profile and Search use icons with localized accessibility labels. Keep the visible New Ride label alongside the plus. Center the animated green highlight on the selected control in both layout directions, with New Ride highlighted on Home.
+
 Search and Profile slide in as full-screen destinations above the retained Home map. One floating bar stays above the screen stack while the green highlight moves to the active destination. When the bar first appears, use a subtle 10px upward fade over 240ms with a standard ease-out and no overshoot; skip this entrance when reduced motion is enabled. Home holds its camera while these panels are open and keeps the floating navigation available. Switching destinations replaces the current screen so Back returns to Home. New Ride returns to Home and opens its existing sheet. Respect reduced motion.
+
+## Home station preview
+
+Show the station header and a single short skeleton line while the departure board loads. Keep the bottom edge anchored above the Home navigation as the card resizes over 170 ms and the result fades in over 140 ms. Show the localized empty or unavailable message where applicable. Reduced motion keeps the loading line still and applies the result immediately.
 
 ## Motion and press feedback
 

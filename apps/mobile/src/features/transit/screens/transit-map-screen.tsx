@@ -1,7 +1,7 @@
 import { AtlasSheet, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { playHaptic } from '@/components/ui/selection-feedback';
 import { typeSize, typeWeight } from '@/theme/typography';
-import { SelectionOption } from '@/components/ui/selection-option';
+import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { atlas, buttons, colors, radii } from '@/theme/index';
 import type { MapStop } from '@/features/home/lib/open-free-map-config';
 import type { ReactNode } from 'react';
@@ -37,15 +37,15 @@ export function TransitMapScreen({ children, station, favorite, onFavorite, kind
 }
 
 export function TransitTabs<T extends string>({ labels, value, select }: { labels: readonly T[]; value: T; select: (value: T) => void }) {
-  const localized: Record<string,string> = { Arrivals:t('Arrivals','הגעות'), Timetable:t('Timetable','לוח זמנים'), Stops:t('Stops','תחנות'), Departures:t('Departures','יציאות'), Vehicles:t('Vehicles','כלי רכב') };
+  const localized: Record<string,string> = { Arrivals:t('Arrivals','הגעות'), Timetable:t('Timetable','לוח זמנים'), Stops:t('Stops','תחנות'), Departures:t('Departures','יציאות') };
   return (
-    <View accessibilityRole="tablist" style={styles.tabs}>
+    <SelectionGroup value={value} accessibilityRole="tablist" style={styles.tabs}>
       {labels.map((label) => (
-        <SelectionOption key={label} accessibilityRole="tab" selected={value === label} onPress={() => { if (value !== label) { playHaptic('selection'); select(label); } }} style={styles.tab}>
+        <SelectionOption key={label} optionKey={label} accessibilityRole="tab" selected={value === label} onPress={() => { if (value !== label) { playHaptic('selection'); select(label); } }} style={styles.tab}>
           {(color) => <Text style={[styles.tabText, { color }]}>{localized[label] ?? label}</Text>}
         </SelectionOption>
       ))}
-    </View>
+    </SelectionGroup>
   );
 }
 

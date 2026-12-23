@@ -28,6 +28,10 @@ type HomeRegistry = {
 };
 
 const RegisterHomeNavigation = createContext<HomeRegistry | null>(null);
+const barBorder = 1;
+const barPadding = 5;
+const buttonGap = 4;
+const minimumButtonWidth = 44;
 const barEntrance = FadeInUp.duration(240).easing(Easing.out(Easing.cubic))
   .withInitialValues({ transform: [{translateY: 10}] });
 
@@ -101,7 +105,10 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
   const reduced = useReducedMotion();
   const position = useSharedValue(active === 'search' ? 1 : active === 'profile' ? 0 : 0.5);
   const barWidth = Math.min(420, width - insets.left - insets.right - 32);
-  const slotWidth = (barWidth - 20) / 3.5;
+  const buttonsWidth = barWidth - 2 * (barBorder + barPadding + buttonGap);
+  const sideWidth = Math.max(minimumButtonWidth, buttonsWidth / 3.5);
+  const primaryWidth = Math.max(minimumButtonWidth, buttonsWidth - 2 * sideWidth);
+  const centerDistance = sideWidth / 2 + buttonGap + primaryWidth / 2;
   useEffect(() => {
     const target = active === 'search' ? 1 : active === 'profile' ? 0 : 0.5;
     position.value = reduced === false ? withSpring(target, springConfig) : target;
@@ -110,26 +117,27 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
   const highlight = useAnimatedStyle(() => {
     const progress = position.value;
     const centerWeight = 1 - Math.abs(progress - 0.5) * 2;
-    const width = slotWidth * (1 + 0.5 * centerWeight);
-    const center = slotWidth / 2 + (rtl ? 1 - progress : progress) * (barWidth - 12 - slotWidth);
-    return { width, transform: [{translateX: center - width / 2}] };
+    const width = sideWidth + (primaryWidth - sideWidth) * centerWeight;
+    const offset = (progress - 0.5) * 2 * centerDistance;
+    return { width, transform: [{translateX: rtl ? -offset : offset}] };
   });
   function destinationButton(destination: Destination, label: string) {
     return <FeedbackPressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: active === destination}}
-      style={styles.action}
+      style={[styles.action, {width: sideWidth}]}
       onPress={() => { if (active !== destination) { playHaptic('selection'); onDestination(destination); } }}>
       <Icon name={destination} size={22} color={colors.ink} />
-      <Text maxFontSizeMultiplier={1.25} style={[styles.label, {color: colors.ink}]}>{label}</Text>
     </FeedbackPressable>;
   }
   return (
     <Animated.View entering={reduced === false ? barEntrance : undefined}
       onLayout={({nativeEvent}) => onHeight?.(nativeEvent.layout.height)}
       style={[styles.bar, styles.light, {bottom: Math.max(insets.bottom + 8, 16),
-        maxWidth: barWidth}]}>
-      <Animated.View pointerEvents="none" style={[styles.highlight, highlight]} />
+        width: barWidth}]}>
+      <View pointerEvents="none" style={styles.highlightTrack}>
+        <Animated.View style={[styles.highlight, highlight]} />
+      </View>
       {destinationButton('profile', t('Profile','פרופיל'))}
-      <FeedbackPressable testID="home-new-ride" accessibilityRole="button" accessibilityLabel={t('New ride','נסיעה חדשה')} onPress={onNewRide} style={styles.primary}>
+      <FeedbackPressable testID="home-new-ride" accessibilityRole="button" accessibilityLabel={t('New ride','נסיעה חדשה')} onPress={onNewRide} style={[styles.primary, {width: primaryWidth}]}>
         <Icon name="plus" size={21} strokeWidth={2.1} color={colors.ink} />
         <Text maxFontSizeMultiplier={1.25} style={styles.primaryLabel}>{t('New ride','נסיעה חדשה')}</Text>
       </FeedbackPressable>
@@ -145,13 +153,13 @@ export function MapDestination({ children }: {children: ReactNode}) {
 
 const styles = StyleSheet.create({
   destination: {flex: 1, backgroundColor: colors.bg},
-  bar: {position: 'absolute', alignSelf: 'center', width: '100%', borderWidth: 1, borderRadius: 34,
-    padding: 5, gap: 4, flexDirection: 'row', alignItems: 'center', zIndex: 10, boxShadow: `0px 5px 18px ${colors.shadow}`},
-  light: {backgroundColor: colors.glassSurface, borderColor: colors.glassBorder, borderWidth: 1},
-  highlight: {position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 26, backgroundColor: colors.brandGreen},
-  action: {flex: 1, minWidth: 44, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 25, gap: 2},
-  label: {textAlign: 'center', fontSize: 12, fontWeight: '600'},
-  primary: {flex: 1.5, minWidth: 44, minHeight: 54, paddingHorizontal: 8, borderRadius: 28,
+  bar: {position: 'absolute', alignSelf: 'center', borderWidth: barBorder, borderRadius: 34,
+    padding: barPadding, gap: buttonGap, flexDirection: 'row', alignItems: 'center', zIndex: 10, boxShadow: `0px 5px 18px ${colors.shadow}`},
+  light: {backgroundColor: colors.glassSurface, borderColor: colors.glassBorder},
+  highlightTrack: {...StyleSheet.absoluteFill, top: barPadding, bottom: barPadding, alignItems: 'center'},
+  highlight: {flex: 1, borderRadius: 26, backgroundColor: colors.brandGreen},
+  action: {minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 25},
+  primary: {minHeight: 54, paddingHorizontal: 8, borderRadius: 28,
     flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center'},
   primaryLabel: {flexShrink: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.ink},
 });

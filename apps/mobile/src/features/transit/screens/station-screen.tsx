@@ -6,7 +6,7 @@ import { Screen } from '@/components/ui/screen';
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { useFavorite } from '@/features/profile/hooks/use-rider-profile';
 import { typeSize, typeWeight } from '@/theme/typography';
-import { SelectionOption } from '@/components/ui/selection-option';
+import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { atlas, colors } from '@/theme/index';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -37,12 +37,12 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
         <Text accessibilityLiveRegion="polite" style={styles.dateTitle}>{fullDate.format(dateAt(today, value))}</Text>
         <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next date','התאריך הבא')} onPress={() => { playHaptic('selection'); onSelect(value + 1); }} style={styles.dateArrow}><Text style={styles.arrow}>{forwardChevron()}</Text></FeedbackPressable>
       </View>
-      <View style={styles.week}>
+      <SelectionGroup key={start} value={value} style={styles.week}>
         {Array.from({ length: 7 }, (_, index) => {
           const offset = start + index;
           const date = dateAt(today, offset);
           return (
-            <SelectionOption key={offset} accessibilityLabel={fullDate.format(date)} selected={value === offset} onPress={() => { if (value !== offset) { playHaptic('selection'); onSelect(offset); } }} style={styles.day}>
+            <SelectionOption key={offset} optionKey={offset} accessibilityLabel={fullDate.format(date)} selected={value === offset} onPress={() => { if (value !== offset) { playHaptic('selection'); onSelect(offset); } }} style={styles.day}>
               {(color) => <>
                 <Text style={[styles.dayLabel, { color }]}>{offset === 0 ? t('Today','היום') : weekday.format(date)}</Text>
                 <Text style={[styles.dayNumber, { color }]}>{date.getUTCDate()}</Text>
@@ -50,7 +50,7 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
             </SelectionOption>
           );
         })}
-      </View>
+      </SelectionGroup>
     </View>
   );
 }
@@ -127,13 +127,13 @@ export function StationScreen() {
             {!station.arrivals.length && <Text style={styles.muted}>{t('No upcoming arrivals.','אין הגעות קרובות.')}</Text>}
           </View> : <View style={styles.section}>
             <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />
-            <View style={styles.filters}>
+            <SelectionGroup value={line ?? 'all'} style={styles.filters}>
               {[undefined, ...station.lineIds].map((item) => (
-                <SelectionOption key={item ?? 'all'} selected={item === line} onPress={() => { if (item !== line) { playHaptic('selection'); setLine(item); } }} style={styles.filter}>
+                <SelectionOption key={item ?? 'all'} optionKey={item ?? 'all'} selected={item === line} onPress={() => { if (item !== line) { playHaptic('selection'); setLine(item); } }} style={styles.filter}>
                   {(color) => <Text style={[styles.tabText, { color }]}>{item ?? t('All lines','כל הקווים')}</Text>}
                 </SelectionOption>
               ))}
-            </View>
+            </SelectionGroup>
             {timetable.length ? <Timetable rows={timetable} /> : <Text style={styles.muted}>{opposite ? t('Timetable unavailable for this direction.','אין מידע על לוח הזמנים בכיוון זה.') : t('No scheduled departures for this date and line.','אין יציאות מתוכננות בתאריך ובקו שנבחרו.')}</Text>}
           </View>}
     </TransitMapScreen>

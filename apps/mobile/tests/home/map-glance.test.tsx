@@ -1,7 +1,29 @@
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import {StopPreview} from '@/features/home/components/stop-preview';
+import type {HomeStopPreview} from '@/features/home/api/home-transit';
 import {OpenFreeMapStatus} from '@/features/home/components/open-free-map-status';
 jest.mock('react-native-reanimated',()=>require('../helpers/motion-mock'));
+
+test('the station header stays available while the departure board loads', async () => {
+  const stop: HomeStopPreview = {
+    id: 's', name: 'Central', mode: 'train', number: '7', source: 'scheduled',
+    boardState: 'loading', departures: [],
+  };
+  const actions = { onOpen: jest.fn(), onDismiss: jest.fn() };
+  const preview = await render(<StopPreview stop={stop} {...actions} />);
+  expect(screen.getByRole('header', { name: 'Central' })).toBeVisible();
+  expect(screen.getByLabelText('Loading departures…')).toHaveProp('accessibilityState', { busy: true });
+  expect(screen.queryByText('No upcoming departures')).toBeNull();
+
+  await preview.rerender(<StopPreview {...actions} stop={{
+    ...stop,
+    boardState: undefined,
+    departures: [{ id: 'd', line: '61', destination: 'Jerusalem', minutes: 3, color: 'black' }],
+  }} />);
+  expect(screen.getByRole('header', { name: 'Central' })).toBeVisible();
+  expect(screen.queryByLabelText('Loading departures…')).toBeNull();
+  expect(screen.getByLabelText('Line 61 to Jerusalem, 3 minutes')).toBeVisible();
+});
 test('the stop and its departure can be read with motion preference unresolved',async()=>{
  const open=jest.fn(), dismiss=jest.fn(); await render(<StopPreview stop={{id:'s',name:'תחנת רכבת',mode:'train',number:'7',source:'scheduled',departures:[{id:'d',line:'61',destination:'Jerusalem Yitzhak Navon',minutes:3,color:'black'}]}} onOpen={open} onDismiss={dismiss}/>);
  expect(screen.getByRole('header',{name:'תחנת רכבת'})).toBeVisible();

@@ -1,12 +1,11 @@
 import { Icon } from '@/components/icons/icon';
-import { stopIndexById } from '../lib/stop-index';
 import { atlasCopy as t } from '@/components/ui/fold-atlas';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { transportColors } from '@/services/transit/transport-mode';
 import { useCallback, useMemo, useState } from 'react';
 import { runWhileForeground } from '@/lib/lifecycle/foreground-work';
 import { router, useFocusEffect } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
@@ -35,16 +34,16 @@ function PassingTimes({ lineId, stopId, reverse }: { lineId: string; stopId: str
   return <PassingRows rows={rows} />;
 }
 
-function PassingRows({rows}: {rows: TransitDeparture[]}) {
+function PassingRows({ rows, simulated = true }: { rows: TransitDeparture[]; simulated?: boolean }) {
   return (
     <View style={styles.times}>
-      <Text style={styles.caption}>{t('Next times · Simulated','הזמנים הבאים · הדמיה')}</Text>
+      <Text style={styles.caption}>{simulated ? t('Next times · Simulated','הזמנים הבאים · הדמיה') : t('Scheduled departures','יציאות לפי לוח הזמנים')}</Text>
       <View style={styles.wrap}>
         {rows.map((row) => {
           const estimated = row.status !== 'Scheduled';
           const label = estimated ? t('Estimated','משוער') : t('Scheduled','מתוכנן');
           return (
-            <View key={row.time} accessible accessibilityLabel={`${row.expected}, ${label}, ${t('simulated','הדמיה')}`}
+            <View key={row.time} accessible accessibilityLabel={[row.expected, label, ...(simulated ? [t('simulated','הדמיה')] : [])].join(', ')}
               style={[styles.time, estimated && styles.estimate]}>
               <Text style={[styles.value, estimated && styles.green]}>{row.expected}</Text>
               <Text style={[styles.source, estimated && styles.green]}>{label}</Text>
@@ -59,7 +58,7 @@ function PassingRows({rows}: {rows: TransitDeparture[]}) {
 
 type StopRow = { id: string; name: string; number?: string; minutes?: number; stationId?: string | null };
 
-export function LineStops({ line, stops, selectedId, onSelect, reverse = false, next, onTimetable, highlight, passages }: {
+export function LineStops({ line, stops, selectedId, onSelect, reverse = false, highlight, passages, onLayout, onStopLayout }: {
   line: Line;
   stops: StopRow[];
   highlight?: RideHighlight;
@@ -67,55 +66,53 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
   selectedId?: string;
   onSelect: (id?: string) => void;
   reverse?: boolean;
-  next?: string;
-  onTimetable?: (id: string) => void;
+  onLayout?: (event: LayoutChangeEvent) => void;
+  onStopLayout?: (id: string, y: number) => void;
 }) {
-  const [menu, setMenu] = useState(false);
+  const [menuStop, setMenuStop] = useState<string>();
   const morph = useMorph();
   const color = transportColors[line.mode];
-  const nextIndex = stopIndexById(stops, next);
   return (
-    <View style={styles.list}>
+    <View onLayout={onLayout} style={styles.list}>
       {stops.map((stop, index) => {
         const expanded = stop.id === selectedId;
-        const current = stop.id === next;
+        const menu = stop.id === menuStop;
         const stationId = stop.stationId === undefined ? stop.id : stop.stationId;
         const inRide = highlight && index >= highlight.board && index <= highlight.exit;
         const endpoint = highlight && (index === highlight.board ? t('Board here · ','עלייה כאן · ') + highlight.boardAt : index === highlight.exit ? t('Get off here · ','ירידה כאן · ') + highlight.alightAt : undefined);
-        const detail = endpoint || (next ? current ? t('Next','התחנה הבאה') : index < nextIndex ? t('Passed','התחנה הקודמת') : (stop.minutes == null ? t('On this service','בקו הזה') : stop.minutes + t(' min',' דק׳'))
-          : stop.number ? t('Stop ','תחנה ') + stop.number : inRide ? t('On your ride','במסלול שלך') : t('On this service','בקו הזה'));
+        const detail = endpoint || (stop.number ? t('Stop ','תחנה ') + stop.number : inRide ? t('On your ride','במסלול שלך') : t('On this service','בקו הזה'));
         function openStation(timetable: boolean) {
-          setMenu(false);
-          if (timetable && onTimetable) return onTimetable(stop.id);
+          setMenuStop(undefined);
           if (!stationId) return;
           router.push({ pathname: '/station/[id]', params: { id: stationId, opposite: reverse ? '1' : '0',
             ...(timetable ? { timetable: line.id } : {}) } });
         }
         return (
-          <Animated.View key={stop.id} layout={morph.layout} style={[styles.row, inRide && styles.inRide]}>
+          <Animated.View key={stop.id} layout={morph.layout} style={[styles.row, inRide && styles.inRide]}
+            onLayout={onStopLayout ? event => onStopLayout(stop.id, event.nativeEvent.layout.y) : undefined}>
             <View style={styles.track}>
               {index > 0 && <View style={[styles.before, { backgroundColor: !highlight || index > highlight.board && index <= highlight.exit ? color : colors.border }]} />}
               {index < stops.length - 1 && <View style={[styles.after, { backgroundColor: !highlight || index >= highlight.board && index < highlight.exit ? color : colors.border }]} />}
-              <View style={[styles.node, { borderColor: color }, (current || !!endpoint) && { backgroundColor: color }, !!endpoint && styles.endpoint]} />
+              <View style={[styles.node, { borderColor: color }, !!endpoint && { backgroundColor: color }, !!endpoint && styles.endpoint]} />
             </View>
             <View style={styles.body}>
               <View style={styles.row}>
                 <FeedbackPressable accessibilityRole="button" accessibilityLabel={stop.name + ', ' + detail}
                   accessibilityState={{ expanded }} style={styles.toggle}
-                  onPress={() => { setMenu(false); onSelect(expanded ? undefined : stop.id); }}>
+                  onPress={() => { setMenuStop(undefined); onSelect(expanded ? undefined : stop.id); }}>
                   <View style={styles.body}>
                     <Text style={styles.name}>{stop.name}</Text>
-                    <Text style={[styles.caption, current && styles.green]}>{detail}</Text>
+                    <Text style={styles.caption}>{detail}</Text>
                   </View>
                   {!expanded && <Icon name="chevronDown" size={16} color={colors.inkMuted} />}
                 </FeedbackPressable>
-                {expanded && (!!stationId || !!onTimetable) && <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Options for ','אפשרויות עבור ') + stop.name}
-                  accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={styles.more}>
+                {expanded && !!stationId && <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Options for ','אפשרויות עבור ') + stop.name}
+                  accessibilityState={{ expanded: menu }} onPress={() => setMenuStop(menu ? undefined : stop.id)} style={styles.more}>
                   <Icon name="ellipsis" size={18} color={colors.inkMuted} />
                 </FeedbackPressable>}
               </View>
               {expanded && <Animated.View entering={morph.entering}>
-                {passages ? <PassingRows rows={passages[stop.id] ?? []} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>{t('No station details available for this planned stop.','אין מידע על תחנת המסלול הזו.')}</Text>}
+                {passages ? <PassingRows rows={passages[stop.id] ?? []} simulated={false} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>{t('No station details available for this planned stop.','אין מידע על תחנת המסלול הזו.')}</Text>}
                 {menu && <View style={styles.wrap}>
                   {!!stationId && <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(false)}>
                     <Text style={styles.action}>{t('Station details','פרטי התחנה')}</Text>

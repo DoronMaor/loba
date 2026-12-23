@@ -3,8 +3,9 @@ import { markerStyles } from '../lib/marker-styles';
 import { colors } from '@/theme/index';
 import { iconPaint, iconPaths } from '@/components/icons/icon';
 import { StationSign } from '@/components/transit/station-sign';
+import { AppText } from '@/components/ui/app-text';
 import { mapStopLabel, openFreeMapCenter, openFreeMapZoom } from '../lib/open-free-map-config';
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { OpenFreeMap } from './open-free-map';
@@ -67,9 +68,14 @@ export const IllustratedMap = memo(function IllustratedMap() {
 import type { createRouteMapStyle } from '@/services/transit/route-map';
 import type { MapStop, OpenFreeMapProps } from '../lib/open-free-map-config';
 
-export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, onSelectStop, userLocation, plain = false, transparent = false }:
-  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'onSelectStop' | 'userLocation'> & {plain?: boolean; transparent?: boolean}) {
+export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, anchor, onSelectStop, userLocation, plain = false, transparent = false }:
+  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'anchor' | 'onSelectStop' | 'userLocation'> & {plain?: boolean; transparent?: boolean}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    if (anchor && size.width > 0 && size.height > 0) {
+      anchor.onProject(projectFallback(anchor.coordinates, center, zoom, size.width, size.height));
+    }
+  }, [anchor, center, zoom, size]);
 
   function project([x, y]: number[]) {
     return projectFallback([x, y], center, zoom, size.width, size.height);
@@ -98,7 +104,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
               <Circle key={entry.id} cx={x} cy={y} r={diameter / 2 - 1} fill={colors.surface} stroke={entry.guidance.color} strokeWidth={2} />
             );
             return (
-              <G key={entry.id} transform={`translate(${x} ${y})`} accessible accessibilityLabel={entry.name}>
+              <G key={entry.id} transform={`translate(${x} ${y})`} accessible={!entry.selectable} accessibilityLabel={entry.name}>
                 <Circle r={diameter / 2 - 1} fill={entry.guidance.color} stroke={colors.surface} strokeWidth={2} />
                 <Path transform={`translate(${-iconSize / 2} ${-iconSize / 2}) scale(${iconSize / 32})`} d={iconPaths[entry.guidance.icon]}
                   {...iconPaint(entry.guidance.icon, colors.surface)} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
@@ -111,6 +117,22 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
         <View accessible accessibilityLabel="Your current location" pointerEvents="none"
           style={[fallbackStyles.dot, { left: dot[0] - 9, top: dot[1] - 9 }]} />
       )}
+      {size.width > 0 && size.height > 0 && stops?.map(entry => {
+        if (!entry.selectable) return null;
+        const [x, y] = project(entry.coordinates);
+        if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
+        const selected = selectedStopId === entry.id;
+        return (
+          <Pressable key={entry.id} accessibilityRole={onSelectStop ? 'button' : 'image'} accessibilityLabel={mapStopLabel(entry)}
+            accessibilityState={{ selected }} onPress={onSelectStop ? () => onSelectStop(entry.id) : undefined}
+            style={[fallbackStyles.station, { left: x - 22, top: y - 22 }]}>
+            {entry.busLine && <View style={[fallbackStyles.vehicle, {
+              backgroundColor: entry.guidance?.color ?? colors.bus,
+              borderColor: selected ? colors.dark : colors.surface,
+            }]}><AppText style={fallbackStyles.vehicleLine}>{entry.busLine}</AppText></View>}
+          </Pressable>
+        );
+      })}
       {!route && size.width > 0 && size.height > 0 && stops?.map((entry) => {
         if (!entry.stationMode || entry.guidance) return null;
         const [x, y] = project(entry.coordinates);
@@ -133,6 +155,8 @@ const fallbackStyles = StyleSheet.create({
   dot: { position: 'absolute', width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.white, backgroundColor: colors.brandGreen },
   station: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   selected: { borderColor: colors.ink, borderWidth: 2 },
+  vehicle: { minWidth: 30, paddingHorizontal: 3, paddingVertical: 2, borderRadius: 12, borderWidth: 2, alignItems: 'center' },
+  vehicleLine: { color: colors.surface, fontSize: 11, fontWeight: '700' },
 });
 
 export const HomeMap = memo(function HomeMap({
@@ -147,6 +171,7 @@ export const HomeMap = memo(function HomeMap({
   route,
   stops,
   selectedStopId,
+  anchor,
   onSelectStop,
   userLocation,
   showHeading,
@@ -167,6 +192,7 @@ export const HomeMap = memo(function HomeMap({
   route?: ReturnType<typeof createRouteMapStyle>;
   stops?: readonly MapStop[];
   selectedStopId?: string;
+  anchor?: OpenFreeMapProps['anchor'];
   onSelectStop?: (id: string) => void;
   userLocation?: [number, number];
   showHeading?: boolean;
@@ -189,6 +215,7 @@ export const HomeMap = memo(function HomeMap({
         attribution={attribution}
         stops={stops}
         selectedStopId={selectedStopId}
+        anchor={anchor}
         onSelectStop={onSelectStop}
         userLocation={userLocation}
         showHeading={showHeading}
@@ -197,7 +224,7 @@ export const HomeMap = memo(function HomeMap({
         animateCamera={animateCamera}
         recenterKey={recenterKey}
         onExplore={onExplore}
-        fallback={<MapFallback plain={plainFallback} userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId}
+        fallback={<MapFallback plain={plainFallback} userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId} anchor={anchor}
           onSelectStop={interactive ? onSelectStop : undefined} />}
       />
     </View>

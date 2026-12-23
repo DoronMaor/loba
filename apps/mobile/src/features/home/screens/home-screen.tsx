@@ -395,15 +395,14 @@ export function HomeScreen() {
           </Animated.View>
         )}
         {selectedStop && bottomBarHeight > 0 && (
-          <Animated.View pointerEvents="box-none" entering={morph.entering} exiting={morph.exiting} style={[styles.previewPosition, { bottom: bottom + bottomBarHeight + 24 }]}>
-            <StopPreview
-              stop={selectedStop}
-              onDismiss={() => setSelectedStopId(undefined)}
-              onOpen={() => {
-                router.push({ pathname: '/station/[id]', params: { id: selectedStop.id } });
-              }}
-            />
-          </Animated.View>
+          <StopPreview
+            stop={selectedStop}
+            bottom={bottom + bottomBarHeight + 24}
+            onDismiss={() => setSelectedStopId(undefined)}
+            onOpen={() => {
+              router.push({ pathname: '/station/[id]', params: { id: selectedStop.id } });
+            }}
+          />
         )}
         <HomeNavigation visible={!hasActiveRide && !arrival && !showSplash && !showRideSheet} onHeight={setBottomBarHeight}
           onDestination={destination => open(destination === 'profile' ? 'Profile' : 'Search')} onNewRide={beginRide} />
@@ -491,7 +490,6 @@ const styles = StyleSheet.create({
   feedText: { flexShrink: 1, fontSize: typeSize.hint, fontWeight: typeWeight.semibold, color: colors.ink },
   follow: { backgroundColor: colors.ink },
   recenter: { position: 'absolute' },
-  previewPosition: { position: 'absolute', left: 0, right: 0 },
   bottomBar: { position: 'absolute', alignSelf: 'center', width: '100%', borderWidth: 1, borderRadius: 34, padding: 5, gap: 4,
     flexDirection: 'row', alignItems: 'center', boxShadow: `0px 5px 18px ${colors.shadow}` },
   action: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50, minWidth: 44, gap: 2 },

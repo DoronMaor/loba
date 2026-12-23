@@ -3,7 +3,7 @@ import { savedPlaceSlots, type SavedPlaces, type SavedPlaceSlot } from '@/servic
 import { Icon } from '@/components/icons/icon';
 import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from '../lib/ride-chip-metrics';
 import { ExpandableRideChip } from './expandable-ride-chip';
-import { SelectionOption } from '@/components/ui/selection-option';
+import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { atlas, colors } from '@/theme/index';
 import { fieldLabel, savedLabel } from '../lib/planning-labels';
 import { AtlasAction, atlasCopy as t } from '@/components/ui/fold-atlas';
@@ -43,6 +43,11 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
   iconOnly?: boolean;
 }) {
   const fieldName = fieldLabel(field);
+  const selectedSlots = savedPlaceSlots.filter(slot => {
+    const place = saved?.[slot];
+    return !!place && (activeSlot === slot || selectedId === place.id);
+  });
+  const groupValue = selectedSlots.length === 1 ? selectedSlots[0] : undefined;
 
   const choices = savedPlaceSlots.map((slot) => {
     const label = savedLabel(slot);
@@ -72,7 +77,7 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
       </FeedbackPressable>
     );
     return (
-      <SelectionOption key={slot} testID={targetId} selected={activeSlot === slot || selectedId === place.id}
+      <SelectionOption key={slot} optionKey={selectedSlots.length <= 1 ? slot : undefined} testID={targetId} selected={activeSlot === slot || selectedId === place.id}
         accessibilityLabel={t(`Use ${label} for ${fieldName}: ${place.name}`,`${label} בתור ${fieldName}: ${place.name}`)}
         style={styles.pickerChoice}
 
@@ -85,7 +90,7 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
     );
   });
   // The three form chips must be siblings in a single wrapping and animating row.
-  return iconOnly ? <>{choices}</> : <View style={styles.pickerChoices}>{choices}</View>;
+  return iconOnly ? <>{choices}</> : <SelectionGroup value={groupValue} style={styles.pickerChoices}>{choices}</SelectionGroup>;
 }
 
 const styles = StyleSheet.create({

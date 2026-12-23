@@ -4,7 +4,7 @@ import { AtlasHeading, AtlasAction, atlasCopy as t } from '@/components/ui/fold-
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { useInputTypeface } from '@/components/ui/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
-import { SelectionOption } from '@/components/ui/selection-option';
+import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { modeName } from '@/i18n/transport-copy';
 import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
@@ -90,13 +90,13 @@ export function TransitSearchScreen() {
   return (
     <Screen scroll={false} contentStyle={styles.page}>
       <AtlasHeading eyebrow={t('Network','רשת')} title={t('Search','חיפוש')} detail={t('Find a line or a station.','חיפוש קו או תחנה.')} />
-      <View style={styles.tabs} accessibilityRole="tablist">
+      <SelectionGroup value={kind} style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => (
-            <SelectionOption key={tab.id} accessibilityRole="tab" selected={tab.id === kind} onPress={() => setKind(tab.id)} style={styles.tab}>
+            <SelectionOption key={tab.id} optionKey={tab.id} accessibilityRole="tab" selected={tab.id === kind} onPress={() => setKind(tab.id)} style={styles.tab}>
               {(color) => <Text style={[styles.tabLabel, { color }]}>{tab.id === 'lines' ? t('Lines','קווים') : t('Stations','תחנות')}</Text>}
             </SelectionOption>
           ))}
-        </View>
+        </SelectionGroup>
         <View style={styles.search}>
           <Icon name="search" size={20} color={colors.inkMuted} />
           <TextInput
