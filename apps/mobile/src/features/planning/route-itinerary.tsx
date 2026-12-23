@@ -50,14 +50,14 @@ function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
         <View style={styles.track}><View style={[styles.line, { backgroundColor: color }]} /></View>
         <FeedbackPressable
           accessibilityRole="button"
-          accessibilityLabel={`${service} ${leg.line}, ${leg.minutes} minutes, ${leg.stops} stops. View line details`}
+          accessibilityLabel={t(`${service} ${leg.line}, ${leg.minutes} minutes, ${leg.stops} stops. View line details`, `${service} ${leg.line}, ${leg.minutes} דקות, ${leg.stops} תחנות. הצגת פרטי הקו`)}
           onPress={() => router.push({ pathname: '/lines/[id]', params: {
             id: leg.line, routeId: route.id, legId: leg.legId,
           } })}
           style={styles.service}
         >
           <ServiceBadge mode={leg.kind} line={leg.line} decorative />
-          <Text style={styles.rideTime}>{service} · {leg.minutes} min · {leg.stops} stops</Text>
+          <Text style={styles.rideTime}>{service} · {t(`${leg.minutes} min · ${leg.stops} stops`, `${leg.minutes} דק׳ · ${leg.stops} תחנות`)}</Text>
           <Text style={styles.chevron}>{forwardChevron()}</Text>
         </FeedbackPressable>
       </View>
@@ -97,7 +97,7 @@ export function RouteItinerary({ origin, destination, route }: {
       <View style={styles.card}>
         <AtlasHeading eyebrow={t('Field notes / Itinerary','אטלס / פירוט המסלול')} title={destination} detail={transitDay(route.departure)} />
         <View style={styles.summary}>
-          <Text style={styles.duration}>{route.minutes} min</Text>
+          <Text style={styles.duration}>{t(`${route.minutes} min`, `${route.minutes} דק׳`)}</Text>
           <Text style={styles.arrival}>{t('Arrive ','הגעה ')}{overnight ? transitDay(route.arrival) + t(' at ',' בשעה ') : ''}{route.arrivalAt}</Text>
         </View>
         {tight && <AtlasNote tone="warning">{t(`Allow ${access} min to reach the stop. The ${mode} leaves ${route.nextBusMinutes} min after you start.`,`נדרשות ${access} דק׳ להגעה לתחנה. זמן היציאה המתוכנן הוא ${route.nextBusMinutes} דק׳ מתחילת המסלול.`)}</AtlasNote>}

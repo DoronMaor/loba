@@ -84,3 +84,13 @@ test('expanding and closing the route keeps only one active map renderer', async
   expect(mockActiveMaps.size).toBe(0);
   await view.unmount(); expect(mockActiveMaps.size).toBe(0);
 });
+
+test('Hebrew transit steps explain duration, stop count and line-details action', async () => {
+  const locale = jest.spyOn(require('@/theme/interface-locale'), 'atlasCopy').mockImplementation((...args: unknown[]) => args[1]);
+  try {
+    const {routes} = await listPreviewRoutes('work', {pickupMinutes:0,dropoff:false});
+    await render(<RouteItinerary origin="Home" destination="Work" route={routes[0]} />);
+    expect(screen.getAllByRole('button',{name:/דקות, .* תחנות. הצגת פרטי הקו/}).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/דק׳ · .* תחנות/).length).toBeGreaterThan(0);
+  } finally { locale.mockRestore(); }
+});

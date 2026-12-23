@@ -1,3 +1,4 @@
+import { privateRideRequest } from '@/features/planning/private-ride-params';
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, StyleSheet } from 'react-native';
@@ -5,7 +6,7 @@ import { AppText as Text } from '@/components/app-text';
 import { atlas, colors, spacing, typography } from '@/theme';
 import { getPreviewRoute, readCachedPreviewRoute } from '@/api/planning';
 import { Screen } from '@/components/screen';
-import { atlasCopy as t } from '@/components/fold-atlas';
+import { AtlasAction, atlasCopy as t } from '@/components/fold-atlas';
 import { StartRideButton } from './start-ride-button';
 import { RouteItinerary } from './route-itinerary';
 
@@ -31,17 +32,21 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
   const [preview, setPreview] = useState<Preview>(initialQuote);
   const [loading, setLoading] = useState(Boolean(destinationId && routeId && !initialQuote));
 
+  const [attempt, retry] = useState(0);
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     if (initialQuote) return;
     if (!destinationId || !routeId) { setLoading(false); return; }
     let active = true;
+    setFailed(false);
     setLoading(true);
-    void getPreviewRoute(destinationId, routeId, { origin, pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1' }).then(
+    void getPreviewRoute(destinationId, routeId, { origin, ...privateRideRequest(pickup, dropoff) }).then(
       (result) => { if (active) { setPreview(result); setLoading(false); } },
-      () => { if (active) { setPreview(undefined); setLoading(false); } },
+      () => { if (active) { setPreview(undefined); setFailed(true); setLoading(false); } },
     );
     return () => { active = false; };
-  }, [destinationId, routeId, origin, pickup, dropoff, initialQuote]);
+  }, [destinationId, routeId, origin, pickup, dropoff, initialQuote, attempt]);
 
   return (
     <Screen
@@ -61,7 +66,10 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
       ) : undefined}
     >
       {loading && <ActivityIndicator color={colors.ink} />}
-      {!loading && !preview && <Text style={styles.muted}>This route is unavailable. Return to route options to choose another.</Text>}
+      {!loading && !preview && (failed ? <>
+        <Text accessibilityRole="alert" style={styles.muted}>{t('Could not load this itinerary.', 'לא ניתן לטעון את פרטי המסלול.')}</Text>
+        <AtlasAction secondary label={t('Try again', 'נסו שוב')} onPress={() => retry(n => n + 1)} />
+      </> : <Text style={styles.muted}>{t('This route is unavailable. Return to route options to choose another.', 'המסלול אינו זמין. חזרו לאפשרויות המסלול ובחרו מסלול אחר.')}</Text>)}
 
       {preview && (
         <RouteItinerary origin={preview.trip.origin} destination={preview.trip.destination.name} route={preview.route} />

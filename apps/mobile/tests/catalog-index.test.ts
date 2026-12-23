@@ -5,6 +5,10 @@ test('normalized terms preserve ordering and stable records across search and re
   const records = [{id:'b', name:'Light Rail רכבת קלה'}, {id:'a', name:'BLUE רכבת Light Rail'}];
   const fields = jest.fn((r:typeof records[number]) => [r.name]);
   const index = createCatalogIndex(records, fields);
+  expect(index.byId.get('b')).toBe(records[0]);
+  expect(Array.from(index.byId.values())).toEqual(records);
+  expect(index.search('   ')).toEqual([]);
+  expect(fields).not.toHaveBeenCalled();
   expect(index.search('  LIGHT   רכבת ')).toEqual(records);
   expect(index.search('קלה')[0]).toBe(index.byId.get('b'));
   expect(index.search(' ')).toEqual([]);

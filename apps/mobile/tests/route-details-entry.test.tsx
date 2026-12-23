@@ -1,4 +1,4 @@
-import {act, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import {RouteDetailsScreen} from '@/features/planning/route-details-screen';
 import {getPreviewRoute,readCachedPreviewRoute} from '@/api/planning';
 
@@ -38,4 +38,15 @@ test('a just-fetched quote shows its own Start action immediately without a dupl
   await render(<RouteDetailsScreen/>);
   expect(screen.getByText('Start q')).toBeVisible();
   expect(getPreviewRoute).not.toHaveBeenCalled();
+});
+
+test('a transient itinerary failure can recover the same route without Back', async () => {
+  const quote = {trip:{destination:{id:'d',name:'D'},origin:'O'},route:{id:'q',departure:10}} as Awaited<ReturnType<typeof getPreviewRoute>>;
+  mockParams={destinationId:'d',routeId:'q'};
+  jest.mocked(getPreviewRoute).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(quote);
+  await render(<RouteDetailsScreen/>);
+  const retry = await screen.findByRole('button', {name:'Try again'});
+  expect(screen.queryByText('Start q')).toBeNull();
+  await fireEvent.press(retry);
+  expect(await screen.findByText('Start q')).toBeVisible();
 });

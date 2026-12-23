@@ -1,3 +1,4 @@
+import { privateRideRequest } from '@/features/planning/private-ride-params';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { runWhileForeground } from '@/api/foreground-work';
@@ -91,8 +92,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     const request: RouteRequest = {
       origin: params.origin,
       schedule: params.schedule,
-      pickupMinutes: Number(params.pickup) || 0,
-      dropoff: params.dropoff === '1',
+      ...privateRideRequest(params.pickup, params.dropoff),
     };
     try {
       const result = await journeySessions.start(params.destinationId, params.routeId, request);

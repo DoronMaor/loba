@@ -7,14 +7,20 @@ export function catalogSearchTerm(query: string): string {
 // Rebuild once per catalog revision. Keep source order and identities.
 export function createCatalogIndex<T extends { id: string }>(records: readonly T[], fields: (record: T) => readonly string[]) {
   const byId = new Map(records.map(record => [record.id, record]));
-  const entries = records.map(record => ({ record, text: fields(record).join(' ').toLocaleLowerCase() }));
+  // Directory and recent-item lookups only need IDs. Build text on the first real query.
+  let entries: { record: T; text: string }[] | undefined;
   return {
     byId,
     search(query: string) {
       const filter = catalogSearchTerm(query);
       if (!filter) return [];
       const terms = filter.split(' ');
-      return entries.filter(({ text }) => terms.every(term => text.includes(term))).map(({ record }) => record);
+      entries ??= records.map(record => ({ record, text: fields(record).join(' ').toLocaleLowerCase() }));
+      const matches: T[] = [];
+      for (const { record, text } of entries) {
+        if (terms.every(term => text.includes(term))) matches.push(record);
+      }
+      return matches;
     },
   };
 }

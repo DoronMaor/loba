@@ -1,3 +1,4 @@
+import { privateRideRequest } from '@/features/planning/private-ride-params';
 import { currentMinute, minute, type TripTime } from '@/api/trip-time';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -74,7 +75,7 @@ export function ResultsScreen() {
           setPending(true); setFailed(false);
           lastQuote.current = { key, promise: listPreviewRoutes(requestedDestination, {
             originId, origin, ...locationInputs, schedule: { mode, at },
-            pickupMinutes: Number(pickup) || 0, dropoff: dropoff === '1',
+            ...privateRideRequest(pickup, dropoff),
           }) };
         }
         const quote = lastQuote.current.promise;
