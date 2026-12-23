@@ -17,7 +17,7 @@ import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { modeName } from './transit-copy';
+import { modeName } from '@/theme/transport-copy';
 
 const weekday = new Intl.DateTimeFormat(t('en','he'), { weekday: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat(t('en','he'), { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });

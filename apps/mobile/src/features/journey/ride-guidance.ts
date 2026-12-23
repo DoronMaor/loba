@@ -147,10 +147,15 @@ export function journeyMap(steps: JourneyStep[], current: number, origin: string
 }
 
 export function fitRoute(points: Point[], width: number, height: number) {
-  const x = points.map(([lng]) => lng);
-  const y = points.map(([, lat]) => lat);
-  const min: Point = [Math.min(...x), Math.min(...y)];
-  const max: Point = [Math.max(...x), Math.max(...y)];
+  // Scan once without spreading an unbounded route shape into function arguments.
+  const min: Point = [Infinity, Infinity];
+  const max: Point = [-Infinity, -Infinity];
+  for (const [lng, lat] of points) {
+    min[0] = Math.min(min[0], lng);
+    min[1] = Math.min(min[1], lat);
+    max[0] = Math.max(max[0], lng);
+    max[1] = Math.max(max[1], lat);
+  }
   const center = between(min, max, 0.5);
   return { center, zoom: fittedZoom(max[0] - min[0], max[1] - min[1], center[1], width, height, 16) };
 }

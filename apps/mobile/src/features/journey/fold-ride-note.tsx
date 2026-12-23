@@ -1,3 +1,4 @@
+import { modeName } from '@/theme/transport-copy';
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { AtlasAction, AtlasFact, AtlasHeading, AtlasNote, AtlasRule, atlasCopy as t, isolateTransitValue as iso } from '@/components/fold-atlas';
@@ -8,7 +9,7 @@ import { getConnectionWindow, isTransitLeg, type TransitLeg } from '@/api/connec
 import { atlas } from '@/theme';
 
 function service(leg: TransitLeg) {
-  const mode = leg.kind === 'bus' ? t('bus','אוטובוס') : leg.kind === 'train' ? t('train','רכבת') : t('light rail','רכבת קלה');
+  const mode = modeName(leg.kind).toLowerCase();
   return mode + ' ' + iso(leg.line);
 }
 function BoardingDirection({ leg, changed = false }: { leg: TransitLeg; changed?: boolean }) {

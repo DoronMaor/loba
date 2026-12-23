@@ -22,7 +22,7 @@ import { getLineService } from '@/api/line-service';
 import { useQuery } from '@tanstack/react-query';
 import { TransitTabs } from './transit-map-screen';
 import { Timetable } from './transit-screens';
-import { modeName } from './transit-copy';
+import { modeName } from '@/theme/transport-copy';
 
 const tabs = ['Stops', 'Departures', 'Vehicles'] as const;
 type Tab = (typeof tabs)[number];

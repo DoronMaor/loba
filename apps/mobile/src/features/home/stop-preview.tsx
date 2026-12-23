@@ -6,11 +6,13 @@ import type { HomeStopPreview } from '@/api/home-transit';
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 
-const sourceLabel = {sample: 'Simulated tracking', scheduled: 'Scheduled only', realtime: 'Live tracking'} as const;
+import { atlasCopy as t } from '@/theme/interface-locale';
+const sourceLabel = {sample: ['Sample departures','יציאות לדוגמה'], scheduled: ['Scheduled only','לוח זמנים בלבד'], realtime: ['Live departures','יציאות בזמן אמת']} as const;
 
-export function StopPreview({ stop, onOpen }: {
+export function StopPreview({ stop, onOpen, onDismiss }: {
   stop: HomeStopPreview;
   onOpen: () => void;
+  onDismiss: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -18,20 +20,23 @@ export function StopPreview({ stop, onOpen }: {
         <StationSign mode={stop.mode} size={32} />
         <View style={styles.nameBlock}>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>{stop.name}</Text>
-          <Text style={styles.meta}>Stop #{stop.number} · {sourceLabel[stop.source]}</Text>
+          <Text style={styles.meta}>{t('Stop #','תחנה מס׳ ')}{stop.number} · {t(sourceLabel[stop.source][0],sourceLabel[stop.source][1])}</Text>
         </View>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={`View stop: ${stop.name}`} onPress={onOpen} style={styles.open}>
-          <Text style={styles.openText}>View stop</Text>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t(`View stop: ${stop.name}`, `הצגת תחנה: ${stop.name}`)} onPress={onOpen} style={styles.open}>
+          <Text style={styles.openText}>{t('View stop','הצגת תחנה')}</Text>
+        </FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close station preview','סגירת תצוגת התחנה')} onPress={onDismiss} style={styles.open}>
+          <Text style={styles.openText}>×</Text>
         </FeedbackPressable>
       </View>
-      {!!stop.servingLines?.length && <Text style={styles.meta}>Lines: {stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
+      {!!stop.servingLines?.length && <Text style={styles.meta}>{t('Lines: ','קווים: ')}{stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
       {stop.departures.length ? stop.departures.map((departure) => (
-        <View key={departure.id} accessible accessibilityLabel={`Line ${departure.line} to ${departure.destination}, ${departure.minutes} minutes`} style={styles.departure}>
+        <View key={departure.id} accessible accessibilityLabel={t(`Line ${departure.line} to ${departure.destination}, ${departure.minutes} minutes`, `קו ${departure.line} לכיוון ${departure.destination}, ${departure.minutes} דקות`)} style={styles.departure}>
           <Text style={[styles.line, { color: departure.color }]}>{departure.line}</Text>
           <Text style={styles.destination}>{departure.destination}</Text>
-          <Text style={styles.minutes}>{departure.minutes} min</Text>
+          <Text style={styles.minutes}>{departure.minutes} {t('min','דק׳')}</Text>
         </View>
-      )) : <Text accessibilityLiveRegion="polite" style={styles.meta}>{stop.boardState==='loading'?'Loading departures…':stop.boardState==='unavailable'?'Departures unavailable':'No upcoming departures'}</Text>}
+      )) : <Text accessibilityLiveRegion="polite" style={styles.meta}>{stop.boardState==='loading'?t('Loading departures…','היציאות בטעינה…'):stop.boardState==='unavailable'?t('Departures unavailable','נתוני היציאות אינם זמינים'):t('No upcoming departures','אין יציאות קרובות')}</Text>}
     </View>
   );
 }

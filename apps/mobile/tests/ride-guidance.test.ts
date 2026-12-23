@@ -107,3 +107,13 @@ test('single-stop overview and close boarding focus keep their distinct zoom lim
   expect(fitRoute([point], 390, 380)).toEqual({ center: point, zoom: 16 });
   expect((await sample())('board-bus', 'scheduled').zoom).toBe(17.5);
 });
+
+test('dense line shapes fit the same viewport as their extrema without argument limits', () => {
+  const first: [number, number] = [34.89, 31.95];
+  const interior: [number, number] = [34.85, 32.01];
+  const last: [number, number] = [34.8, 32.08];
+  const dense = Array<[number, number]>(200_000).fill(interior);
+  dense[0] = first;
+  dense[dense.length - 1] = last;
+  expect(fitRoute(dense, 390, 380)).toEqual(fitRoute([first, last], 390, 380));
+});

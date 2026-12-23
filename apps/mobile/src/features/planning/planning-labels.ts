@@ -1,4 +1,3 @@
-import { transportLabels, type TransportMode } from '@/api/transport-mode';
 import type { RouteFare } from '@/api/planning';
 import type { SavedPlaceSlot } from '@/api/saved-place-store';
 import { clock, dayLabel, type TripTime } from '@/api/trip-time';
@@ -19,8 +18,7 @@ const shekels = new Intl.NumberFormat(undefined, {
   minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
 
-const modeHe = {bus:'אוטובוס',train:'רכבת',lightRail:'רכבת קלה'} as const;
-export const modeName = (mode: TransportMode) => t(transportLabels[mode],modeHe[mode]);
+export { modeName } from '@/theme/transport-copy';
 export function routeFare(fare:RouteFare | null | undefined) {
   if (!fare || fare.currency!=='ILS' || !Number.isSafeInteger(fare.amountMinor) || fare.amountMinor<0 ||
       !['sample','estimate','quoted'].includes(fare.basis)) {

@@ -1,3 +1,4 @@
+import { modeName } from '@/theme/transport-copy';
 import { getJourneyPreview, exitGuidance } from '../src/api/journey';
 import { getLineRide } from '../src/api/planning';
 import { transportColors } from '../src/api/transport-mode';
@@ -35,4 +36,10 @@ test.each(examples)('$mode survives search, boarding, ride map and exit guidance
   expect(guidance(rideIndex).markers.find(m => m.id === 'vehicle')?.guidance).toMatchObject({ icon: mode, label: name, color: transportColors[mode] });
   expect(guidance(rideIndex).route?.sources.itinerary.data.features[0].properties).toMatchObject({ kind: mode, color: transportColors[mode] });
   expect(exitGuidance(steps[rideIndex])).toMatchObject({ kind: mode, line, action: 'Get off next' });
+});
+
+test('display names are shared across all rider surfaces in both languages', () => {
+  expect(examples.map(({mode}) => [modeName(mode,false), modeName(mode,true)])).toEqual([
+    ['Bus','אוטובוס'], ['Train','רכבת'], ['Light rail','רכבת קלה'],
+  ]);
 });

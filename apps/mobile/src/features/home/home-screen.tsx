@@ -284,6 +284,7 @@ export function HomeScreen() {
             <StopPreview
               key={selectedStop.id}
               stop={selectedStop}
+              onDismiss={() => setSelectedStopId(undefined)}
               onOpen={() => {
                 router.push({ pathname: '/station/[id]', params: { id: selectedStop.id } });
               }}

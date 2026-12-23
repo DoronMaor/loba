@@ -5,7 +5,7 @@ import { ServiceBadge } from '@/components/service-badge';
 import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
-import { modeName } from './transit-copy';
+import { modeName } from '@/theme/transport-copy';
 import { memo, useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
