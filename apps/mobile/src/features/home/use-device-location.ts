@@ -175,7 +175,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
             if (!current()) return;
             const watch = await watchPositionAsync(idle
               ? { accuracy: Accuracy.Balanced, distanceInterval: 5, timeInterval: 5000 }
-              : { accuracy: Accuracy.High, distanceInterval: 2, timeInterval: 2000 },
+              : { accuracy: Accuracy.High, distanceInterval: 0, timeInterval: 0 },
               fix => {
                 if (!current()) return;
                 if (!approximate && idle && (fix.coords.accuracy == null || fix.coords.accuracy > 35)) {

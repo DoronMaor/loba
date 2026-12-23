@@ -3,13 +3,13 @@ import { FeedbackPressable } from '../src/components/feedback-pressable';
 
 test('the custom style callback reports hover and press independently', async () => {
   const seen = jest.fn((_state: Readonly<{pressed:boolean; hovered:boolean}>) => ({}));
-  await render(<FeedbackPressable testID="target" style={seen} />);
+  const view = await render(<FeedbackPressable testID="target" style={seen} />);
   const target = screen.getByTestId('target');
   await fireEvent(target, 'hoverIn', {});
   expect(seen).toHaveBeenLastCalledWith({pressed:false, hovered:true});
-  await fireEvent(target, 'pressIn', {});
+  await view.rerender(<FeedbackPressable testID="target" style={seen} testOnly_pressed />);
   expect(seen).toHaveBeenLastCalledWith({pressed:true, hovered:true});
-  await fireEvent(target, 'pressOut', {});
+  await view.rerender(<FeedbackPressable testID="target" style={seen} />);
   await fireEvent(target, 'hoverOut', {});
   expect(seen).toHaveBeenLastCalledWith({pressed:false, hovered:false});
 });

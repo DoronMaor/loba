@@ -1,6 +1,5 @@
-import { webDirectionProps } from '@/theme/interface-locale';
-import { projectSnapshot } from './map-snapshot-cache';
-import { layoutMarkers } from './marker-layout';
+import { projectFallback } from './fallback-projection';
+import { markerStyles } from './marker-styles';
 import { colors } from '@/theme';
 import { iconPaint, iconPaths } from '@/components/icon';
 import { StationSign } from '@/components/station-sign';
@@ -73,7 +72,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   function project([x, y]: number[]) {
-    return projectSnapshot([x, y], center, zoom, size.width, size.height);
+    return projectFallback([x, y], center, zoom, size.width, size.height);
   }
   const dot = userLocation && project(userLocation);
   const segments = route?.sources.itinerary.data.features.map(({ properties, geometry }) => ({
@@ -81,7 +80,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
     ...properties,
   })).sort((a,b) => Number(b.muted) - Number(a.muted));
   return (
-    <View {...webDirectionProps('ltr')} testID="map-fallback-frame" pointerEvents="box-none" style={StyleSheet.absoluteFill}
+    <View testID="map-fallback-frame" pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
       {transparent ? null : plain ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]} /> : <IllustratedMap />}
       {(route || stops?.some(stop => stop.guidance)) && size.width > 0 && (
@@ -92,7 +91,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
           {segments?.map(({ d, color, width }, i) => (
             <Path key={i} d={d} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
-          {layoutMarkers(stops, zoom).map(({ stop: entry, diameter, iconSize }) => {
+          {markerStyles(stops).map(({ stop: entry, diameter, iconSize }) => {
             if (!entry.guidance) return null;
             const [x, y] = project(entry.coordinates);
             if (entry.guidance.icon === 'dot') return (
@@ -203,9 +202,4 @@ export const HomeMap = memo(function HomeMap({
       />
     </View>
   );
-}, (before, after) => {
-  // Hold the visible sliver of the map in place, without remounting the renderer.
-  if (before.paused && after.paused) return true;
-  const keys = Object.keys({...before,...after}) as (keyof typeof before)[];
-  return keys.every(key => Object.is(before[key], after[key]));
 });

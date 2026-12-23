@@ -8,10 +8,10 @@ From this directory:
 
 ```powershell
 npm.cmd ci
-npm.cmd run web
+npm.cmd run android
 ```
 
-For Android, start a virtual device in Android Studio or connect a phone with USB debugging, then run `npm.cmd run android`. This compiles and installs the native loba app with MapLibre. Rebuild after adding or changing native dependencies. The iOS simulator requires macOS. Use `npm.cmd run typecheck` to check TypeScript and `npm.cmd run build:web` to export the web bundle.
+For Android, start a virtual device in Android Studio or connect a phone with USB debugging, then run `npm.cmd run android`. This compiles and installs the native loba app with MapLibre. Rebuild after adding or changing native dependencies. The iOS simulator requires macOS. Use `npm.cmd run typecheck` to check TypeScript.
 
 ### Android development build on Windows
 
@@ -44,7 +44,7 @@ After the build finishes, run `subst G: /D` to remove the temporary drive mappin
 
 ### Rebuild the Android launcher icon and splash screen
 
-The launcher, in-app wordmark, and web favicon use the artwork in [assets/branding](assets/branding/). Android shows a system launch screen with the same dark background and centered wordmark as the first frame of the app animation. A native rebuild is required for launcher and system splash changes.
+The launcher and in-app wordmark use the artwork in [assets/branding](assets/branding/). Android shows a system launch screen with the same dark background and centered wordmark as the first frame of the app animation. A native rebuild is required for launcher and system splash changes.
 
 With your USB-debugging-enabled phone connected, run this from the original `apps/mobile` folder. The script uses the existing short-path build copy at `D:\lb` and installs a debug build for the connected device’s ABI. It regenerates the Android project when its config, branding, or dependency lockfile changes.
 
@@ -103,9 +103,9 @@ Complete an example journey to populate My Rides. Ride history and privacy prefe
 
 ## Installed frontend libraries
 
-- New Ride uses Gorhom Bottom Sheet and Gesture Handler on native. The browser preview retains its keyboard-accessible sheet. Reanimated handles the Home stop card reveal.
+- New Ride uses Gorhom Bottom Sheet and Gesture Handler. Reanimated handles the Home stop card reveal.
 - Transit search uses FlashList and TanStack Query. The query functions still use local API fixtures. Selection haptics are enabled on native, and Expo Image loads the bundled My Rides illustration.
-- Route details uses MapLibre with local schematic geometry. WebGL or native map module failures can use the original illustrated preview. Expo Go uses the illustrated preview. Use a native rebuild to load MapLibre after plugin changes.
+- Route details uses MapLibre with local schematic geometry. Native map module failures can use the original illustrated preview. Expo Go uses the illustrated preview. Use a native rebuild to load MapLibre after plugin changes.
 - `npm.cmd test -- --runInBand` runs the Expo Jest and React Native Testing Library component tests. The Maestro flow is in `.maestro/plan-ride.yaml` and uses the development package and bundle ID `com.loba.preview`. With that app installed on an emulator or device, run `maestro test .maestro/plan-ride.yaml`.
 
 See the [frontend standards](../../docs/FRONTEND.md) for the primary documentation and platform verification guidance.

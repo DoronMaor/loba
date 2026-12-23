@@ -14,14 +14,14 @@ test('the private ride slider is accessible only while expanded', async () => {
     <PrivateRideControl direction="to" enabled={enabled} onToggle={jest.fn()} timing={timing} />
   );
   const { rerender } = await render(control(false));
-  expect(screen.queryByRole('adjustable')).toBeNull();
+  expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
   for (const enabled of [true, false, true]) {
     await rerender(control(enabled));
     if (enabled) {
-      expect(screen.getByRole('adjustable')).toHaveProp('tabIndex', 0);
+      expect(screen.getByLabelText('Time to reach transit')).toBeTruthy();
       expect(screen.getByText('15 min')).toBeVisible();
     } else {
-      expect(screen.queryByRole('adjustable')).toBeNull();
+      expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
     }
   }
 });

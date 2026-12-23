@@ -13,7 +13,6 @@ import { BackButton } from '@/components/back-button';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {useQuery} from '@tanstack/react-query';
 import { stationCatalog, getTransitServiceDay, stationTimetable, transitApi } from '@/api/transit';
-import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from './departure-timetable';
@@ -66,7 +65,7 @@ export function StationScreen() {
   const [showAll, setShowAll] = useState(false);
   const [opposite, setOpposite] = useState(direction === '1');
   const [saved, toggleFavorite] = useFavorite('station', id);
-  const query=useQuery({queryKey:['transit','station-board',id,opposite],staleTime:30_000,
+  const query=useQuery({queryKey:['transit','station-board',id,opposite],
     queryFn:async()=>{await stationCatalog.load();return transitApi.getStation(id,opposite) ?? null;}});
   const station=query.data ?? undefined;
   const today = getTransitServiceDay();
@@ -77,11 +76,8 @@ export function StationScreen() {
   if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><BackButton floating={false} fallbackHref="/search" /><Text style={styles.title}>{query.isPending ? t('Loading station…','התחנה בטעינה…') : query.isError ? t('Station unavailable','התחנה לא זמינה') : t('Stop not found','התחנה לא נמצאה')}</Text>{query.isError && <FeedbackPressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={() => void query.refetch()}><Text>{t('Retry','ניסיון חוזר')}</Text></FeedbackPressable>}</View>;
 
   return (
-    <TransitMapScreen center={station.coordinates} kind="stop" favorite={saved} onFavorite={toggleFavorite} map={
-        <View pointerEvents="none" style={styles.mapFocus} accessible accessibilityLabel={t('Map centered on ','מרכז המפה: ') + station.name}>
-          {station.boardingStopNumber && <View style={styles.halo}><View style={styles.stopMarker}><StationSign mode={station.mode} size={34} /></View></View>}
-        </View>
-      }>
+    <TransitMapScreen station={{ id: station.id, name: station.name, coordinates: station.coordinates, stationMode: station.mode }}
+      kind="stop" favorite={saved} onFavorite={toggleFavorite}>
           <View style={styles.headingRow}><Text variant="atlasKicker">{t('Station board','לוח התחנה')}</Text>{station.boardingStopNumber && <Text style={styles.muted}>#{station.boardingStopNumber}</Text>}</View>
           <AtlasHeading title={station.name} detail={station.destinations.filter(item => item.lines.some(id => station.lineIds.includes(id))).map(item => item.name).join(' · ')} />
           <View style={styles.headingRow}>
@@ -127,9 +123,6 @@ export function StationScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mapBg },
   arrow: { color: colors.ink, fontSize: typeSize.display, fontWeight: typeWeight.medium },
-  mapFocus: { height: 160, alignItems: 'center', justifyContent: 'center' },
-  halo: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.halo },
-  stopMarker: { width: 49, height: 49, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: `0px 4px 16px ${colors.shadow}` },
   headingRow: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1, color: colors.ink, fontSize: typeSize.displaySmall, fontWeight: typeWeight.extrabold },
   numberText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.hint },

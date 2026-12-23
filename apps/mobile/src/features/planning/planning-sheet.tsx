@@ -1,117 +1,75 @@
 import { colors } from '@/theme';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from '@/animations/motion-preferences';
-import { FeedbackPressable } from '@/components/feedback-pressable';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import BottomSheet, { BottomSheetBackdrop, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { restingSheetHeight, type PlanningSheetProps } from './planning-sheet-props';
-import { useSheetKeyboard } from './use-sheet-keyboard';
 
-const useNativeDriver = Platform.OS !== 'web';
-const settle = Easing.bezier(0.22, 0.75, 0.24, 1);
-
-export function PlanningSheet(props: PlanningSheetProps) {
-  return props.open === false ? null : <SheetContent {...props} />;
-}
-
-function SheetContent({ height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
-  const reducedMotion = useReducedMotion();
-  const progress = useRef(new Animated.Value(reducedMotion === false ? 0 : 1)).current;
-  const shift = useRef(new Animated.Value(0)).current;
-  const [closing, setClosing] = useState(false);
-  const keyboardScope = useRef<ComponentRef<typeof View>>(null);
+export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
+  const { top } = useSafeAreaInsets();
+  const sheet = useRef<BottomSheet>(null);
   const backAction = useRef<(() => boolean) | null>(null);
-  const dismiss = useCallback(() => setClosing(true), []);
-  const handleBack = useCallback(() => {
-    if (!backAction.current?.()) dismiss();
-    return true;
-  }, [dismiss]);
-  useSheetKeyboard(keyboardScope, handleBack);
   const [expanded, setExpanded] = useState(false);
-  const restingHeight = restingSheetHeight(height);
-  const panelHeight = expanded ? height : restingHeight;
-  const previousLayout = useRef({ height, panelHeight });
-  const slideDistance = closing && expanded ? height : restingHeight;
-
-  useLayoutEffect(() => {
-    const previous = previousLayout.current;
-    previousLayout.current = { height, panelHeight };
-    if (reducedMotion !== false || previous.height !== height) {
-      shift.stopAnimation();
-      shift.setValue(0);
-      return;
+  const snapPoints = useMemo(() => [restingSheetHeight(height), '100%'], [height]);
+  const dismiss = useCallback(() => sheet.current?.close(), []);
+  const handleBack = useCallback(() => {
+    if (!backAction.current?.()) {
+      if (handleOnlyDrag && expanded) setExpanded(false);
+      else dismiss();
     }
-
-    const delta = panelHeight - previous.panelHeight;
-    if (delta === 0) return;
-
-    // Commit the new layout once, then move its top from the prior position.
-    let active = true;
-    let animation: Animated.CompositeAnimation | undefined;
-    shift.stopAnimation((current) => {
-      if (!active) return;
-      shift.setValue(current + delta);
-      animation = Animated.timing(shift, {
-        toValue: 0,
-        duration: expanded ? 240 : 200,
-        easing: settle,
-        useNativeDriver,
-        isInteraction: false,
-      });
-      animation.start();
-    });
-    return () => { active = false; animation?.stop(); };
-  }, [expanded, height, panelHeight, reducedMotion, shift]);
-
-  useEffect(() => {
-    const end = closing ? 0 : 1;
-    if (reducedMotion !== false) {
-      progress.setValue(end);
-      if (closing) onDismiss();
-      return;
-    }
-    const animation = Animated.timing(progress, {
-      toValue: end,
-      duration: closing ? 180 : 240,
-      easing: closing ? Easing.in(Easing.quad) : settle,
-      useNativeDriver,
-      isInteraction: false,
-    });
-    animation.start(({ finished }) => { if (finished && closing) onDismiss(); });
-    return () => animation.stop();
-  }, [closing, onDismiss, progress, reducedMotion]);
+    return true;
+  }, [dismiss, expanded, handleOnlyDrag]);
+  const renderBackdrop = useCallback((props: BottomSheetBackdropProps) => (
+    <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.07} accessible={false}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={dismissLabel} />
+    </BottomSheetBackdrop>
+  ), [dismiss, dismissLabel]);
 
   useFocusEffect(useCallback(() => {
+    if (!open) return;
     const back = BackHandler.addEventListener('hardwareBackPress', handleBack);
     return () => back.remove();
-  }, [handleBack]));
+  }, [handleBack, open]));
 
   return (
-    <View testID="planning-sheet" pointerEvents="box-none" style={styles.overlay} accessibilityViewIsModal onAccessibilityEscape={handleBack}>
-      <Animated.View style={[styles.scrim, { opacity: progress }]} pointerEvents={closing ? 'none' : 'auto'}>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={dismissLabel} style={StyleSheet.absoluteFill} onPress={dismiss} tabIndex={-1} />
-      </Animated.View>
-      <Animated.View
-        pointerEvents={closing ? 'none' : 'auto'}
-        style={[styles.layer, { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [slideDistance, 0] }) }] }]}
+    <View
+      style={styles.overlay}
+      pointerEvents={open ? 'auto' : 'none'}
+      accessibilityViewIsModal={open}
+      accessibilityElementsHidden={!open}
+      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+      onAccessibilityEscape={handleBack}
+    >
+      <BottomSheet
+        ref={sheet}
+        index={open ? (expanded ? 1 : 0) : -1}
+        snapPoints={snapPoints}
+        // Leave the handle below the Android status bar/cutout at the full snap.
+        topInset={handleOnlyDrag ? top : 0}
+        handleStyle={handleOnlyDrag ? styles.dragHandle : undefined}
+        onChange={handleOnlyDrag ? index => { if (index >= 0) setExpanded(index === 1); } : undefined}
+        enableDynamicSizing={false}
+        enablePanDownToClose
+        // Changing this prop remounts BottomSheetContent's entire child tree.
+        // Keep drag on the handle in New Ride; content owns its taps and map pans.
+        enableContentPanningGesture={!handleOnlyDrag}
+        backdropComponent={renderBackdrop}
+        backgroundStyle={styles.background}
+        // Release Home as soon as a New Ride dismissal starts so a tap can reopen it.
+        onAnimate={open && handleOnlyDrag ? (_fromIndex, toIndex) => {
+          if (toIndex === -1) onDismiss();
+        } : undefined}
+        onClose={open && !handleOnlyDrag ? onDismiss : undefined}
       >
-        <Animated.View style={{ transform: [{ translateY: shift }] }}>
-          <View ref={keyboardScope} style={[styles.panel, { height: panelHeight }]}>
-            {!expanded && <View style={styles.handle} />}
-            {children({ dismiss, setExpanded, backAction, nativeSheet: false })}
-          </View>
-          <View pointerEvents="none" style={[styles.extension, { height }]} />
-        </Animated.View>
-      </Animated.View>
+        {children({ dismiss, setExpanded, backAction, nativeSheet: true })}
+      </BottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, zIndex: 6, overflow: 'hidden' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
-  layer: { position: 'absolute', bottom: 0, left: 0, right: 0 },
-  panel: { backgroundColor: colors.bgNeutral, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
-  handle: { marginTop: 10, width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: colors.controlBorder },
-  extension: { position: 'absolute', top: '100%', left: 0, right: 0, backgroundColor: colors.bgNeutral },
+  dragHandle: { minHeight: 48, justifyContent: 'center' },
+  overlay: { ...StyleSheet.absoluteFill, zIndex: 6 },
+  background: { backgroundColor: colors.bgNeutral, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
 });

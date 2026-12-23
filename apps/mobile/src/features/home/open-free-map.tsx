@@ -1,14 +1,14 @@
-import { useMapRenderBudget } from './use-map-render-budget';
+import { useMapSuspended } from './use-map-suspended';
 import type { MapPoint } from './location-motion';
 import { useMapCameraMotion, type CameraMove } from './use-map-camera-motion';
 import { mapStopLabel } from './open-free-map-config';
 import { NativeStationSymbols, useStationScreenReader } from './native-station-symbols';
 import { createStationPartition } from './station-source';
-import { layoutMarkers } from './marker-layout';
+import { markerStyles } from './marker-styles';
 import { colors } from '@/theme';
 import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { StyleSheet, TurboModuleRegistry, View } from 'react-native';
+import { StyleSheet, TurboModuleRegistry, useColorScheme, View } from 'react-native';
 import { getNativeThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from './open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
 import { useDeviceHeading } from './use-device-heading';
@@ -78,20 +78,20 @@ const guidanceImages = {
 };
 // One renderer-owned feature collection. Do not create native ViewAnnotations:
 // Android's annotation plugin otherwise lives for the whole retained map lifetime.
-const GuidanceBadges = memo(function GuidanceBadges({library,stops,zoom}: {
-  library:MapLibre; stops:NonNullable<OpenFreeMapProps['stops']>; zoom:number;
+const GuidanceBadges = memo(function GuidanceBadges({library,stops}: {
+  library:MapLibre; stops:NonNullable<OpenFreeMapProps['stops']>;
 }) {
   const {GeoJSONSource,Layer,Images}=library;
   const data = useMemo(():GeoJSON.FeatureCollection<GeoJSON.Point> => ({
     type:'FeatureCollection',
-    features:layoutMarkers(stops,zoom).map(({stop,diameter,iconSize,line}) => ({
+    features:markerStyles(stops).map(({stop,diameter,iconSize,line}) => ({
       type:'Feature', geometry:{type:'Point',coordinates:stop.coordinates},
       properties:{color:stop.guidance?.color ?? colors.bus, dot:stop.guidance?.icon==='dot',
         radius:stop.guidance?.icon==='dot'?2.5:stop.busLine?15:(diameter-4)/2,
         icon:stop.guidance && stop.guidance.icon!=='dot'?'loba-'+stop.guidance.icon:'',
         iconScale:iconSize/64, line:stop.busLine || line || '', alongside:!!line && !stop.busLine},
     }))
-  }),[stops,zoom]);
+  }),[stops]);
   if (!data.features.length) return null;
   return <>
     <Images images={guidanceImages}/>
@@ -107,17 +107,17 @@ const GuidanceBadges = memo(function GuidanceBadges({library,stops,zoom}: {
         'text-field':['get','line'],'text-size':12,'text-font':['Noto Sans Regular'],
         'text-anchor':['case',['==',['get','alongside'],true],'left','center'],
         'text-offset':['case',['==',['get','alongside'],true],['literal',[1.55,0]],['literal',[0,0]]],
-        'text-allow-overlap':true,'text-ignore-placement':true,
+        'text-allow-overlap':false,
       }} paint={{'text-color':colors.surface,'text-halo-color':['get','color'],'text-halo-width':2}}/>
     </GeoJSONSource>
   </>;
 });
 
 const headingImages = {'loba-heading':require('../../../assets/map/location-heading.png')};
-const LocationMarker = memo(function LocationMarker({library,coordinates,showHeading,paused}: {
-  library:MapLibre; coordinates:MapPoint; showHeading:boolean; paused:boolean;
+const LocationMarker = memo(function LocationMarker({library,coordinates,showHeading}: {
+  library:MapLibre; coordinates:MapPoint; showHeading:boolean;
 }) {
-  const heading=useDeviceHeading(showHeading && !paused);
+  const heading=useDeviceHeading(showHeading);
   const {GeoJSONSource,Layer,Images}=library;
   // MapLibre parses/reindexes a GeoJSON source when data is set. Send one small
   // source update per accepted measurement, never a worklet update per frame.
@@ -158,39 +158,30 @@ function NativeMap({
   onExplore, onPickerCenter,
 }: OpenFreeMapProps & { library: MapLibre; onRetry: () => void }) {
   const { Map, Camera } = library;
+  const darkMode = useColorScheme() === 'dark';
   const [status, setStatus] = useState('Loading map…');
-  const [markerZoom, setMarkerZoom] = useState(zoom);
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
-  const { suspended, fps } = useMapRenderBudget(paused);
+  const backgrounded = useMapSuspended(false);
+  const suspended = paused || backgrounded;
   const initialView = useRef({center,zoom}).current;
   const camera = useRef<CameraRef>(null);
   const pickerReady = useRef(false);
   const pickerPending = useRef(false);
-  const coveredZoom = useRef<number | undefined>(undefined);
   const pickerPoint = useRef(center);
-  const lastMarkerPress = useRef(0);
   useEffect(() => {
     if (suspended) return;
-    if (coveredZoom.current !== undefined) {
-      setMarkerZoom(coveredZoom.current);
-      coveredZoom.current = undefined;
-    }
     if (pickerPending.current && pickerReady.current) {
       pickerPending.current = false; onPickerCenter?.(pickerPoint.current);
     }
   }, [suspended, onPickerCenter]);
-  const handleStopSelect = useCallback((id: string) => {
-    lastMarkerPress.current = Date.now();
-    onSelectStop?.(id);
-  }, [onSelectStop]);
   useEffect(() => {
     let active = true;
-    void getNativeThemedMapStyle().then((style) => {
+    void (darkMode ? Promise.resolve('https://tiles.openfreemap.org/styles/dark') : getNativeThemedMapStyle()).then((style) => {
       if (active) setMapStyle(style);
     });
     return () => { active = false; };
-  }, []);
+  }, [darkMode]);
   const reducedMotion = useReducedMotion();
   const reader = useStationScreenReader();
   const partitionStations = useMemo(createStationPartition, []);
@@ -224,7 +215,6 @@ function NativeMap({
         accessibilityElementsHidden={suspended}
         importantForAccessibility={suspended ? 'no-hide-descendants' : 'auto'}
         androidView={fullScreenSurface ? 'surface' : 'texture'}
-        preferredFramesPerSecond={fps}
         attribution={attribution}
         dragPan={interactive && !suspended}
         touchZoom={interactive && !suspended}
@@ -237,8 +227,7 @@ function NativeMap({
         }}
         onRegionDidChange={event => {
           pickerPoint.current = event.nativeEvent.center;
-          if (suspended) { coveredZoom.current = event.nativeEvent.zoom; pickerPending.current = true; return; }
-          if (partition.markers.length) setMarkerZoom(Math.round(event.nativeEvent.zoom * 2) / 2);
+          if (suspended) { pickerPending.current = true; return; }
           if (pickerReady.current) onPickerCenter?.(pickerPoint.current);
         }}
         onDidFinishLoadingMap={() => {
@@ -246,19 +235,16 @@ function NativeMap({
           if (suspended) pickerPending.current = true; else onPickerCenter?.(pickerPoint.current);
         }}
         onDidFailLoadingMap={() => { pickerReady.current = false; onPickerCenter?.(); setFailed(true); }}
-        onPress={() => {
-          if (suspended || Date.now() - lastMarkerPress.current < 150) return;
-          onPress?.();
-        }}
+        onPress={suspended ? undefined : onPress}
       >
         <Camera ref={camera} initialViewState={initialView} />
         <ItineraryOverlay library={library} route={route} />
-        <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader} onSelect={interactive && !suspended && onSelectStop ? handleStopSelect : undefined}
+        <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader} onSelect={interactive && !suspended ? onSelectStop : undefined}
           onExpand={interactive && !suspended ? expandCluster : undefined} />
-        <GuidanceBadges library={library} stops={partition.markers} zoom={markerZoom}/>
-        {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onSelect={interactive && onSelectStop ? handleStopSelect : undefined}/>}
+        <GuidanceBadges library={library} stops={partition.markers}/>
+        {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onSelect={interactive ? onSelectStop : undefined}/>}
         {Array.isArray(userLocation) && userLocation.length === 2 && (
-          <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading} paused={suspended} />
+          <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading && !backgrounded} />
         )}
       </Map>}
       {/* An opaque sibling covers native SurfaceView as well as TextureView

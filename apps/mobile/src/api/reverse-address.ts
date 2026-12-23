@@ -1,9 +1,8 @@
 import type {Point} from './map-pins';
 import { Platform } from 'react-native';
 
-// Uses the device geocoder only. Web has no system reverse geocoder.
+// Uses the device geocoder only.
 export async function reverseAddress([longitude, latitude]: Point): Promise<string | undefined> {
-  if (Platform.OS === 'web') return;
   const api = await import('expo-location');
   if (Platform.OS === 'android' && !(await api.getForegroundPermissionsAsync()).granted) return;
   const [address] = await api.reverseGeocodeAsync({longitude, latitude});

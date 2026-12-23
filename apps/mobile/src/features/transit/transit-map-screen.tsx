@@ -2,18 +2,18 @@ import { AtlasSheet, atlasCopy as t } from '@/components/fold-atlas';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { atlas, colors } from '@/theme';
+import type { MapStop } from '@/features/home/open-free-map-config';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { FavoriteMapButton } from './map-actions';
-import { StaticMapPreview } from '@/features/home/static-map-preview';
+import { HomeMap } from '@/features/home/home-map';
 
-export function TransitMapScreen({ children, map, center, favorite, onFavorite, kind }: {
+export function TransitMapScreen({ children, station, favorite, onFavorite, kind }: {
   children: ReactNode;
-  map: ReactNode;
-  center: [number, number];
+  station: MapStop;
   favorite: boolean;
   onFavorite: () => void;
   kind: 'line' | 'stop';
@@ -22,11 +22,12 @@ export function TransitMapScreen({ children, map, center, favorite, onFavorite, 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.page, { paddingTop: top + 8, paddingBottom: bottom }]}>
-        <View><StaticMapPreview center={center} />{map}
-        <View pointerEvents="box-none" style={styles.mapHeader}>
-          <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
-          <FavoriteMapButton kind={kind} favorite={favorite} onPress={onFavorite} />
-        </View>
+        <View style={styles.map} accessibilityLabel={'Map of ' + station.name}>
+          <HomeMap center={station.coordinates} stops={[station]} selectedStopId={station.id} />
+          <View pointerEvents="box-none" style={styles.mapHeader}>
+            <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
+            <FavoriteMapButton kind={kind} favorite={favorite} onPress={onFavorite} />
+          </View>
         </View>
         <AtlasSheet style={styles.sheet}>{children}</AtlasSheet>
       </ScrollView>
@@ -50,7 +51,8 @@ export function TransitTabs<T extends string>({ labels, value, select }: { label
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mapBg },
   page: { width: '100%', maxWidth: 520, alignSelf: 'center', flexGrow: 1 },
-  mapHeader: { position:'absolute', top: 4, start: 0, end: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14 },
+  map: { height: 160 },
+  mapHeader: { position: 'absolute', top: 4, start: 0, end: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14 },
   mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${colors.shadow}` },
   sheet: { minHeight: 380, flexGrow: 1, gap: atlas.rowGap },
   tabs: { flexDirection: 'row', padding: 3, gap: 4, borderRadius: 14, backgroundColor: colors.surfaceMuted },

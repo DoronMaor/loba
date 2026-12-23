@@ -14,6 +14,16 @@ jest.mock('expo-router',()=>{const R=require('react');return {
   Stack:Object.assign((props:any)=>{mockStack(props);return R.createElement(R.Fragment,null,props.children);},{Screen:()=>null}),
 };});
 jest.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})}));
+jest.mock('react-native-reanimated', () => require('./motion-mock'));
+jest.mock('expo-haptics', () => ({
+  AndroidHaptics: { Segment_Tick: 'selection', Virtual_Key: 'light', Context_Click: 'warning', Confirm: 'success' },
+  ImpactFeedbackStyle: { Soft: 'soft' },
+  NotificationFeedbackType: { Warning: 'warning', Success: 'success' },
+  performAndroidHapticsAsync: jest.fn(),
+  selectionAsync: jest.fn(),
+  impactAsync: jest.fn(),
+  notificationAsync: jest.fn(),
+}));
 jest.mock('expo-font',()=>({useFonts:()=>mockFonts}));
 jest.mock('expo',()=>({isRunningInExpoGo:()=>true}));
 jest.mock('expo-splash-screen',()=>({preventAutoHideAsync:async()=>{}}));
@@ -23,13 +33,21 @@ jest.mock('@/features/journey/active-journey-context',()=>({ActiveJourneyProvide
 jest.mock('@/api/query-provider',()=>({ApiQueryProvider:({children}:any)=>children}));
 jest.mock('@/animations/motion-preferences',()=>({MotionPreferences:jest.requireActual('@/animations/motion-preferences').MotionPreferences,useReducedMotion:()=>mockMotion}));
 jest.mock('react-native-gesture-handler',()=>({GestureHandlerRootView:({children}:any)=>children}));
-test.each([false,true,null])('all routes inherit a single push/pop policy for reduced motion=%s',async preference=>{
+test.each([false,true,null])('layout owns route motion policy for reduced motion=%s',async preference=>{
   mockMotion=preference;
   const view=await render(<RootLayout/>);
   const props=mockStack.mock.lastCall![0];
   expect(props.screenOptions.animation).toBe(preference===false?'slide_from_right':'none');
-  for(const child of React.Children.toArray(props.children)) if(React.isValidElement<{options?:object}>(child)){
-    expect(child.props.options).not.toHaveProperty('animation');
+  for(const child of React.Children.toArray(props.children)) if(React.isValidElement<{name:string;options?:{animation?:string}}>(child)){
+    const route = child.props.name;
+    if(route === 'search' || route === 'profile') {
+      const direction = route === 'profile'
+        ? I18nManager.isRTL ? 'slide_from_right' : 'slide_from_left'
+        : I18nManager.isRTL ? 'slide_from_left' : 'slide_from_right';
+      expect(child.props.options?.animation).toBe(preference===false ? direction : 'none');
+    } else {
+      expect(child.props.options).not.toHaveProperty('animation');
+    }
   }
   expect(routeAnimation(preference)).toBe(props.screenOptions.animation);
   await view.unmount();

@@ -1,10 +1,18 @@
-const key = 'loba-local-saved-places-v1';
+async function savedPlaceFile() {
+  // Expo FileSystem is already bundled and autolinked. Keep loading optional
+  // so an older preview with no native module can still use session state.
+  const { File, Paths } = await import('expo-file-system');
+  return new File(Paths.document, 'loba-local-saved-places-v1.json');
+}
 
 export const savedPlaceStorage = {
   async read() {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
+    const file = await savedPlaceFile();
+    return file.exists ? file.text() : null;
   },
   async write(value: string) {
-    localStorage.setItem(key, value);
+    const file = await savedPlaceFile();
+    if (!file.exists) file.create();
+    file.write(value);
   },
 };

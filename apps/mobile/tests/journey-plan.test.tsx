@@ -30,7 +30,7 @@ test('swiping previews a step and the banner expands into a selectable itinerary
   const onBrowse = jest.fn();
   await render(<JourneyPlan steps={steps} currentStepIndex={0} onBrowse={onBrowse} />);
   await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
-  await fireEvent.scroll(screen.getByTestId('journey-pager'), { nativeEvent: { contentOffset: { x: 360, y: 0 } } });
+  await fireEvent(screen.getByTestId('journey-pager'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 360, y: 0 } } });
   expect(onBrowse).toHaveBeenLastCalledWith(1);
   await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
   expect(screen.getByText('All steps')).toBeVisible();
@@ -44,14 +44,14 @@ test('Next and Previous ignore old page offsets during a button animation', asyn
   const onBrowse = jest.fn();
   await render(<JourneyPlan steps={steps} currentStepIndex={1} onBrowse={onBrowse} />);
   await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
-  const offset = (x: number) => fireEvent.scroll(screen.getByTestId('journey-pager'), {
+  const offset = (x: number) => fireEvent(screen.getByTestId('journey-pager'), 'momentumScrollEnd', {
     nativeEvent: { contentOffset: { x, y: 0 } },
   });
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-  await offset(390);
+  await fireEvent.scroll(screen.getByTestId('journey-pager'), {nativeEvent:{contentOffset:{x:390,y:0}}});
   await offset(720);
   await fireEvent.press(screen.getByRole('button', { name: 'Previous' }));
-  await offset(680);
+  await fireEvent.scroll(screen.getByTestId('journey-pager'), {nativeEvent:{contentOffset:{x:680,y:0}}});
   await offset(360);
   expect(onBrowse.mock.calls).toEqual([[2], [1]]);
   await offset(0);

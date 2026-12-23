@@ -1,4 +1,4 @@
-import { preserveRecord } from './record-backup.native';
+import { preserveRecord } from './record-backup';
 
 // Load Expo only when a record is used, so older previews still have their session-only fallback.
 export function recoverableStorage(key: string) {

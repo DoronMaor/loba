@@ -2,7 +2,7 @@
 
 - Android 12+: grant approximate-only from a clean install, recenter, background and resume. Home should say “Approximate location” and show an area rather than a precise dot. Switching from precise to approximate must not restore the precise camera cache. Upgrade to precise in Android Settings and return; the dot and responsive tracking should resume. Existing explicit map pins should still open at the selected spot.
 - In the production Android build, open Trip time, at each sheet height flick the hours and minutes wheels slowly and quickly. Confirm dragging inside a wheel changes only that wheel; dragging the handle moves the sheet and buttons remain tappable. Check TalkBack increments and Apply. Jest does not exercise the native gesture recognizer arbitration. Only change gesture ownership if this test reproduces a conflict.
-- Clean-install the release APK; confirm Inter and IBM Plex Sans Hebrew at all used weights and that saved places, ride history and favorites survive restart. Font and filesystem packages were already locked and are now direct dependencies without a version or native config change. Native font embedding may be evaluated on the next planned APK cycle; keep the web loader and compare cold-start and glyph/weight behavior first.
+- Clean-install the release APK; confirm Inter and IBM Plex Sans Hebrew at all used weights and that saved places, ride history and favorites survive restart. Font and filesystem packages were already locked and are now direct dependencies without a version or native config change. Native font embedding may be evaluated on the next planned APK cycle; keep the current font loader and compare cold-start and glyph/weight behavior first.
 
 ## Android map performance: one reproducible A/B run
 
@@ -19,11 +19,15 @@ Jest counts work the app requests. A native map view, GPU frame, tile-cache hit 
 From `apps/mobile`, run:
 
 ```sh
-npm test -- --runInBand --runTestsByPath tests/map-operation-counts.test.tsx tests/station-source-perf.test.tsx tests/map-render-budget.test.tsx tests/basemap-detail.test.ts tests/map-snapshot-cache.test.ts tests/static-map-preview.test.tsx tests/route-itinerary.test.tsx
+npm test -- --runInBand --runTestsByPath tests/map-operation-counts.test.tsx tests/station-source-perf.test.tsx tests/map-render-budget.test.tsx tests/basemap-detail.test.ts tests/location-motion.test.tsx tests/line-stops.test.tsx tests/route-itinerary.test.tsx
 ```
 
 - On the same 1,200-station native-map fixture, revision `7fd59fc` mounted 1,200 projected React Native marker views; the optimized normal-vision path mounts zero, with one GeoJSON station source containing all 1,200 points. This is a **React component/object count**, not a count of actual GPU draws. With a screen reader enabled, individual station accessibility nodes are intentional.
 - The station source must retain identity through 60 independent vehicle position changes. A changed station coordinate must invalidate it.
-- Check the visible/covered FPS ceilings and ignored covered camera events independently of real native frame throughput.
-- Repeated identical previews should share a snapshot request and keep route data/markers as independently updatable overlays. A cache hit after the first capture should not mount or capture a fresh live inline map.
-- Source geometry, zoom-layer eligibility, capture counts and React mount counts are CI-safe gates. Do not use CI elapsed time as a release battery or GPU benchmark.
+- Verify MapLibre controls frame pacing and covered maps ignore interactions. Measure native throughput on a physical device.
+- Verify inline MapLibre previews pan and zoom. Expand and close a route and check that only one route map is mounted at a time. Check the illustrated fallback offline.
+- Source geometry, zoom-layer eligibility, and React mount counts are CI-safe gates. Do not use CI elapsed time as a release battery or GPU benchmark.
+
+## Native-only verification (2026-12-23)
+
+From `apps/mobile`, `npm.cmd run typecheck` passed and `npm.cmd test -- --runInBand --forceExit` passed 54 suites and 215 tests. `npx.cmd expo export --platform android --platform ios --output-dir "$env:TEMP\loba-native-export"` bundled both platforms. Device installation and hardware accessibility checks remain untested.

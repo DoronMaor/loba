@@ -13,7 +13,7 @@ import { colors } from '@/theme';
 import { buildJourneySteps, type JourneyStep } from '@/api/journey';
 import { HomeMap, MapFallback } from '@/features/home/home-map';
 import { journeyMap } from '@/features/journey/ride-guidance';
-import { StaticMapPreview } from '@/features/home/static-map-preview';
+import { routeMapCenter, routeMapZoom } from '@/api/route-map';
 
 export function JourneyMapPreview({ route, origin, destination }: {
   route: PreviewRoute;
@@ -39,14 +39,12 @@ export function JourneyMapPreview({ route, origin, destination }: {
       <View accessibilityElementsHidden={expanded} importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'} testID="inline-route-map-frame" style={StyleSheet.absoluteFill} onLayout={({ nativeEvent: { layout: { width, height } } }) => {
         if (width && height && (width !== size?.width || height !== size.height)) setSize({ width, height });
       }}>
-        {map && <StaticMapPreview active={!expanded} center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />}
+        {map && !expanded && <HomeMap center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />}
         <Pressable ref={opener} accessibilityRole="button" accessibilityLabel={t('Expand route map','הגדלת מפת המסלול')}
           onPress={() => setExpanded(true)} style={({pressed}) => [styles.expand, pressed && {opacity:0.8}]}>
           <View style={styles.circle}><Icon name="expand" size={22} /></View>
         </Pressable>
       </View>
-      {/* Keep the lightweight host mounted for the native dismiss transition. The
-          expensive body mounts only while the host presents; the inline image needs no live renderer. */}
       <Modal visible={expanded} presentationStyle="fullScreen"
         animationType={reducedMotion === false ? 'slide' : 'none'}
         onDismiss={Platform.OS === 'ios' ? restoreFocus : undefined} onRequestClose={close} statusBarTranslucent>
@@ -94,14 +92,13 @@ function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mapBg },
-  expand: { ...StyleSheet.absoluteFill, bottom: 24, alignItems: 'flex-end', padding: 10 },
+  expand: { position: 'absolute', top: 10, end: 10 },
   banner: { position: 'absolute', alignSelf: 'center', maxWidth: 480, marginHorizontal: 'auto' },
   actions: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   circle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.surface, boxShadow: `0px 4px 14px ${colors.shadow}` },
 });
 
-/** Standalone entry only. Home's sheet keeps its existing renderer. */
-export function RouteMapPreview({center,zoom}: {center:[number,number]; zoom:number}) {
-  return <StaticMapPreview center={center} zoom={zoom}/>;
+export function RouteMapPreview({center = routeMapCenter, zoom = routeMapZoom}: {center?: [number,number]; zoom?: number} = {}) {
+  return <HomeMap center={center} zoom={zoom} />;
 }

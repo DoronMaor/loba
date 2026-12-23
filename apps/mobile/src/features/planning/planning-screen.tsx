@@ -46,9 +46,9 @@ type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
 
 
-export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: {
+export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: {
   picker?: { field: 'origin' | 'destination'; selectedId?: string; otherEndpoint?: EndpointIdentity; onChoose: (place: Place) => void; onBack: () => void };
-  inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
+  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
   const { top, bottom } = useSafeAreaInsets();
   const [schedule,setSchedule] = useState<TripTime>();
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
@@ -57,14 +57,15 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [sessionOnly, setSessionOnly] = useState<Place>();
   const heading = useRef<React.ComponentRef<typeof View>>(null);
   const requestedHeadingFocus = useRef(false);
-  function focusNewRideHeading() {
-    if (!nativeSheet || requestedHeadingFocus.current) return;
+  const focusNewRideHeading = useCallback(() => {
+    if (!sheetVisible || !nativeSheet || requestedHeadingFocus.current) return;
     requestedHeadingFocus.current = true;
     const target = heading.current;
     void AccessibilityInfo.isScreenReaderEnabled().then(enabled => {
       if (enabled && target && heading.current === target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
     }).catch(() => {});
-  }
+  }, [nativeSheet, sheetVisible]);
+  useEffect(focusNewRideHeading, [focusNewRideHeading]);
   const submitting = useRef(false);
   const [openingResults, setOpeningResults] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);

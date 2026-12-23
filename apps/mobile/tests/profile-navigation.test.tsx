@@ -9,7 +9,8 @@ import RideHistory from '../src/app/rides';
 const mockRefocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn() },
-  useFocusEffect: (fn: () => void | (() => void)) => require('react').useEffect(() => {
+  useLocalSearchParams: () => ({}),
+  useIsFocused: () => true, useFocusEffect: (fn: () => void | (() => void)) => require('react').useEffect(() => {
     mockRefocus.add(fn); const cleanup = fn();
     return () => { mockRefocus.delete(fn); cleanup?.(); };
   }, [fn]),
@@ -24,7 +25,7 @@ jest.mock('../src/features/home/home-map', () => ({ HomeMap: (props: Parameters<
 jest.mock('../src/features/home/use-device-location', () => ({ useDeviceLocation: () => mockPoint, useLocationIntent: () => jest.fn(), useLocationStatus: () => ({status:mockStatus, cameraHint:mockCamera, retry:jest.fn()}) }));
 let mockRide: object = { status: 'idle' };
 jest.mock('../src/features/journey/active-journey-context', () => ({ useActiveJourney: () => mockRide }));
-jest.mock('../src/features/planning/new-ride-sheet', () => ({ NewRideSheet: ({onDismiss}:{onDismiss:()=>void}) => require('react').createElement(require('react-native').Text,{onPress:onDismiss},'Close test sheet') }));
+jest.mock('../src/features/planning/new-ride-sheet', () => ({ NewRideSheet: ({open,onDismiss}:{open:boolean;onDismiss:()=>void}) => open ? require('react').createElement(require('react-native').Text,{onPress:onDismiss},'Close test sheet') : null }));
 jest.mock('../src/components/brand/wordmark', () => ({ BrandBadge: () => null, Wordmark: () => null }));
 jest.mock('../src/animations/splash/splash', () => ({ Splash: ({ onFinish }: { onFinish: () => void }) => {
   require('react').useEffect(onFinish, [onFinish]); return null;
@@ -45,7 +46,10 @@ test('Home has one Profile action; Profile opens history and Back falls back to 
   await fireEvent.press(screen.getByText('My rides'));
   expect(router.push).toHaveBeenLastCalledWith('/rides');
   await profile.unmount();
-  await render(<RideHistory />);
+  const history = jest.spyOn(require('../src/api/journey-sessions').journeySessions, 'listHistory').mockResolvedValueOnce([]);
+  await render(<RideHistory />, {wrapper: ApiQueryProvider});
+  expect(await screen.findByText(/No completed rides yet/)).toBeVisible();
+  history.mockRestore();
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(router.replace).toHaveBeenLastCalledWith('/profile');
 });
@@ -83,17 +87,18 @@ test('privacy stays disabled until initial load and does not report failed opt-i
   let resolve!: (value: unknown) => void;
   const read = jest.spyOn(profileApi,'getProfile').mockImplementationOnce(() => new Promise(r => { resolve = r; }));
   const write = jest.spyOn(profileApi,'setLearning').mockRejectedValueOnce(new Error('offline'));
-  await render(<PrivacyScreen />);
+  await render(<PrivacyScreen />, { wrapper: ApiQueryProvider });
   expect(screen.getByLabelText('Personalized learning')).toBeDisabled();
   await act(async () => resolve({favoriteLines:[],favoriteStations:[],learning:false,walkingPace:null}));
+  await screen.findByText('Disabled');
   await fireEvent(screen.getByLabelText('Personalized learning'),'valueChange',true);
   expect(screen.getByText('Disabled')).toBeTruthy();
-  const failedRow=screen.getByText(/Could not save changes/);
+  const failedRow=await screen.findByText(/Could not save changes/);
   expect(failedRow).toHaveStyle({color:require('@/theme').colors.surface});
   write.mockResolvedValueOnce({favoriteLines:[],favoriteStations:[],learning:true,walkingPace:null});
   await fireEvent.press(failedRow);
   expect(write).toHaveBeenCalledTimes(2);
-  expect(screen.getByText('Enabled')).toBeTruthy();
+  expect(await screen.findByText('Enabled')).toBeTruthy();
   expect(screen.getByText(/does not learn your walking pace/)).toBeVisible();
   read.mockRestore(); write.mockRestore();
 });
@@ -143,7 +148,7 @@ test('New Ride pauses the retained Home map and closing restores it with the cur
 });
 
 test.each(['Go back', 'Continue'])('Privacy %s pops its actual caller or falls back to Profile on a direct link', async name => {
-  await render(<PrivacyScreen />);
+  await render(<PrivacyScreen />, { wrapper: ApiQueryProvider });
   jest.mocked(router.back).mockClear();
   jest.mocked(router.replace).mockClear();
   jest.mocked(router.canGoBack).mockReturnValue(true);

@@ -1,40 +1,40 @@
 import { confirmSelection } from '@/components/selection-feedback';
-import { useCallback, useRef, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useIsFocused } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { profileApi, type RiderProfile, type FavoriteKind } from '@/api/profile';
 import { Alert } from 'react-native';
 
-// Re-read on focus so changes made on another screen are reflected on return.
+const profileKey = ['rider-profile'] as const;
+
 export function useRiderProfile() {
-  const [profile, setProfile] = useState<RiderProfile>();
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState<string>();
-  const version = useRef(0);
-  const locked = useRef(true);
-  const load = useCallback(() => {
-    const v = ++version.current;
-    locked.current = true; setBusy(true); setProfile(undefined); setError(undefined);
-    void profileApi.getProfile().then(p => {
-      if (version.current === v) setProfile(p);
-    }, () => { if (version.current === v) setError('Could not load preferences.'); })
-      .finally(() => { if (version.current === v) { locked.current = false; setBusy(false); } });
-  }, []);
-  useFocusEffect(useCallback(() => { load(); return () => { version.current++; locked.current = true; }; }, [load]));
-  async function save(request: () => Promise<RiderProfile>) {
-    if (locked.current || !profile) return;
-    const v = ++version.current;
-    locked.current = true; setBusy(true); setError(undefined);
-    try {
-      const updated = await request();
-      if (v === version.current) setProfile(updated);
-    } catch {
-      if (v === version.current) setError('Could not save changes. Try again.');
-    } finally {
-      if (v === version.current) { locked.current = false; setBusy(false); }
-    }
+  const client = useQueryClient();
+  const focused = useIsFocused();
+  const query = useQuery({
+    queryKey: profileKey,
+    queryFn: () => profileApi.getProfile(),
+    enabled: focused,
+    staleTime: 0,
+    gcTime: 0,
+    networkMode: 'always',
+  });
+  const mutation = useMutation({
+    mutationKey: profileKey,
+    gcTime: 0,
+    scope: { id: 'rider-profile' },
+    networkMode: 'always',
+    mutationFn: (write: () => Promise<RiderProfile>) => write(),
+    onSuccess: updated => client.setQueryData(profileKey, updated),
+  });
+  const busy = query.isFetching || mutation.isPending;
+  const error = query.isError ? 'Could not load preferences.'
+    : mutation.isError ? 'Could not save changes. Try again.' : undefined;
+  function save(write: () => Promise<RiderProfile>) {
+    if (!focused || !query.data || query.isFetching || client.isMutating({ mutationKey: profileKey })) return;
+    mutation.mutate(write);
   }
-  return { profile, busy, error, save, reload: load };
+  return { profile: query.data, busy, error, save, reload: () => void query.refetch() };
 }
+
 export function useFavorite(kind: FavoriteKind, id: string) {
   const { profile, error, save, reload } = useRiderProfile();
   const selected = (kind === 'line' ? profile?.favoriteLines : profile?.favoriteStations)?.includes(id) ?? false;

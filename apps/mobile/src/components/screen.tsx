@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { atlas, colors, spacing } from '@/theme';
@@ -35,7 +35,6 @@ export function Screen({
   footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
-  const { width } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const floating = variant === 'floating';
   const bodyPaddingTop = top + spacing.md;
@@ -57,7 +56,7 @@ export function Screen({
   );
 
   return (
-    <View style={[styles.viewport, { width: Math.min(width, 490) }, dark && styles.dark]}>
+    <View style={[styles.viewport, dark && styles.dark]}>
       {scroll ? (
         <ScrollView
           style={styles.flex}
@@ -81,7 +80,7 @@ export function Screen({
 }
 
 const styles = StyleSheet.create({
-  viewport: {
+  viewport: { width: '100%', maxWidth: 490,
     flex: 1,
     alignSelf: 'center',
     backgroundColor: atlas.paper,

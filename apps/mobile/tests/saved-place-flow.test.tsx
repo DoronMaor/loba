@@ -11,6 +11,15 @@ import { PlanningScreen } from '@/features/planning/planning-screen';
 
 jest.mock('@/features/planning/time-wheel',()=>jest.requireActual('../src/features/planning/time-wheel.tsx'));
 jest.mock('@/features/planning/planning-sheet',()=>jest.requireActual('../src/features/planning/planning-sheet.tsx'));
+jest.mock('@gorhom/bottom-sheet', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const BottomSheet = React.forwardRef(({ children }: { children: React.ReactNode }, ref: unknown) => {
+    React.useImperativeHandle(ref, () => ({ close: jest.fn() }));
+    return React.createElement(View, null, children);
+  });
+  return { __esModule: true, default: BottomSheet, BottomSheetBackdrop: View };
+});
 jest.mock('@/features/home/open-free-map', () => ({
   OpenFreeMap: (props: any) => require('react').createElement(require('react-native').View, { testID: 'map-camera', ...props }),
 }));
@@ -20,7 +29,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('@/features/planning/planning-sheet-controls', () =>
-  jest.requireActual('../src/features/planning/planning-sheet-controls.ts'));
+  ({ SheetScroll: require('react-native').ScrollView, SheetInput: require('react-native').TextInput }));
 jest.mock('@/features/planning/route-map-preview', () => ({ RouteMapPreview: () => null }));
 jest.mock('@/components/selection-feedback', () => ({ confirmSelection: () => {} }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
@@ -187,14 +196,14 @@ test('an explicitly saved arbitrary pin survives store hydration with its exact 
 test('New Ride private pickup reveals an adjustable duration and keeps it on reopen', async () => {
   await setup();
   const toggle = () => fireEvent.press(screen.getByRole('switch', { name: 'Private ride to transit' }));
-  expect(screen.queryByRole('adjustable')).toBeNull();
+  expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
   await toggle();
   const slider = () => screen.getByRole('adjustable', { name: 'Time to reach transit' });
   const initial = slider().props.accessibilityValue.now;
   await fireEvent(slider(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
   expect(screen.getByText(`${initial + 5} min`)).toBeVisible();
   await toggle();
-  expect(screen.queryByRole('adjustable')).toBeNull();
+  expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
   await toggle();
   expect(slider().props.accessibilityValue.now).toBe(initial + 5);
 });
@@ -282,9 +291,9 @@ test.each([false, true])('actual Home/Work/Private ride frames and following for
   }
   const toggle = () => fireEvent.press(screen.getByRole('switch', {name: 'Private ride to transit'}));
   await toggle();
-  expect(screen.getByRole('adjustable')).toBeVisible();
+  expect(screen.getByLabelText('Time to reach transit')).toBeVisible();
   await toggle();
-  expect(screen.queryByRole('adjustable')).toBeNull();
+  expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
   await fireEvent.press(screen.getByTestId('new-ride-destination'));
   expect(screen.getByRole('header', {name: 'Destination'})).toBeVisible();
 });

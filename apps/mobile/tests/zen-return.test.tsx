@@ -11,7 +11,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
-jest.mock('../src/features/home/static-map-preview', () => ({ StaticMapPreview: () => null }));
+jest.mock('../src/features/home/home-map', () => ({ HomeMap: () => null }));
 jest.mock('../src/components/brand/wordmark', () => ({ Wordmark: () => null }));
 jest.mock('../src/animations/use-morph', () => ({ useMorph: () => ({}) }));
 jest.mock('react-native-reanimated', () => ({ View: require('react-native').View }));

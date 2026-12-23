@@ -1,6 +1,6 @@
-import { syncDocumentLocale, webDirectionProps } from '@/theme/interface-locale';
-import { Platform } from 'react-native';
-import { useEffect, useLayoutEffect } from 'react';
+import { I18nManager, Platform } from 'react-native';
+import { useEffect } from 'react';
+import { FloatingNavigation } from '@/features/home/map-navigation';
 import { routeAnimation } from '@/animations/navigation';
 import { getThemedMapStyle } from '@/features/home/open-free-map-config';
 import { HomeLocationProvider } from '@/features/home/use-device-location';
@@ -29,6 +29,16 @@ function Navigation() {
       <Stack.Screen name="plan/results" options={Platform.OS === 'android' ? {
         presentation: 'transparentModal', contentStyle: {backgroundColor: atlas.paper},
       } : {}} />
+      {(['search', 'profile'] as const).map(name => (
+        <Stack.Screen key={name} name={name} options={{
+          presentation: 'transparentModal',
+          animation: reduced !== false ? 'none' : name === 'profile'
+            ? I18nManager.isRTL ? 'slide_from_right' : 'slide_from_left'
+            : I18nManager.isRTL ? 'slide_from_left' : 'slide_from_right',
+          animationTypeForReplace: 'push',
+          contentStyle: { backgroundColor: 'transparent' },
+        }} />
+      ))}
       <Stack.Screen name="journey" options={{
         contentStyle: { backgroundColor: atlas.paper },
       }} />
@@ -37,7 +47,6 @@ function Navigation() {
 }
 
 export default function RootLayout() {
-  useLayoutEffect(syncDocumentLocale, []);
   const pathname = usePathname();
   const [loaded, error] = useFonts(fontSources);
   // Load only the coordinate-free style while GPS and the original intro run.
@@ -45,23 +54,22 @@ export default function RootLayout() {
   useEffect(() => { if (pathname === '/') void getThemedMapStyle(); }, [pathname]);
   const ready = loaded || !!error;
   return (
-    <HomeLocationProvider enabled={pathname === '/'} canPrompt={ready}>
-      {/* Read the system motion setting while fonts load, not after their first layout. */}
-      <MotionPreferences>
+    <MotionPreferences>
+      <HomeLocationProvider enabled={pathname === '/'} canPrompt={ready}>
         {ready ? (
-          <GestureHandlerRootView {...webDirectionProps()} style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
+          <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
             if (pathname !== '/') SplashScreen.hide();
           }}>
             <FontAvailability.Provider value={loaded}>
               <ApiQueryProvider>
                 <ActiveJourneyProvider>
-                  <Navigation />
+                  <FloatingNavigation><Navigation /></FloatingNavigation>
                 </ActiveJourneyProvider>
               </ApiQueryProvider>
             </FontAvailability.Provider>
           </GestureHandlerRootView>
         ) : null}
-      </MotionPreferences>
-    </HomeLocationProvider>
+      </HomeLocationProvider>
+    </MotionPreferences>
   );
 }

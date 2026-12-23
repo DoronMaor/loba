@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as gps from 'expo-location';
+import { useDeviceHeading } from '@/features/home/use-device-heading';
 import { useHomeLocationAcquisition } from '@/features/home/use-device-location';
 
 jest.mock('expo-router', () => ({
@@ -8,7 +9,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-location', () => ({
   Accuracy: {High: 4, Balanced: 3}, getCurrentPositionAsync: jest.fn(), getForegroundPermissionsAsync: jest.fn(), getLastKnownPositionAsync: jest.fn(),
-  requestForegroundPermissionsAsync: jest.fn(), watchPositionAsync: jest.fn(),
+  requestForegroundPermissionsAsync: jest.fn(), watchPositionAsync: jest.fn(), watchHeadingAsync: jest.fn(),
 }));
 
 const point = (longitude: number, latitude: number) => ({coords:{longitude,latitude}} as gps.LocationObject);
@@ -37,6 +38,9 @@ test('movement keeps updating with a slow cache; stale callbacks never overwrite
   jest.mocked(gps.getLastKnownPositionAsync).mockReturnValueOnce(new Promise(resolve => {cache=resolve}));
   const {result,unmount} = await renderHook(() => useHomeLocationAcquisition(true, true));
   expect(callbacks).toHaveLength(1);
+  expect(jest.mocked(gps.watchPositionAsync).mock.calls[0][0]).toMatchObject({
+    accuracy: gps.Accuracy.High, distanceInterval: 0, timeInterval: 0,
+  });
   await act(() => callbacks[0](point(34,32)));
   await act(() => callbacks[0](point(34.0001,32.0002)));
   await act(() => cache(point(35,31)));
@@ -242,4 +246,17 @@ test('Android approximate permission accepts coarse fixes without chasing precis
     expect(jest.mocked(gps.watchPositionAsync).mock.calls[1][0].accuracy).toBe(gps.Accuracy.High);
     await view.unmount();
   } finally {Object.defineProperty(Platform,'OS',{configurable:true,value:originalOS});}
+});
+
+test('rapid fractional heading updates reach the map and stop on unmount', async () => {
+  const remove = jest.fn();
+  jest.mocked(gps.watchHeadingAsync).mockResolvedValue({remove});
+  const hook = await renderHook(() => useDeviceHeading(true));
+  const heading = jest.mocked(gps.watchHeadingAsync).mock.calls[0][0];
+  for (const trueHeading of [0, 0.2, 1.7, 359.9]) {
+    await act(() => heading({trueHeading, magHeading: 24, accuracy: 3}));
+    expect(hook.result.current).toBe(trueHeading);
+  }
+  await hook.unmount();
+  expect(remove).toHaveBeenCalledTimes(1);
 });

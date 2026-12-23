@@ -2,7 +2,7 @@ import { act, render, renderHook } from '@testing-library/react-native';
 import { focusManager } from '@tanstack/react-query';
 import { TurboModuleRegistry } from 'react-native';
 import { HomeMap } from '@/features/home/home-map';
-import { MAP_FPS, useMapRenderBudget } from '@/features/home/use-map-render-budget';
+import { useMapSuspended } from '@/features/home/use-map-suspended';
 import type { Map as NativeMap } from '@maplibre/maplibre-react-native';
 import type { ComponentProps } from 'react';
 
@@ -42,7 +42,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('native map preserves surface identity, caps motion and suppresses covered events', async () => {
+test('native map preserves surface identity, uses native frame pacing and suppresses covered events', async () => {
   const point: [number, number] = [34.8, 32.1];
   const explore = jest.fn();
   const ui = (covered: boolean) => <HomeMap center={point} onExplore={explore} paused={covered}/>;
@@ -50,14 +50,14 @@ test('native map preserves surface identity, caps motion and suppresses covered 
   const e = {nativeEvent:{center:point, zoom:13, userInteraction:true}} as Parameters<NonNullable<typeof mockProps.onRegionWillChange>>[0];
   await act(() => mockProps.onDidFinishLoadingMap?.({} as never));
   expect(mockProps.androidView).toBe('texture');
-  expect(mockProps.preferredFramesPerSecond).toBe(60);
+  expect(mockProps.preferredFramesPerSecond).toBeUndefined();
   await act(() => mockProps.onRegionWillChange?.(e));
-  expect(mockProps.preferredFramesPerSecond).toBe(60);
+  expect(mockProps.preferredFramesPerSecond).toBeUndefined();
   await act(() => mockProps.onRegionDidChange?.(e));
-  expect(mockProps.preferredFramesPerSecond).toBe(60);
+  expect(mockProps.preferredFramesPerSecond).toBeUndefined();
   await view.rerender(ui(true));
   explore.mockClear(); mockJump.mockClear();
-  expect(mockProps.preferredFramesPerSecond).toBe(15);
+  expect(mockProps.pointerEvents).toBe('none');
   expect(mockProps.dragPan).toBe(false);
   await act(() => {
     for (let i = 0; i < 100; i++) {
@@ -68,21 +68,21 @@ test('native map preserves surface identity, caps motion and suppresses covered 
   expect(explore).toHaveBeenCalledTimes(0);
   expect(mockJump).toHaveBeenCalledTimes(0);
   await view.rerender(ui(false));
-  expect(mockProps.preferredFramesPerSecond).toBe(60);
+  expect(mockProps.preferredFramesPerSecond).toBeUndefined();
   expect(mockProps.androidView).toBe('texture');
   expect(mockMounts).toBe(1);
   await act(() => focusManager.setFocused(false));
-  expect(mockProps.preferredFramesPerSecond).toBe(15);
+  expect(mockProps.pointerEvents).toBe('none');
   await view.unmount();
   await render(<HomeMap fullScreenSurface center={point}/>);
   expect(mockProps.androidView).toBe('surface');
 });
 
-test('foreground interaction needs no timer or React frame-rate boost', async () => {
-  const h=await renderHook(({covered}:{covered:boolean}) => useMapRenderBudget(covered),{initialProps:{covered:false}});
-  expect(h.result.current).toEqual({suspended:false,fps:MAP_FPS.visible});
+test('covering and uncovering suspends and resumes map interaction', async () => {
+  const h=await renderHook(({covered}:{covered:boolean}) => useMapSuspended(covered),{initialProps:{covered:false}});
+  expect(h.result.current).toBe(false);
   await h.rerender({covered:true});
-  expect(h.result.current).toEqual({suspended:true,fps:MAP_FPS.covered});
+  expect(h.result.current).toBe(true);
   await h.rerender({covered:false});
-  expect(h.result.current).toEqual({suspended:false,fps:MAP_FPS.visible});
+  expect(h.result.current).toBe(false);
 });

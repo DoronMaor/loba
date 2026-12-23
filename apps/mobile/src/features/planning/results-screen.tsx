@@ -2,7 +2,7 @@ import { privateRideRequest } from '@/features/planning/private-ride-params';
 import { currentMinute, minute, type TripTime } from '@/api/trip-time';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Platform, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { TripTimePicker } from './trip-time-picker';
 import { RouteHeader } from './route-header';
@@ -94,12 +94,12 @@ export function ResultsScreen() {
   }, [compare, destinationId, originId, origin, locationInputs, pickup, dropoff, mode, fixedAt, searchKey, retryAttempt]));
 
   const trip = destinationId ? preview?.trip : undefined;
-  const options = useMemo(() => (preview?.routes ?? []).filter(route =>
-    schedule?.mode !== 'arrive' || route.departure >= now), [preview, schedule, now]);
+  const options = (preview?.routes ?? []).filter(route =>
+    schedule?.mode !== 'arrive' || route.departure >= now);
   const first = options[0];
   const baseline = options.find((route) => route.recommended)?.minutes;
 
-  const cards = useMemo(() => options.map(route => (
+  const cards = options.map(route => (
     <RouteOption key={route.id} route={route} baseline={baseline} arriveBy={schedule?.mode === 'arrive'} selected={route.id === lastOpenedQuote}
       onSelect={() => {
         if (searching || !trip || openingItinerary.current) return;
@@ -109,13 +109,12 @@ export function ResultsScreen() {
         // No coordinates, addresses or serialized route objects go in the URL.
         router.push({ pathname: '/plan/details', params: { destinationId: trip.destination.id, routeId: route.id } });
       }} />
-  )), [options, baseline, schedule, searching, trip, lastOpenedQuote]);
+  ));
 
   const covered = timeOpen || Boolean(editing);
   return (
     <View style={styles.results}>
       <View style={styles.results} pointerEvents={covered ? 'none' : 'auto'}
-        {...(Platform.OS === 'web' && covered ? { inert: true } : undefined)}
         accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
         <Screen showBack={!trip} title={trip ? undefined : t('Choose a route','בחירת מסלול')} backFallback="/plan" contentStyle={styles.content}>
           <StatusBar barStyle="dark-content" />

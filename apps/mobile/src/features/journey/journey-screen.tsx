@@ -1,4 +1,4 @@
-import { type ComponentRef, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { FeedbackPressable } from '@/components/feedback-pressable';
@@ -52,7 +52,13 @@ export function JourneyScreen() {
     if (status === 'idle' && (sawActiveRide.current || arrival)) goHome();
   }, [arrival, status, goHome]));
 
-  return <JourneyView ride={ride} unavailable={failed || (status === 'idle' && !hasRouteParams)} goHome={goHome} />;
+  // Navigation can outlast the provider's final step. Retain only the outgoing scene.
+  const outgoing = useRef<typeof ride | undefined>(undefined);
+  const ending = !journey || journey.steps[ride.currentStepIndex]?.kind === 'arrived';
+  useLayoutEffect(() => {
+    if (!ending) outgoing.current = ride;
+  }, [ending, ride]);
+  return <JourneyView ride={ending ? outgoing.current ?? ride : ride} unavailable={failed || (status === 'idle' && !hasRouteParams)} goHome={goHome} />;
 }
 
 type JourneyViewProps = {

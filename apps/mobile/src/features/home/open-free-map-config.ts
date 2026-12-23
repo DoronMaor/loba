@@ -1,6 +1,6 @@
 import { transportLabels, type TransportMode } from '@/api/transport-mode';
 import type { ReactNode } from 'react';
-import type { StyleSpecification } from 'maplibre-gl';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { colors } from '@/theme';
 import type { createRouteMapStyle } from '@/api/route-map';
 
