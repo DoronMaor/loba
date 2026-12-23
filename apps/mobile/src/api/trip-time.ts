@@ -17,11 +17,15 @@ export function clock(at: number) {
   return date.getHours() + ':' + String(date.getMinutes()).padStart(2, '0');
 }
 
+/** Compare device-local calendar days, not UTC dates or rolling 24-hour periods. */
+export function sameLocalDay(a: number, b: number) {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
 export function dayLabel(at: number, now = Date.now()) {
-  const day = new Date(at);
-  if (day.toDateString() === new Date(now).toDateString()) return 'Today';
-  if (day.toDateString() === new Date(addDays(now, 1)).toDateString()) return 'Tomorrow';
-  return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (sameLocalDay(at, now)) return 'Today';
+  if (sameLocalDay(at, addDays(now, 1))) return 'Tomorrow';
+  return new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 export function parseTime(day: number, hours: string, minutes: string, now = currentMinute()) {

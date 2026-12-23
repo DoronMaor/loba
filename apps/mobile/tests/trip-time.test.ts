@@ -1,6 +1,6 @@
 import { listPreviewRoutes } from '../src/api/planning';
 import { getJourneyPreview } from '../src/api/journey';
-import { addDays, minute, parseTime } from '../src/api/trip-time';
+import { addDays, minute, parseTime, sameLocalDay } from '../src/api/trip-time';
 
 test('the picker permits exactly seven days ahead and rejects earlier, later and malformed times', () => {
   const now = new Date(2026, 11, 28, 14, 37).getTime();
@@ -26,4 +26,10 @@ test('arrive by works backward across midnight for each route and both private r
   const journey = await getJourneyPreview('work', 'recommended', request);
   expect(journey?.route.departure).toBe(routes[0].departure);
   expect(journey?.scenario.actualArrival).toBe('23:59');
+});
+
+test('day selection and overnight labels compare local calendar dates across the year boundary', () => {
+  const lastMinute = new Date(2026, 11, 31, 23, 59).getTime();
+  expect(sameLocalDay(new Date(2026, 11, 31).getTime(), lastMinute)).toBe(true);
+  expect(sameLocalDay(lastMinute, lastMinute + minute)).toBe(false);
 });

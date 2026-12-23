@@ -1,3 +1,4 @@
+import { sameLocalDay } from '@/api/trip-time';
 import { forwardChevron } from '@/theme/interface-locale';
 import { typeWeight } from '@/theme/typography';
 import { transportColors } from '@/api/transport-mode';
@@ -83,7 +84,7 @@ export function RouteItinerary({ origin, destination, route }: {
   destination: string;
   route: PreviewRoute;
 }) {
-  const overnight = new Date(route.departure).toDateString() !== new Date(route.arrival).toDateString();
+  const overnight = !sameLocalDay(route.departure, route.arrival);
   const access = route.pickupMinutes + route.walkMinutes;
   const first = route.legs.find(leg => 'line' in leg);
   const mode = first && modeName(first.kind).toLowerCase();

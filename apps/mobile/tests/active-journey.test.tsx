@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { getJourneyPreview, remainingRideMinutes, rideStepTitle } from '../src/api/journey';
+import { getJourneyPreview, createRideCountdown, rideStepTitle } from '../src/api/journey';
 import { journeySessions } from '../src/api/journey-sessions';
 jest.mock('../src/api/journey-history-storage', () => ({ journeyHistoryStorage: { read: async () => null, write: async () => {} } }));
 import { ActiveJourneyProvider, useActiveJourney } from '../src/features/journey/active-journey-context';
@@ -82,7 +82,8 @@ test.each(['recommended', 'fastest', 'direct'])('%s countdown follows the planne
   for (const pickupMinutes of [0, 15]) {
     const ride = await getJourneyPreview('home', id, { pickupMinutes, dropoff: !!pickupMinutes });
     if (!ride) throw new Error('Missing route');
-    const times = ride.steps.map((_, index) => remainingRideMinutes(ride.route, ride.steps, index));
+    const countdown = createRideCountdown(ride.route, ride.steps);
+    const times = ride.steps.map((_, index) => countdown(index));
     expect(times[0]).toBe(ride.route.minutes);
     expect(times.at(-1)).toBe(0);
     expect(times).toEqual([...times].sort((a, b) => b - a));
@@ -211,4 +212,18 @@ test('only explicit acceptance changes the sample service on a reroute', async (
   await acknowledge(true); // accept the reroute
   expect(result.current.routeLine).toBe('66');
   await unmount();
+});
+
+test('countdown reads each duration once across ordinary and exit cues', async () => {
+  const ride = (await getJourneyPreview('home', 'recommended'))!;
+  let reads = 0;
+  const steps = Array.from({ length: 100 }, () => ({
+    ...ride.steps[0], get minutes() { reads++; return 2; },
+  }));
+  const countdown = createRideCountdown({ ...ride.route, minutes: 200, pickupMinutes: 0 }, steps);
+  for (let i = 0; i < steps.length; i++) {
+    expect(countdown(i)).toBe(200 - 2 * i);
+    expect(countdown(i, 1)).toBe(199 - 2 * i);
+  }
+  expect(reads).toBe(100);
 });

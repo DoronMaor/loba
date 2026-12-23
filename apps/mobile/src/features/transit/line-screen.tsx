@@ -1,5 +1,5 @@
 import { stopIndexById } from './stop-index';
-import { AtlasHeading, AtlasNote, AtlasRule, atlasCopy as t } from '@/components/fold-atlas';
+import { AtlasAction, AtlasHeading, AtlasNote, AtlasRule, atlasCopy as t } from '@/components/fold-atlas';
 import { useFavorite } from '@/features/profile/use-rider-profile';
 import { typeSize } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
@@ -29,7 +29,7 @@ type Tab = (typeof tabs)[number];
 
 function LineDepartures({ lineId, stopId, reverse }: { lineId: string; stopId: string; reverse: boolean }) {
   const rows = usePassages(lineId, stopId, reverse);
-  return rows.length ? <Timetable rows={rows} /> : <Text style={styles.muted}>{t('No scheduled departures for this stop.','אין יציאות מתוכננות מתחנה זו.')}</Text>;
+  return rows.length ? <Timetable rows={rows} /> : <Text style={styles.muted}>{t('Departure times unavailable for this stop.','זמני היציאה מתחנה זו אינם זמינים.')}</Text>;
 }
 
 export function LineScreen() {
@@ -45,7 +45,12 @@ export function LineScreen() {
     queryFn: () => getLineService({id, routeId, legId, pickup, departure}, direction) });
   const service = query.data;
   const line = service?.line;
-  if (query.isPending || query.isError) return <Screen backFallback="/search" title={query.isError ? t('Could not load line','טעינת הקו נכשלה') : t('Loading line…','הקו בטעינה…')}>{null}</Screen>;
+  if (query.isPending) return <Screen backFallback="/search" title={t('Loading line…','הקו בטעינה…')}>{null}</Screen>;
+  if (query.isError && !service) return (
+    <Screen backFallback="/search" title={t('Could not load line','טעינת הקו נכשלה')}>
+      <AtlasAction secondary label={t('Retry loading line','טעינה מחדש של הקו')} onPress={() => { void query.refetch(); }} />
+    </Screen>
+  );
 
   if (!line) return (
     <Screen backFallback="/search" title={t('Line not found','הקו לא נמצא')}>
@@ -100,7 +105,7 @@ export function LineScreen() {
           </ScrollView>
           {selected && service?.passages && (service.passages[selected.id]?.length
             ? <Timetable rows={service.passages[selected.id]} />
-            : <Text style={styles.muted}>{t('No scheduled departures for this stop.','אין יציאות מתוכננות מתחנה זו.')}</Text>)}
+            : <Text style={styles.muted}>{t('Departure times unavailable for this stop.','זמני היציאה מתחנה זו אינם זמינים.')}</Text>)}
           {selected && !service?.passages && <LineDepartures lineId={line.id} stopId={selected.id} reverse={reverse} />}
         </View>}
         {tab === 'Vehicles' && <View style={styles.section}>

@@ -1,3 +1,4 @@
+import { sameLocalDay } from '@/api/trip-time';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { modeName, routeFare } from './planning-labels';
 import type { PreviewRoute } from '@/api/planning';
@@ -13,7 +14,7 @@ export function RouteOption({route,baseline,arriveBy,selected,onSelect}: {
 }) {
   const {fontScale,width} = useWindowDimensions();
   const stacked = fontScale > 1.25 || width < 350;
-  const overnight = new Date(route.departure).toDateString() !== new Date(route.arrival).toDateString();
+  const overnight = !sameLocalDay(route.departure, route.arrival);
   const services = route.legs.filter(leg=>'line' in leg);
   const first = services[0];
   const serviceTitle = services.map(s=>modeName(s.kind)+' '+s.line).join(' + ');

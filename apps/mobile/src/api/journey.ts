@@ -154,11 +154,16 @@ export function exitGuidance(step: JourneyStep): JourneyStep {
   };
 }
 
-export function remainingRideMinutes(route: PreviewRoute, steps: JourneyStep[], index: number) {
-  const remaining = steps.slice(index).reduce((total, step) => total + step.minutes, 0);
-  // A tight departure can overlap the initial walk in the sample schedule.
-  const limit = route.minutes - (index > 0 ? route.pickupMinutes : 0);
-  return Math.min(limit, remaining);
+/** Index one immutable itinerary; an exit cue overrides only its current leg. */
+export function createRideCountdown(route: PreviewRoute, steps: readonly JourneyStep[]) {
+  const suffix = new Array<number>(steps.length + 1);
+  suffix[steps.length] = 0;
+  for (let i = steps.length - 1; i >= 0; i--) suffix[i] = steps[i].minutes + suffix[i + 1];
+  return (index: number, cueMinutes?: number) => {
+    const remaining = cueMinutes === undefined ? (suffix[index] ?? 0) : cueMinutes + (suffix[index + 1] ?? 0);
+    // A tight departure can overlap the initial walk in the sample schedule.
+    return Math.min(route.minutes - (index > 0 ? route.pickupMinutes : 0), remaining);
+  };
 }
 
 export function rideStepTitle(step: JourneyStep, busLine?: string) {

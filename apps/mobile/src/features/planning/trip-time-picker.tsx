@@ -5,7 +5,7 @@ import { memo, useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addDays, currentMinute, parseTime, type TripTime } from '@/api/trip-time';
+import { addDays, currentMinute, parseTime, sameLocalDay, type TripTime } from '@/api/trip-time';
 import { AtlasHeading, atlasCopy as t } from '@/components/fold-atlas';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { scaledWheelRow } from './wheel-geometry';
@@ -84,7 +84,7 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
       <View style={styles.days}>
         {Array.from({ length: 8 }, (_, index) => {
           const date = addDays(now, index);
-          const selected = new Date(day).toDateString() === new Date(date).toDateString();
+          const selected = sameLocalDay(day, date);
           return (
             <SelectionOption key={date} selected={selected}
               onPress={() => { setDay(date); setError(''); }} style={styles.day}>

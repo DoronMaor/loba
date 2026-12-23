@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 import { runWhileForeground } from '@/api/foreground-work';
 import { journeySessions, type JourneySession } from '@/api/journey-sessions';
 import { playHaptic } from '@/components/selection-feedback';
-import { exitGuidance, getJourneyPreview, remainingRideMinutes, type JourneyFeedStatus } from '@/api/journey';
+import { exitGuidance, getJourneyPreview, createRideCountdown, type JourneyFeedStatus } from '@/api/journey';
 import type { RouteRequest } from '@/api/planning';
 
 export type JourneyStatus = 'idle' | 'loading' | 'active' | 'disrupted';
@@ -200,10 +200,9 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     return source === 'simulated' ? runWhileForeground(subscribe) : subscribe();
   }, [autoSimulate, status, journey, advanceStep]);
 
-  const remainingMinutes = useMemo(() => {
-    if (!guidedJourney) return 0;
-    return remainingRideMinutes(guidedJourney.route, guidedJourney.steps, currentStepIndex);
-  }, [guidedJourney, currentStepIndex]);
+  const countdown = useMemo(() => journey && createRideCountdown(journey.route, journey.steps), [journey]);
+  const remainingMinutes = countdown?.(currentStepIndex,
+    cursor.exiting ? guidedJourney?.steps[currentStepIndex].minutes : undefined) ?? 0;
 
   const value = useMemo<ActiveJourneyContextValue>(() => ({
     status,

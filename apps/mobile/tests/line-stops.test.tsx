@@ -234,9 +234,11 @@ test('a planned stop timetable uses the occurrence even without a catalog statio
   mockParams = {id:leg.line,routeId:route.id,legId:leg.legId};
   await render(<LineScreen />, {wrapper:ApiQueryProvider});
   await fireEvent.press(await screen.findByRole('button',{name:/Get off here/}));
+  expect(screen.getByText('Departure times unavailable for this stop.')).toBeVisible();
   await press('Options for '+leg.to);
   await press('Timetable');
   expect(screen.getByRole('button', {name:leg.to,selected:true})).toBeVisible();
+  expect(screen.getByText('Departure times unavailable for this stop.')).toBeVisible();
   expect(router.push).not.toHaveBeenCalled();
 });
 
@@ -287,4 +289,15 @@ test('default line overview does not scan for absent departure or vehicle target
   expect(stopIndexById(stops, '2')).toBe(2);
   expect(comparisons).toBe(3);
   expect(stopIndexById(stops, 'missing')).toBe(-1);
+});
+
+test('retrying a failed line request recovers the same line in place', async () => {
+  const load = jest.spyOn(transitReader, 'getLineDirection').mockRejectedValueOnce(new Error('offline'));
+  try {
+    await render(<LineScreen />, {wrapper:ApiQueryProvider});
+    await fireEvent.press(await screen.findByRole('button', {name:'Retry loading line'}));
+    expect(await screen.findByRole('button', {name:/^Central Station,/})).toBeVisible();
+    expect(load).toHaveBeenLastCalledWith('51','forward');
+    expect(router.push).not.toHaveBeenCalled();
+  } finally { load.mockRestore(); }
 });

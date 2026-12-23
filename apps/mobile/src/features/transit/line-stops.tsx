@@ -45,7 +45,7 @@ function PassingRows({rows}: {rows: TransitDeparture[]}) {
             </View>
           );
         })}
-        {!rows.length && <Text style={styles.caption}>{t('No upcoming times','אין יציאות קרובות')}</Text>}
+        {!rows.length && <Text style={styles.caption}>{t('Departure times unavailable for this stop.','זמני היציאה מתחנה זו אינם זמינים.')}</Text>}
       </View>
     </View>
   );
