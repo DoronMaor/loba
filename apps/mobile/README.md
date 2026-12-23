@@ -13,58 +13,25 @@ npm.cmd run android
 
 For Android, start a virtual device in Android Studio or connect a phone with USB debugging, then run `npm.cmd run android`. This compiles and installs the native loba app with MapLibre. Rebuild after adding or changing native dependencies. The iOS simulator requires macOS. Use `npm.cmd run typecheck` to check TypeScript.
 
-### Android development build on Windows
+### Run on an Android phone over USB
 
-If loba is already installed on your USB-connected phone, run these commands from `apps/mobile` and open loba on the phone. Reuse the Metro server if it is already running on port 8081. TypeScript and UI edits reload through Metro.
+From `apps/mobile`, confirm the device is listed, reverse the Metro port, and start the development server:
 
 ```powershell
+Set-Location D:\Doron\loba\apps\mobile
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices
 & $adb reverse tcp:8081 tcp:8081
 npx.cmd expo start --localhost --port 8081
 ```
 
-Rebuild the native app after changing a native dependency or native app configuration. The native build scripts use this `apps/mobile` directory directly. If Ninja reports a path-length error, use a supported Windows long-path configuration rather than building from a second source copy.
+Open loba on the phone to load the JavaScript bundle. For a first install or after changing native dependencies, set the Android SDK/JDK and build/install over USB:
 
 ```powershell
-Set-Location D:\Doron\loba\apps\mobile
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
-
-# Use a free drive letter to shorten the Gradle cache path.
-$gradleCache = Join-Path $env:TEMP 'loba-android-gradle'
-New-Item -ItemType Directory -Force -Path $gradleCache | Out-Null
-subst G: $gradleCache
-if ($LASTEXITCODE -ne 0) { throw 'Could not map the Gradle cache drive.' }
-$env:GRADLE_USER_HOME = 'G:\'
-
 npm.cmd run android
 ```
-
-After the build finishes, run `subst G: /D` to remove the temporary drive mapping. If npm reports `EALLOWSCRIPTS` because your user `.npmrc` sets `allow-scripts`, use `npm.cmd install --allow-scripts=` for that install.
-
-### Rebuild the Android launcher icon and splash screen
-
-The launcher and in-app wordmark use the artwork in [assets/branding](assets/branding/). Android shows a system launch screen with the same dark background and centered wordmark as the first frame of the app animation. A native rebuild is required for launcher and system splash changes.
-
-With your USB-debugging-enabled phone connected, run this from the `apps/mobile` folder. The script builds and installs a debug build for the connected device’s ABI from this working copy. It regenerates the Android project when its config, branding, or dependency lockfile changes.
-
-```powershell
-.\scripts\rebuild-android-icon.ps1
-```
-
-Pass `-GradleDrive` if `G:` is already in use. The script removes any temporary drive mapping it created. Start Metro from `apps/mobile` using the commands above to load the latest app code.
-
-### Build a standalone Android APK
-
-Run this from the original `apps/mobile` folder for a local ARM64 APK that runs without Metro.
-
-```powershell
-.\scripts\build-android-standalone.ps1
-```
-
-Both scripts reuse the generated Android project on repeat runs. Use `-RegenerateNative` to force Expo prebuild. The standalone script uses the Gradle daemon and build cache. Gradle picks its worker count unless you pass a limit such as `-MaxWorkers 2`.
-
-Keep Gradle’s configuration cache separate from the build cache. In this project, the configuration-cache check failed on Node commands in Expo’s generated Gradle file. The scripts use the build cache, which reuses task outputs. [React Native build-speed guide](https://reactnative.dev/docs/build-speed)
 
 ## Project layout
 
