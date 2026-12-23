@@ -1,5 +1,5 @@
-import { MapDestination } from '@/features/home/map-navigation';
-import { ProfileScreen } from '@/features/profile/profile-screen';
+import { MapDestination } from '@/features/home/components/map-navigation';
+import { ProfileScreen } from '@/features/profile';
 
 export default function Route() {
   return <MapDestination><ProfileScreen /></MapDestination>;

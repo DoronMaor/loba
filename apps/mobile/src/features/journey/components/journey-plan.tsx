@@ -1,0 +1,280 @@
+import { interfaceIsRTL, backChevron, forwardChevron } from '@/i18n/interface-locale';
+import { AnimatedAppText } from '@/components/ui/animated-app-text';
+import { typeSize, typeWeight } from '@/theme/typography';
+import { isRail, transportColors } from '@/services/transit/transport-mode';
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/ui/app-text';
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useMorph } from '@/animations/use-morph';
+import { useReducedMotion } from '@/animations/motion-preferences';
+import { atlas, colors, radii, spacing, typography } from '@/theme/index';
+import type { JourneyStep } from '@/services/journey/journey';
+import { atlasCopy as t } from '@/components/ui/fold-atlas';
+import { Icon } from '@/components/icons/icon';
+import { FeedbackPressable } from '@/components/ui/feedback-pressable';
+import { confirmSelection } from '@/components/ui/selection-feedback';
+import { foldStepLabel } from '../lib/fold-step-label';
+import { rideIcon } from '../lib/ride-guidance';
+
+const revealItinerary = FadeIn.duration(190).easing(Easing.out(Easing.cubic));
+const hideItinerary = FadeOut.duration(120).easing(Easing.in(Easing.cubic));
+const highlightStep = FadeIn.duration(150).easing(Easing.out(Easing.cubic)).withInitialValues({ opacity: 0.65 });
+
+export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKey, recenterKey, onBrowse, remainingMinutes, onHeight, busLine }: {
+  steps: JourneyStep[];
+  currentStepIndex: number;
+  preview?: boolean;
+  recenterKey?: number;
+  returnKey?: number;
+  onBrowse?: (index: number) => void;
+  remainingMinutes?: number;
+  onHeight?: (height: number) => void;
+  busLine?: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [pageWidth, setPageWidth] = useState(0);
+  const [index, setIndex] = useState(currentStepIndex);
+  const visibleIndex = useRef(currentStepIndex);
+  const previousReturn = useRef(returnKey);
+  const previousRecenter = useRef(recenterKey);
+  const previousStep = useRef(currentStepIndex);
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const itinerary = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewportHeight = useRef(0);
+  const rowCenters = useRef<number[]>([]);
+  const itineraryOffset = useRef<{ index: number; y: number } | undefined>(undefined);
+  const centerSelection = useCallback(() => {
+    const center = rowCenters.current[index];
+    if (center === undefined || !viewportHeight.current) return;
+    const saved = itineraryOffset.current;
+    const y = saved?.index === index ? saved.y : Math.max(0, center - viewportHeight.current / 2);
+    itinerary.current?.scrollTo({ y, animated: false });
+  }, [index]);
+
+  useLayoutEffect(() => {
+    if (expanded) centerSelection();
+    else {
+      viewportHeight.current = 0;
+      rowCenters.current = [];
+    }
+  }, [expanded, centerSelection]);
+
+  const reduceMotion = useReducedMotion();
+  const morph = useMorph();
+  const chevronRotation = useSharedValue(0);
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: chevronRotation.value + 'deg' }],
+  }));
+
+  useLayoutEffect(() => {
+    const angle = expanded ? 180 : 0;
+    chevronRotation.value = reduceMotion === false
+      ? withTiming(angle, { duration: expanded ? 190 : 120, easing: Easing.out(Easing.cubic) })
+      : angle;
+  }, [chevronRotation, expanded, reduceMotion]);
+
+  const step = steps[index];
+  const updateIndex = useCallback((next: number) => {
+    if (visibleIndex.current === next) return;
+    visibleIndex.current = next;
+    setIndex(next);
+    onBrowse?.(next);
+  }, [onBrowse]);
+
+  const showPage = useCallback((next: number) => {
+    if (next === visibleIndex.current || next < 0 || next >= steps.length) return;
+    confirmSelection();
+    pager.current?.scrollTo({ x: next * pageWidth, animated: reduceMotion === false && Math.abs(next - visibleIndex.current) === 1 });
+    updateIndex(next);
+  }, [pageWidth, reduceMotion, steps.length, updateIndex]);
+
+  useLayoutEffect(() => {
+    const returned = previousReturn.current !== returnKey;
+    previousReturn.current = returnKey;
+    if (returned) setExpanded(false);
+    const recentered = returned || previousRecenter.current !== recenterKey;
+    previousRecenter.current = recenterKey;
+    const following = visibleIndex.current === previousStep.current;
+    previousStep.current = currentStepIndex;
+    if (!following && !recentered) return;
+    updateIndex(currentStepIndex);
+    pager.current?.scrollTo({ x: currentStepIndex * pageWidth, animated: false });
+  }, [currentStepIndex, pageWidth, recenterKey, returnKey, updateIndex]);
+
+  if (!step) return null;
+  return (
+    <View style={styles.plan}>
+      <View testID="journey-step-panel" style={styles.panel} onLayout={({ nativeEvent }) => {
+        const width = nativeEvent.layout.width;
+        onHeight?.(nativeEvent.layout.height);
+        if (width !== pageWidth) {
+          setPageWidth(width);
+        }
+      }}>
+        {pageWidth > 0 && (
+          <ScrollView
+            testID="journey-pager"
+            key={pageWidth}
+            ref={pager}
+            horizontal
+            onContentSizeChange={() => pager.current?.scrollTo({ x: visibleIndex.current * pageWidth, animated: false })}
+            pagingEnabled
+            style={styles.pager}
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={({ nativeEvent }) => {
+              const offset = Math.abs(nativeEvent.contentOffset.x);
+              updateIndex(Math.max(0, Math.min(steps.length - 1, Math.round(offset / pageWidth))));
+            }}
+          >
+            {steps.map((entry, entryIndex) => (
+              <FeedbackPressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded }}
+                accessibilityLabel={`${foldStepLabel(entry,busLine)}. ${expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}`}
+                onPress={() => setExpanded(!expanded)} style={[styles.step, { width: pageWidth }]}
+                accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
+                <View style={[styles.badge, { backgroundColor: tone(entry) }]}>
+                  <Icon name={entry.kind === 'transfer' ? 'swap' : rideIcon(entry)} size={18} color={colors.white} />
+                  {entry.line && <Text style={styles.line}>{entry.kind === 'bus' ? busLine ?? entry.line : entry.line}</Text>}
+                </View>
+                <View style={styles.stepCopy}>
+                  <AnimatedAppText
+                    key={!preview && entryIndex === currentStepIndex ? 'active:' + entry.action : 'step'}
+                    entering={!preview && entryIndex === currentStepIndex && morph.entering ? highlightStep : undefined}
+                    style={[styles.stepTitle, entry.action === 'Get off next' && styles.exitTitle]}>
+                    {foldStepLabel(entry, busLine)}
+                  </AnimatedAppText>
+                </View>
+                {entryIndex === currentStepIndex && remainingMinutes !== undefined
+                  ? <Text style={styles.time}>{t(`${remainingMinutes} min planned`, `${remainingMinutes} דק׳ לפי התכנון`)}</Text>
+                  : entry.minutes > 0 && <Text style={styles.time}>{t(`${entry.minutes} min`, `${entry.minutes} דק׳`)}</Text>}
+              </FeedbackPressable>
+            ))}
+          </ScrollView>
+        )}
+        <View style={styles.navigation}>
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous','הקודם')} disabled={index === 0 || !pageWidth}
+            onPress={() => showPage(index - 1)} style={styles.control}>
+            <Text style={[styles.arrow, index === 0 && styles.disabled]}>{backChevron()}</Text>
+          </FeedbackPressable>
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}
+            accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.progress}>
+            {steps.map((entry, position) => (
+              <View key={entry.id} style={[styles.segment, position < currentStepIndex && styles.done, position === index && styles.focus]}>
+                {!preview && position === currentStepIndex && (
+                  <Animated.View entering={morph.entering ? highlightStep : undefined} style={styles.activeSegment} />
+                )}
+              </View>
+            ))}
+            <Text accessibilityLiveRegion="polite" style={styles.meta}>
+              {preview ? t('Preview · ','תצוגה · ') : index === currentStepIndex ? t('Now · ','כעת · ') : index < currentStepIndex ? t('Past · ','קודם · ') : t('Next · ','הבא · ')}{index + 1}/{steps.length} {reduceMotion !== false && (expanded ? '▴' : '▾')}
+            </Text>
+            {reduceMotion === false && (
+              <Animated.View accessible={false} style={chevronStyle}>
+                <Text style={styles.chevron}>▾</Text>
+              </Animated.View>
+            )}
+          </FeedbackPressable>
+          <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next','הבא')} disabled={index === steps.length - 1 || !pageWidth}
+            onPress={() => showPage(index + 1)} style={styles.control}>
+            <Text style={[styles.arrow, index === steps.length - 1 && styles.disabled]}>{forwardChevron()}</Text>
+          </FeedbackPressable>
+        </View>
+      </View>
+      {expanded && <Animated.View style={styles.itinerary}
+        entering={morph.entering ? revealItinerary : undefined} exiting={morph.exiting ? hideItinerary : undefined}>
+        <ScrollView
+          ref={itinerary}
+          testID="journey-itinerary"
+          scrollEventThrottle={16}
+          onScroll={({ nativeEvent }) => {
+            itineraryOffset.current = { index, y: nativeEvent.contentOffset.y };
+          }}
+          contentContainerStyle={styles.itineraryContent}
+          onLayout={({ nativeEvent }) => {
+            viewportHeight.current = nativeEvent.layout.height;
+            centerSelection();
+          }}
+          onContentSizeChange={centerSelection}
+        >
+          <Text accessibilityRole="header" style={styles.itineraryHeading}>{t('All steps','כל השלבים')}</Text>
+          {steps.map((entry, entryIndex) => (
+            <FeedbackPressable
+              key={entry.id}
+              accessibilityRole="button"
+              testID={`journey-row-${entryIndex}`}
+              onLayout={({ nativeEvent }) => {
+                const { y, height } = nativeEvent.layout;
+                rowCenters.current[entryIndex] = y + height / 2;
+                if (entryIndex === index) centerSelection();
+              }}
+              accessibilityState={{ selected: entryIndex === index }}
+              onPress={() => {
+                if (entryIndex === index) onBrowse?.(entryIndex);
+                else showPage(entryIndex);
+                setExpanded(false);
+              }}
+              style={[styles.itineraryRow, entryIndex === index && styles.itinerarySelected]}
+            >
+              <View style={styles.track}>
+                {entryIndex > 0 && <View style={[styles.before, connector(steps[entryIndex - 1], entry)]} />}
+                {entryIndex < steps.length - 1 && <View style={[styles.after, connector(entry, steps[entryIndex + 1])]} />}
+                <View style={[styles.dot, { borderColor: tone(entry) }, (preview ? entryIndex === index : entryIndex <= currentStepIndex) && { backgroundColor: tone(entry) }]} />
+              </View>
+              <View style={styles.itineraryCopy}>
+                <Text style={[styles.itineraryTitle, entryIndex < currentStepIndex && styles.completed]}>{foldStepLabel(entry, busLine)}</Text>
+                <Text style={styles.description}>{entry.detail}</Text>
+              </View>
+              {!preview && entryIndex === currentStepIndex && <Text style={styles.controlText}>{t('Now','כעת')}</Text>}
+            </FeedbackPressable>
+          ))}
+        </ScrollView>
+      </Animated.View>}
+    </View>
+  );
+}
+
+function tone(step: JourneyStep) {
+  return step.kind === 'bus' || isRail(step.kind) ? transportColors[step.kind] : colors.accent;
+}
+
+function connector(from: JourneyStep, to: JourneyStep) {
+  return { backgroundColor: from.line && from.line === to.line ? tone(from) : colors.borderSoft };
+}
+
+const styles = StyleSheet.create({
+  plan: { gap: 6, flexShrink: 1 },
+  panel: { backgroundColor: atlas.paper, borderColor: atlas.rule, borderWidth: 1, borderRadius: atlas.radius, overflow: 'hidden', boxShadow: `0px 5px 16px ${colors.shadow}` },
+  pager: { direction: 'ltr', flexGrow: 0 },
+  step: { direction: interfaceIsRTL() ? 'rtl' : 'ltr', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: atlas.touch, gap: 8 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 7, minHeight: 29 },
+  line: { color: colors.white, fontSize: typeSize.description, fontWeight: typeWeight.extrabold },
+  stepCopy: { flex: 1 },
+  stepTitle: { color: atlas.ink, fontSize: typeSize.body, fontWeight: typeWeight.bold },
+  exitTitle: { color: atlas.warning },
+  time: { color: atlas.muted, fontSize: typeSize.label, fontWeight: typeWeight.bold, fontVariant: ['tabular-nums'] },
+  meta: { fontSize: typeSize.hint, color: atlas.muted, marginStart: 6, fontVariant: ['tabular-nums'] },
+  chevron: { fontSize: typeSize.hint, color: atlas.muted },
+  description: { ...typography.description, fontSize: typeSize.label },
+  navigation: { flexDirection: 'row', alignItems: 'center' },
+  progress: { flex: 1, minHeight: atlas.touch, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: atlas.rule },
+  done: { backgroundColor: atlas.muted },
+  focus: { backgroundColor: atlas.ink, height: 6, flex: 1.5 },
+  activeSegment: { ...StyleSheet.absoluteFill, borderRadius: 3, backgroundColor: atlas.ink },
+  control: { minHeight: atlas.touch, width: atlas.touch, justifyContent: 'center', alignItems: 'center' },
+  arrow: { fontSize: typeSize.display, color: atlas.ink, lineHeight: 28 },
+  controlText: { ...typography.body, color: colors.accent, fontSize: typeSize.description },
+  disabled: { color: colors.inkMuted },
+  itinerary: { flexShrink: 1, overflow: 'hidden', backgroundColor: atlas.paper, borderColor: atlas.rule, borderWidth: 1, borderRadius: radii.lg },
+  itineraryContent: { padding: spacing.sm },
+  itineraryHeading: { ...typography.cardTitle, margin: spacing.xs },
+  itineraryRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radii.sm, paddingHorizontal: spacing.sm },
+  itinerarySelected: { backgroundColor: colors.surfaceMuted },
+  track: { width: 12, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  before: { position: 'absolute', top: 0, bottom: '50%', width: 3 },
+  after: { position: 'absolute', bottom: 0, top: '50%', width: 3 },
+  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, backgroundColor: colors.surface },
+  itineraryCopy: { flex: 1, gap: 3, paddingVertical: 8 },
+  itineraryTitle: typography.body,
+  completed: { color: colors.inkMuted },
+});

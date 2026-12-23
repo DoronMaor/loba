@@ -1,20 +1,20 @@
 import { I18nManager, Platform } from 'react-native';
 import { useEffect } from 'react';
-import { FloatingNavigation } from '@/features/home/map-navigation';
+import { FloatingNavigation } from '@/features/home/components/map-navigation';
 import { routeAnimation } from '@/animations/navigation';
-import { getThemedMapStyle } from '@/features/home/open-free-map-config';
-import { HomeLocationProvider } from '@/features/home/use-device-location';
+import { getThemedMapStyle } from '@/features/home/lib/open-free-map-config';
+import { HomeLocationProvider } from '@/features/home/hooks/use-device-location';
 import { useFonts } from 'expo-font';
 import { fontSources } from '@/theme/typography';
-import { FontAvailability } from '@/components/app-text';
+import { FontAvailability } from '@/components/ui/app-text';
 import { atlas, colors } from '@/theme';
 import { Stack, usePathname } from 'expo-router';
 import { isRunningInExpoGo } from 'expo';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ApiQueryProvider } from '@/api/query-provider';
+import { ApiQueryProvider } from '@/lib/query/query-provider';
 import { MotionPreferences, useReducedMotion } from '@/animations/motion-preferences';
-import { ActiveJourneyProvider } from '@/features/journey/active-journey-context';
+import { ActiveJourneyProvider } from '@/features/journey/hooks/active-journey-context';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 0, fade: false });

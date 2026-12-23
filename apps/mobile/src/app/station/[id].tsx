@@ -1,1 +1,1 @@
-export { StationScreen as default } from '@/features/transit/station-screen';
+export { StationScreen as default } from '@/features/transit';

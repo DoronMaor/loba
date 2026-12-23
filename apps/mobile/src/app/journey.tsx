@@ -1,1 +1,1 @@
-export { JourneyScreen as default } from '@/features/journey/journey-screen';
+export { JourneyScreen as default } from '@/features/journey';

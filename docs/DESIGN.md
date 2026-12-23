@@ -25,7 +25,7 @@ Keep the basemap subdued. On the journey map, draw inactive legs in neutral gray
 
 Aim for roughly 60% page or map, 30% supporting surfaces such as cards and panels, and 10% emphasis. Treat these proportions as a visual guide. Never add color solely to fill a quota.
 
-- Run `npm test -- --runInBand tests/palette.test.ts` from `apps/mobile`. Extend the [palette tests](../apps/mobile/tests/palette.test.ts) for new foreground and background combinations.
+- Run `npm test -- --runInBand tests/theme/palette.test.ts` from `apps/mobile`. Extend the [palette tests](../apps/mobile/tests/theme/palette.test.ts) for new foreground and background combinations.
 - Review each changed screen with its overlays and status states visible. Verify the hue limit, primary emphasis, contrast and non-color cues. Automated token checks alone cannot verify the rendered composition.
 
 ## UI copy
@@ -98,24 +98,24 @@ Use the [route comparison](design/mockups/route_start.png) and [itinerary](desig
 
 ### Follow a selected route
 
-Use the [shared itinerary](../apps/mobile/src/features/planning/route-itinerary.tsx) for selection and direct navigation. Use the same fitted route, map style and endpoint markers as the active Home map, without live vehicles. Pan or zoom the inline map and tap Expand to open a full-screen preview with the active journey banner, step swipes, arrows, expandable itinerary and whole-route control. Close or system Back returns to the selected route without starting a ride. Show the selected map above one summary with the destination, date, duration, arrival time, and data source. Keep the shared [Start ride button](../apps/mobile/src/features/planning/start-ride-button.tsx) in the fixed safe-area footer on route results and route details. Use a full-width charcoal pill at least 56 pixels high with a brand-green navigation arrow and white semibold text. One tap, keyboard activation or screen-reader activation starts the selected ride directly. Give light haptic feedback and shared press feedback respecting reduced motion. Disable repeat activation while starting. Show a stable-width busy button while starting and announce a retry message on failure. Ending a ride still requires two taps.
+Use the [shared itinerary](../apps/mobile/src/features/planning/components/route-itinerary.tsx) for selection and direct navigation. Use the same fitted route, map style and endpoint markers as the active Home map, without live vehicles. Pan or zoom the inline map and tap Expand to open a full-screen preview with the active journey banner, step swipes, arrows, expandable itinerary and whole-route control. Close or system Back returns to the selected route without starting a ride. Show the selected map above one summary with the destination, date, duration, arrival time, and data source. Keep the shared [Start ride button](../apps/mobile/src/features/planning/components/start-ride-button.tsx) in the fixed safe-area footer on route results and route details. Use a full-width charcoal pill at least 56 pixels high with a brand-green navigation arrow and white semibold text. One tap, keyboard activation or screen-reader activation starts the selected ride directly. Give light haptic feedback and shared press feedback respecting reduced motion. Disable repeat activation while starting. Show a stable-width busy button while starting and announce a retry message on failure. Ending a ride still requires two taps.
 
 1. Begin the timeline at the origin with the time the rider leaves. Keep pickup, walking, and drop-off steps in travel order.
 2. Pair each boarding and exit instruction with its stop and clock time. Between them, show the service badge, ride duration, and stop count. The entire service row opens line details.
 3. Place transfer time and walking guidance between the exit and the next boarding. Omit transfer guidance for direct services.
 4. End at the destination. Identify the arrival day when the trip crosses midnight. Keep a connection warning above the timeline and the missed-bus estimate below it.
 
-Check the [itinerary tests](../apps/mobile/tests/route-itinerary.test.tsx) and [time boundaries](../apps/mobile/tests/trip-time.test.ts). On device, verify long Hebrew stop names with Latin line IDs, large text, chronological screen-reader order, and access to the final step above the fixed action.
+Check the [itinerary tests](../apps/mobile/tests/planning/route-itinerary.test.tsx) and [time boundaries](../apps/mobile/tests/lib/time/trip-time.test.ts). On device, verify long Hebrew stop names with Latin line IDs, large text, chronological screen-reader order, and access to the final step above the fixed action.
 
 ### Line and vehicle stops
 
-Use the journey map renderer and route fitting for the line, selected segment and vehicle timeline. In the Stops tab and vehicle timeline, tapping a stop highlights its marker and expands up to four upcoming times for that line and direction. Tap again to collapse. Keep times in chronological order. Pair green Live and gray Scheduled styling with text and identify sample predictions. Offer Station details and Timetable from the expanded row’s side menu. Preserve the chosen direction and stop. [Stop and map checks](../apps/mobile/tests/line-stops.test.tsx)
+Use the journey map renderer and route fitting for the line, selected segment and vehicle timeline. In the Stops tab and vehicle timeline, tapping a stop highlights its marker and expands up to four upcoming times for that line and direction. Tap again to collapse. Keep times in chronological order. Pair green Live and gray Scheduled styling with text and identify sample predictions. Offer Station details and Timetable from the expanded row’s side menu. Preserve the chosen direction and stop. [Stop and map checks](../apps/mobile/tests/transit/line-stops.test.tsx)
 
 ### Line details from an itinerary
 
 Show the entire ordered line and keep the selected segment visible in context. Use the same boarding and exit indices for the map and stop timeline. Keep stops outside the ride readable in a quieter color. Label the two boundaries “Board here” and “Get off here” with the planned times. Place transfer instructions immediately after the exit. Announce whether each stop is before, on, or after the ride.
 
-The [planned sample patterns](../apps/mobile/src/api/planning.ts) and the standalone line browser use different service areas. Keep them separate even when line numbers match. Standalone browsing retains [Stops](design/mockups/line_details_stops.png), [Departures](design/mockups/line_details_departures.png), and [Vehicles](design/mockups/line_details_vehicles.png). Verify both exits on line 51 with the [line ride tests](../apps/mobile/tests/line-ride.test.tsx).
+The [planned sample patterns](../apps/mobile/src/services/planning/planning.ts) and the standalone line browser use different service areas. Keep them separate even when line numbers match. Standalone browsing retains [Stops](design/mockups/line_details_stops.png), [Departures](design/mockups/line_details_departures.png), and [Vehicles](design/mockups/line_details_vehicles.png). Verify both exits on line 51 with the [line ride tests](../apps/mobile/tests/planning/line-ride.test.tsx).
 
 ### Active ride
 
@@ -126,7 +126,7 @@ The [planned sample patterns](../apps/mobile/src/api/planning.ts) and the standa
 - Minimize and automatic arrival return to the existing Home map through the navigator. Keep outgoing Zen content visible until the handoff; do not add a second page fade. Respect Reduce Motion. Avoid a separate arrival map target or a flash of the planning sheet.
 - On arrival, show a completed green ring, checkmark, and Arrived label in the Home circle for 3.5 seconds. Keep the map interactive. Tapping the circle opens New ride immediately. Otherwise the plus returns automatically.
 
-Check [returning from Zen](../apps/mobile/tests/zen-return.test.tsx), [ride state and timing](../apps/mobile/tests/active-journey.test.tsx) and [step browsing](../apps/mobile/tests/journey-plan.test.tsx). On device, review map fit, swiping, large type, RTL order, and returning from a minimized ride during a disruption.
+Check [returning from Zen](../apps/mobile/tests/journey/zen-return.test.tsx), [ride state and timing](../apps/mobile/tests/journey/active-journey.test.tsx) and [step browsing](../apps/mobile/tests/journey/journey-plan.test.tsx). On device, review map fit, swiping, large type, RTL order, and returning from a minimized ride during a disruption.
 
 ## Design handoff
 
@@ -150,7 +150,7 @@ Interactive controls use React Native Pressable through FeedbackPressable. Use i
 
 Use motion to show where an action starts, where it lands, or what changed. Keep the location dot still and fade its halo out and back in while Home is active. Show a directional wedge when the device reports a usable compass heading. Use a solid brand-green pill for New Ride. With reduced motion enabled, buttons use immediate visual feedback, Home’s location halo stays still, and Splash opens directly to Home.
 
-New Ride and Trip time use the same [planning sheet](../apps/mobile/src/features/planning/planning-sheet.tsx). Share sizing, backdrop, handle, focus and dismissal behavior. In Trip time, scrolling either wheel must continue across 00 without a pause or a delayed reset. A flick glides and settles on a whole number. Outside the wheels, dragging down from full height collapses the sheet as it does in New Ride. Back, Escape, a downward dismissal or a backdrop tap discard pending changes.
+New Ride and Trip time use the same [planning sheet](../apps/mobile/src/features/planning/components/planning-sheet.tsx). Share sizing, backdrop, handle, focus and dismissal behavior. In Trip time, scrolling either wheel must continue across 00 without a pause or a delayed reset. A flick glides and settles on a whole number. Outside the wheels, dragging down from full height collapses the sheet as it does in New Ride. Back, Escape, a downward dismissal or a backdrop tap discard pending changes.
 
 New Ride opens over roughly two-thirds of Home, with adaptive sizing and scrolling on short screens. The map stays visible above the panel. The same panel expands for search or map selection and returns to its resting height after a selection. Gorhom Bottom Sheet controls animation timing and keyboard positioning. Home retains its map position. Start and destination pickers stay inside the panel, and route results open after the rider confirms the search. Reduced motion opens and closes the panel immediately.
 

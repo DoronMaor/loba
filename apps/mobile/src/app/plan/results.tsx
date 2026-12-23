@@ -1,1 +1,1 @@
-export { ResultsScreen as default } from '@/features/planning/results-screen';
+export { ResultsScreen as default } from '@/features/planning';

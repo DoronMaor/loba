@@ -3,8 +3,8 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {baseIconPaths} from '../src/components/icon-art.ts';
-import {railGlyphs} from '../src/components/station-sign-art.ts';
+import {baseIconPaths} from '../src/components/icons/icon-art.ts';
+import {railGlyphs} from '../src/components/transit/station-sign-art.ts';
 const paths={...baseIconPaths,...railGlyphs};
 const {surface}=JSON.parse(readFileSync(new URL('../palette.json',import.meta.url),'utf8'));
 for (const icon of ['walk','swap','car','pin','bus','train','lightRail','check','home','work','flag']) {

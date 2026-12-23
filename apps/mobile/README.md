@@ -37,16 +37,18 @@ npm.cmd run android
 
 | Path | Owns |
 | --- | --- |
-| `src/app/` | Route entry files and layouts. The root route plays Splash and opens Home. |
-| `src/features/` | Screen implementation, feature-local state, and feature-specific data hooks |
-| `src/api/` | Shared HTTP transport, request configuration, API error normalization, and contract types |
-| `src/components/` | Shared UI, including the wordmark and scalable icons |
+| `src/app/` | Thin Expo Router route entries and layouts. The root route plays Splash and opens Home. |
+| `src/features/` | Feature-owned screens, components, hooks, pure helpers, and local data |
+| `src/services/` | Shared planning, journey, places, transit, and sample-data services |
+| `src/entities/` | Shared domain types |
+| `src/lib/` | Cross-cutting storage, geo, time, lifecycle, and query utilities |
+| `src/components/` | Shared UI, icons, transit signs, and brand components |
 | `src/animations/` | Programmatic transitions with their keyframes, timing, and playback behavior |
 | `src/theme/` | Shared colors, spacing, typography and motion |
 | `src/i18n/` | Localization resources and RTL support |
 | [assets/](assets/README.md) | Static media shipped with the application |
 
-Routes render feature screens. Features call the shared API layer for backend data. Keep future request and response types aligned with the repository contracts, and keep React state and presentation in the feature modules. The Home preview uses local sample data.
+Routes are thin wrappers around feature screens. Features use shared services or their own API/data modules; keep React state and presentation in the owning feature. The Home preview uses local sample data.
 
 Product screen references live in [the mockups folder](../../docs/design/mockups). Confirm the matching reference by filename before implementing a product screen. Flag missing or ambiguous references. Keep those design references out of the runtime bundle.
 
@@ -64,7 +66,7 @@ Home uses sample geography and stops. Drag the map, recenter it, or open a stati
 
 ## Local API
 
-`src/api/` exposes typed fixture adapters. The planning, journey, profile, and transit views use local data. No backend, network requests, credentials, or simulator location are required.
+`src/services/` and feature-owned API/data modules expose typed fixture adapters. Planning, journey, profile, and transit views use local data. No backend, network requests, credentials, or simulator location are required.
 
 Complete an example journey to populate My Rides. Ride history and privacy preferences reset when the app reloads. Mock times and map geometry are for UI review.
 

@@ -1,0 +1,264 @@
+import { useMapSuspended } from '../hooks/use-map-suspended';
+import type { MapPoint } from '../lib/location-motion';
+import { useMapCameraMotion, type CameraMove } from '../hooks/use-map-camera-motion';
+import { mapStopLabel } from '../lib/open-free-map-config';
+import { NativeStationSymbols, useStationScreenReader } from './native-station-symbols';
+import { createStationPartition } from '../lib/station-source';
+import { markerStyles } from '../lib/marker-styles';
+import { colors } from '@/theme/index';
+import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { CameraRef } from '@maplibre/maplibre-react-native';
+import { StyleSheet, TurboModuleRegistry, useColorScheme, View } from 'react-native';
+import { getNativeThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from '../lib/open-free-map-config';
+import { OpenFreeMapStatus } from './open-free-map-status';
+import { useDeviceHeading } from '../hooks/use-device-heading';
+import { useReducedMotion } from '@/animations/motion-preferences';
+
+class MapBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed
+      ? this.props.fallback
+      : this.props.children;
+  }
+}
+
+type MapLibre = typeof import('@maplibre/maplibre-react-native');
+
+function loadMapLibre(): MapLibre | undefined {
+  try {
+    if (!TurboModuleRegistry.get('MLRNMapViewModule') || !TurboModuleRegistry.get('MLRNCameraModule')) return undefined;
+    const module = require('@maplibre/maplibre-react-native') as MapLibre | undefined;
+    if (module?.Map) return module;
+  } catch {
+    return undefined;
+  }
+}
+
+const ItineraryOverlay = memo(function ItineraryOverlay({library, route}: {library: MapLibre; route?: OpenFreeMapProps['route']}) {
+  if (!route) return null;
+  const {GeoJSONSource,Layer} = library;
+  return <GeoJSONSource id="itinerary" data={route.sources.itinerary.data as GeoJSON.FeatureCollection}>
+    {route.layers.map(layer => layer.type === 'line' && layer.source === 'itinerary' ? <Layer key={layer.id} {...layer}/> : null)}
+  </GeoJSONSource>;
+});
+
+// Native style layers and bitmap annotations share MapLibre's camera projection.
+// RN Marker views are only semantic targets for TalkBack/VoiceOver, never artwork.
+const ReaderTargets = memo(function ReaderTargets({library, stops, selected, onSelect, location}: {
+  library: MapLibre; stops?: OpenFreeMapProps['stops']; selected?:string;
+  onSelect?: (id:string)=>void; location?:MapPoint;
+}) {
+  const {Marker}=library;
+  return <>{stops?.filter(s => s.coordinates?.length === 2 && s.coordinates.every(Number.isFinite)).map(stop => {
+    const action = onSelect && !stop.busLine && !stop.guidance ? () => onSelect(stop.id) : undefined;
+    return <Marker key={stop.id} lngLat={stop.coordinates} onPress={action}>
+      <View accessible accessibilityRole={action ? 'button' : 'image'} accessibilityLabel={mapStopLabel(stop)}
+        accessibilityState={action ? {selected:selected===stop.id}:undefined} onAccessibilityTap={action}
+        style={{width:48,height:48}} />
+    </Marker>;
+  })}
+    {location && <Marker lngLat={location}><View accessible accessibilityRole="image" accessibilityLabel="Your current location" style={{width:48,height:48}}/></Marker>}
+  </>;
+});
+
+const guidanceImages = {
+  'loba-walk':require(''),
+  'loba-swap':require(''),
+  'loba-car':require(''),
+  'loba-pin':require(''),
+  'loba-bus':require(''),
+  'loba-train':require(''),
+  'loba-lightRail':require(''),
+  'loba-check':require(''),
+  'loba-home':require(''),
+  'loba-work':require(''),
+  'loba-flag':require(''),
+};
+// One renderer-owned feature collection. Do not create native ViewAnnotations:
+// Android's annotation plugin otherwise lives for the whole retained map lifetime.
+const GuidanceBadges = memo(function GuidanceBadges({library,stops}: {
+  library:MapLibre; stops:NonNullable<OpenFreeMapProps['stops']>;
+}) {
+  const {GeoJSONSource,Layer,Images}=library;
+  const data = useMemo(():GeoJSON.FeatureCollection<GeoJSON.Point> => ({
+    type:'FeatureCollection',
+    features:markerStyles(stops).map(({stop,diameter,iconSize,line}) => ({
+      type:'Feature', geometry:{type:'Point',coordinates:stop.coordinates},
+      properties:{color:stop.guidance?.color ?? colors.bus, dot:stop.guidance?.icon==='dot',
+        radius:stop.guidance?.icon==='dot'?2.5:stop.busLine?15:(diameter-4)/2,
+        icon:stop.guidance && stop.guidance.icon!=='dot'?'loba-'+stop.guidance.icon:'',
+        iconScale:iconSize/64, line:stop.busLine || line || '', alongside:!!line && !stop.busLine},
+    }))
+  }),[stops]);
+  if (!data.features.length) return null;
+  return <>
+    <Images images={guidanceImages}/>
+    <GeoJSONSource id="loba-guidance" data={data}>
+      <Layer id="loba-guidance-disc" type="circle" paint={{'circle-radius':['get','radius'],
+        'circle-color':['case',['==',['get','dot'],true],colors.surface,['get','color']],
+        'circle-stroke-width':2,'circle-stroke-color':['case',['==',['get','dot'],true],['get','color'],colors.surface],
+        'circle-pitch-scale':'viewport'}}/>
+      <Layer id="loba-guidance-glyph" type="symbol" filter={['!=',['get','icon'],'']} layout={{
+        'icon-image':['get','icon'],'icon-size':['get','iconScale'],'icon-allow-overlap':true,'icon-ignore-placement':true,
+      }}/>
+      <Layer id="loba-guidance-number" type="symbol" filter={['!=',['get','line'],'']} layout={{
+        'text-field':['get','line'],'text-size':12,'text-font':['Noto Sans Regular'],
+        'text-anchor':['case',['==',['get','alongside'],true],'left','center'],
+        'text-offset':['case',['==',['get','alongside'],true],['literal',[1.55,0]],['literal',[0,0]]],
+        'text-allow-overlap':false,
+      }} paint={{'text-color':colors.surface,'text-halo-color':['get','color'],'text-halo-width':2}}/>
+    </GeoJSONSource>
+  </>;
+});
+
+const headingImages = {'loba-heading':require('')};
+const LocationMarker = memo(function LocationMarker({library,coordinates,showHeading}: {
+  library:MapLibre; coordinates:MapPoint; showHeading:boolean;
+}) {
+  const heading=useDeviceHeading(showHeading);
+  const {GeoJSONSource,Layer,Images}=library;
+  // MapLibre parses/reindexes a GeoJSON source when data is set. Send one small
+  // source update per accepted measurement, never a worklet update per frame.
+  // Camera movement still projects the geographic point natively on every frame.
+  const [lng,lat]=coordinates;
+  const data=useMemo(() => JSON.stringify({type:'Point',coordinates:[lng,lat]}),[lng,lat]);
+  return <>
+    <Images images={headingImages}/>
+    <GeoJSONSource id="loba-current-location" data={data}>
+      <Layer id="loba-location-halo" type="circle" paint={{'circle-radius':21,'circle-color':colors.locationHalo,'circle-pitch-scale':'viewport'}}/>
+      <Layer id="loba-location-shadow" type="circle" paint={{'circle-radius':12,'circle-color':colors.shadowStrong,'circle-blur':0.4,'circle-translate':[0,2],'circle-translate-anchor':'viewport','circle-pitch-scale':'viewport'}}/>
+      <Layer id="loba-location-dot" type="circle" paint={{'circle-radius':8,'circle-color':colors.brandGreen,'circle-stroke-width':3,'circle-stroke-color':colors.surface,'circle-pitch-scale':'viewport'}}/>
+      {heading !== undefined && <Layer id="loba-location-heading" type="symbol" layout={{'icon-image':'loba-heading','icon-rotate':heading,'icon-rotation-alignment':'map','icon-pitch-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}}/>}
+    </GeoJSONSource>
+  </>;
+});
+
+function NativeMap({
+  onRetry, library,
+  fallback,
+  interactive = true,
+  attribution = true,
+  center = openFreeMapCenter,
+  zoom = openFreeMapZoom,
+  route,
+  stops,
+  selectedStopId,
+  onSelectStop,
+  userLocation,
+  paused = false,
+  fullScreenSurface = false,
+  contentInset,
+  showHeading = false,
+  onPress,
+  cameraMode,
+  animateCamera,
+  recenterKey,
+  onExplore, onPickerCenter,
+}: OpenFreeMapProps & { library: MapLibre; onRetry: () => void }) {
+  const { Map, Camera } = library;
+  const darkMode = useColorScheme() === 'dark';
+  const [status, setStatus] = useState('Loading map…');
+  const [failed, setFailed] = useState(false);
+  const [mapStyle, setMapStyle] = useState<string>();
+  const backgrounded = useMapSuspended(false);
+  const suspended = paused || backgrounded;
+  const initialView = useRef({center,zoom}).current;
+  const camera = useRef<CameraRef>(null);
+  const pickerReady = useRef(false);
+  const pickerPending = useRef(false);
+  const pickerPoint = useRef(center);
+  useEffect(() => {
+    if (suspended) return;
+    if (pickerPending.current && pickerReady.current) {
+      pickerPending.current = false; onPickerCenter?.(pickerPoint.current);
+    }
+  }, [suspended, onPickerCenter]);
+  useEffect(() => {
+    let active = true;
+    void (darkMode ? Promise.resolve('https://tiles.openfreemap.org/styles/dark') : getNativeThemedMapStyle()).then((style) => {
+      if (active) setMapStyle(style);
+    });
+    return () => { active = false; };
+  }, [darkMode]);
+  const reducedMotion = useReducedMotion();
+  const reader = useStationScreenReader();
+  const partitionStations = useMemo(createStationPartition, []);
+  const partition = useMemo(() => partitionStations(stops, selectedStopId), [partitionStations, stops, selectedStopId]);
+  const move = useCallback((target: CameraMove, duration: number) => {
+    if (duration) camera.current?.easeTo({ ...target, duration });
+    else camera.current?.jumpTo(target);
+  }, []);
+  const exploreLatest = useRef(onExplore);
+  exploreLatest.current = onExplore;
+  const expandCluster = useCallback((point: [number,number], level:number) => {
+    exploreLatest.current?.();
+    move({center:point,zoom:level}, reducedMotion === false ? 250 : 0);
+  }, [move, reducedMotion]);
+  useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !suspended, move);
+  useEffect(() => {
+    const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
+      ? 'The map is taking longer than expected.'
+      : previous), 10000);
+    return () => clearTimeout(timeout);
+  }, []);
+  if (failed) return <>{fallback}<OpenFreeMapStatus message="Map could not load." onRetry={onRetry} /></>;
+
+  return (
+    <>
+      {mapStyle && <Map
+        style={StyleSheet.absoluteFill}
+        mapStyle={mapStyle}
+        contentInset={contentInset}
+        pointerEvents={suspended || (status && fallback) ? 'none' : undefined}
+        accessibilityElementsHidden={suspended}
+        importantForAccessibility={suspended ? 'no-hide-descendants' : 'auto'}
+        androidView={fullScreenSurface ? 'surface' : 'texture'}
+        attribution={attribution}
+        dragPan={interactive && !suspended}
+        touchZoom={interactive && !suspended}
+        touchRotate={interactive && !suspended}
+        touchPitch={interactive && !suspended}
+        onRegionWillChange={event => {
+          if (suspended) return;
+          onPickerCenter?.();
+          if (event.nativeEvent.userInteraction) onExplore?.();
+        }}
+        onRegionDidChange={event => {
+          pickerPoint.current = event.nativeEvent.center;
+          if (suspended) { pickerPending.current = true; return; }
+          if (pickerReady.current) onPickerCenter?.(pickerPoint.current);
+        }}
+        onDidFinishLoadingMap={() => {
+          setStatus(''); pickerReady.current = true;
+          if (suspended) pickerPending.current = true; else onPickerCenter?.(pickerPoint.current);
+        }}
+        onDidFailLoadingMap={() => { pickerReady.current = false; onPickerCenter?.(); setFailed(true); }}
+        onPress={suspended ? undefined : onPress}
+      >
+        <Camera ref={camera} initialViewState={initialView} />
+        <ItineraryOverlay library={library} route={route} />
+        <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader} onSelect={interactive && !suspended ? onSelectStop : undefined}
+          onExpand={interactive && !suspended ? expandCluster : undefined} />
+        <GuidanceBadges library={library} stops={partition.markers}/>
+        {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onSelect={interactive ? onSelectStop : undefined}/>}
+        {Array.isArray(userLocation) && userLocation.length === 2 && (
+          <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading && !backgrounded} />
+        )}
+      </Map>}
+      {/* An opaque sibling covers native SurfaceView as well as TextureView
+          while loading, without depending on view alpha or replacing the renderer. */}
+      {status && fallback && <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]}>{fallback}</View>}
+      {status && !fallback && <OpenFreeMapStatus message={status} onRetry={status.startsWith('Loading') ? undefined : onRetry} />}
+    </>
+  );
+}
+
+export function OpenFreeMap(props: OpenFreeMapProps) {
+  const [attempt, setAttempt] = useState(0);
+  const mapLibre = loadMapLibre();
+  const fallback = props.fallback ?? <OpenFreeMapStatus message="Map unavailable on this device." />;
+  if (!mapLibre) return fallback;
+  return <MapBoundary key={attempt} fallback={fallback}><NativeMap {...props} onRetry={() => setAttempt(n => n+1)} library={mapLibre} /></MapBoundary>;
+}

@@ -1,1 +1,1 @@
-export { JourneyScreen as default } from '@/features/transit/transit-screens';
+export { VehicleJourneyScreen as default } from '@/features/transit';

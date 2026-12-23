@@ -33,7 +33,7 @@ Both languages share semantic and layout roles. All seven rider screens switch t
 - Clay: give the product one distinctive motif with an actual job. No ambient animation during a critical handoff.
 - Transit/Israel: distinguish direction from stop, isolate mixed-script route tokens, and require affirmative physical cues before alighting.
 
-The native source already has distinct service badges, a status-aware journey model and typed fare amounts; reuse those. The current route comparison reads many equal-weight facts and the ride page spends its strongest attention on a ring. This concept tests a different hierarchy rather than inventing a new transit backend. See [research fieldbook](../design-research/README.md), [route comparison](../../apps/mobile/src/features/planning/route-option.tsx) and [journey screen](../../apps/mobile/src/features/journey/journey-screen.tsx).
+The native source already has distinct service badges, a status-aware journey model and typed fare amounts; reuse those. The current route comparison reads many equal-weight facts and the ride page spends its strongest attention on a ring. This concept tests a different hierarchy rather than inventing a new transit backend. See [research fieldbook](../design-research/README.md), [route comparison](../../apps/mobile/src/features/planning/components/route-option.tsx) and [journey screen](../../apps/mobile/src/features/journey/screens/journey-screen.tsx).
 
 ## Where Relay might fail
 

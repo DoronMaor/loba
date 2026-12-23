@@ -1,4 +1,4 @@
-import { interfaceIsRTL } from '@/theme/interface-locale';
+import { interfaceIsRTL } from '@/i18n/interface-locale';
 import { Platform } from 'react-native';
 
 // Android's native slide resources use physical X offsets. On iOS the right

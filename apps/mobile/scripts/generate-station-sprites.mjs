@@ -3,7 +3,7 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {stationSignSvg} from '../src/components/station-sign-art.ts';
+import {stationSignSvg} from '../src/components/transit/station-sign-art.ts';
 
 const palette = JSON.parse(readFileSync(new URL('../palette.json', import.meta.url), 'utf8'));
 for (const mode of ['bus','train','lightRail']) {

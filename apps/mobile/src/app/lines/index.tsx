@@ -1,1 +1,1 @@
-export { TransitSearchScreen as default } from '@/features/transit/transit-search-screen';
+export { TransitSearchScreen as default } from '@/features/transit';
