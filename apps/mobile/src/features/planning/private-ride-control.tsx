@@ -1,6 +1,7 @@
 import { colors, radii, spacing, typography } from '@/theme';
-import { useMemo, useRef, type ReactNode } from 'react';
-import { I18nManager, PanResponder, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import Slider from '@react-native-assets/slider';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -12,7 +13,6 @@ import { confirmSelection } from '@/components/selection-feedback';
 const min = 5;
 const max = 35;
 const step = 5;
-const trackInset = 12;
 
 function clamp(minutes: number) {
   return Math.max(min, Math.min(max, minutes));
@@ -49,7 +49,7 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
           aria-hidden={!enabled}
         >
           {enabled && <Animated.View entering={morph.entering} exiting={morph.exiting} style={styles.revealBody}>
-            <TimeSlider {...timing} enabled />
+            <TimeSlider {...timing} />
           </Animated.View>}
         </Animated.View>
       )}
@@ -57,48 +57,12 @@ export function PrivateRideControl({ direction, enabled, onToggle, timing, child
   );
 }
 
-function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes: number; onChange: (minutes: number) => void }) {
-  const width = useRef(0);
-  const start = useRef(0);
-  const responder = useMemo(() => {
-    function choose(x: number) {
-      if (width.current <= trackInset * 2) return;
-      const distance = I18nManager.isRTL ? width.current - x : x;
-      const fraction = (distance - trackInset) / (width.current - trackInset * 2);
-      onChange(clamp(min + Math.round(fraction * (max - min) / step) * step));
-    }
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderGrant: (event) => {
-        start.current = event.nativeEvent.locationX;
-        choose(start.current);
-      },
-      onPanResponderMove: (_, gesture) => choose(start.current + gesture.dx),
-    });
-  }, [onChange]);
-
-  const fill: `${number}%` = `${(minutes - min) / (max - min) * 100}%`;
-  const keyboard = {
-    onKeyDown(event: { key?: string; nativeEvent?: { key: string }; preventDefault: () => void }) {
-      const key = event.nativeEvent?.key ?? event.key;
-      const decrease = I18nManager.isRTL ? 'ArrowRight' : 'ArrowLeft';
-      const increase = I18nManager.isRTL ? 'ArrowLeft' : 'ArrowRight';
-      const next = key === 'Home' ? min : key === 'End' ? max
-        : key === decrease || key === 'ArrowDown' ? minutes - step
-        : key === increase || key === 'ArrowUp' ? minutes + step : undefined;
-      if (next === undefined) return;
-      event.preventDefault();
-      onChange(clamp(next));
-    },
-  };
+function TimeSlider({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
   return (
     <View style={styles.sliderArea}>
       <View style={styles.sliderHeader}><Text style={styles.caption}>Time to reach transit</Text><Text style={styles.value}>{minutes} min</Text></View>
       <View
-        {...responder.panHandlers}
-        {...keyboard}
         accessible
-        tabIndex={enabled ? 0 : -1}
         accessibilityRole="adjustable"
         accessibilityLabel="Time to reach transit" accessibilityHint="Adjust in five-minute steps"
         accessibilityValue={{ min, max, now: minutes, text: `${minutes} minutes` }}
@@ -107,12 +71,13 @@ function TimeSlider({ enabled, minutes, onChange }: { enabled: boolean; minutes:
           const action = event.nativeEvent.actionName;
           if (action === 'increment' || action === 'decrement') onChange(clamp(minutes + (action === 'increment' ? step : -step)));
         }}
-        onLayout={(event) => { width.current = event.nativeEvent.layout.width; }}
         style={styles.touchTrack}
       >
-        <View pointerEvents="none" style={styles.track}>
-          <View style={[styles.fill, { width: fill }]} />
-          <View style={[styles.knob, { start: fill }]} />
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Slider value={minutes} onValueChange={onChange} minimumValue={min} maximumValue={max}
+            step={step} thumbSize={18} trackHeight={4}
+            style={{height: rideChipTouchSize}} thumbStyle={styles.knob} thumbTintColor={colors.surface}
+            minimumTrackTintColor={colors.dark} maximumTrackTintColor={colors.controlBorder} />
         </View>
       </View>
     </View>
@@ -128,8 +93,6 @@ const styles = StyleSheet.create({
   sliderHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'baseline' },
   caption: { ...typography.description, flexShrink: 1 },
   value: { ...typography.body, fontVariant: ['tabular-nums'] },
-  touchTrack: { minHeight: rideChipTouchSize, paddingHorizontal: trackInset, justifyContent: 'center' },
-  track: { height: 4, backgroundColor: colors.controlBorder, borderRadius: radii.pill },
-  fill: { height: 4, backgroundColor: colors.dark, borderRadius: radii.pill },
-  knob: { position: 'absolute', top: -7, marginStart: -9, width: 18, height: 18, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.dark },
+  touchTrack: { paddingHorizontal: spacing.xs },
+  knob: { borderWidth: 2, borderColor: colors.dark },
 });

@@ -1,6 +1,6 @@
 import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { colors } from '@/theme';
-import type { StyleSpecification } from 'maplibre-gl';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { PreviewRoute } from './planning';
 import { transitApi } from './transit';
 

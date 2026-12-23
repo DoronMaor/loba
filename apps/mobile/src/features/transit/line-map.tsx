@@ -6,7 +6,6 @@ import type { RideHighlight } from './line-stops';
 import { createRouteMapStyle } from '@/api/route-map';
 import type { DirectionDetail } from '@/api/transit-reader';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { StaticMapPreview } from '@/features/home/static-map-preview';
 import { HomeMap } from '@/features/home/home-map';
 import type { MapStop } from '@/features/home/open-free-map-config';
 import { fitRoute } from '@/features/journey/ride-guidance';
@@ -50,11 +49,11 @@ export function LineMap({ line, highlight, selectedId, expanded = false }: {
 
   if (!map) return <View style={StyleSheet.absoluteFill}><AppText>Map unavailable for this trip</AppText></View>;
   return (
-    <View testID="line-map" pointerEvents={expanded ? "none" : "box-none"} style={StyleSheet.absoluteFill} accessible={expanded}
+    <View testID="line-map" pointerEvents="box-none" style={StyleSheet.absoluteFill} accessible={expanded}
       accessibilityLabel={'Map of line ' + line.id}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
-      {size.width > 0 && (expanded ? <HomeMap interactive={false} route={map.route} stops={map.markers}
-        center={map.center} zoom={map.zoom} animateCamera={reduced === false} /> : <StaticMapPreview center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />)}
+      {size.width > 0 && <HomeMap route={map.route} stops={map.markers}
+        center={map.center} zoom={map.zoom} animateCamera={reduced === false} />}
     </View>
   );
 }

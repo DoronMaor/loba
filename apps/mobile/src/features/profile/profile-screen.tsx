@@ -3,8 +3,8 @@ import { IllustratedMap } from '@/features/home/home-map';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { useCallback, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { useState } from 'react';
+import { router } from 'expo-router';
 import { I18nManager, StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -14,20 +14,12 @@ import { transitApi } from '@/api/transit';
 import { BackButton } from '@/components/back-button';
 import { Wordmark } from '@/components/brand/wordmark';
 import { Screen } from '@/components/screen';
-import { mockApi } from '@/api';
-import type { SavedPlaces } from '@/api/saved-place-store';
-
-
+import { useQuery } from '@tanstack/react-query';
+import { savedPlacesQuery } from '@/api/saved-places-query';
 
 export function ProfileScreen() {
   const { profile, error, reload } = useRiderProfile();
-  const [places, setPlaces] = useState<SavedPlaces>();
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    void mockApi.getSavedPlaces().then(data => { if (active) setPlaces(data); },
-      () => { if (active) setPlaces(undefined); });
-    return () => { active = false; };
-  }, []));
+  const { data: places } = useQuery(savedPlacesQuery);
   return (
     <Screen
       header={<Text style={styles.avatar}>◎</Text>}

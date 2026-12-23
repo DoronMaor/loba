@@ -1,6 +1,6 @@
 import type { RecordStorage } from './local-record';
-const key='loba-public-stations-v1';
+async function file(){const { File,Paths }=await import('expo-file-system');return new File(Paths.cache,'loba-public-stations-v1.json');}
 export const stationCacheStorage:RecordStorage={
-  async read(){return typeof localStorage==='undefined'?null:localStorage.getItem(key);},
-  async write(data){if(typeof localStorage!=='undefined')localStorage.setItem(key,data);},
+  async read(){const f=await file();return f.exists&&f.size<=512_000?f.text():null;},
+  async write(data){const f=await file();if(!f.exists)f.create();f.write(data);},
 };

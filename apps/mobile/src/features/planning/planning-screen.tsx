@@ -37,9 +37,9 @@ type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
 
 
-export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: {
+export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onExpandedChange, backActionRef }: {
   picker?: { field: 'origin' | 'destination'; selectedId?: string; onChoose: (place: Place) => void; onBack: () => void };
-  inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
+  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
   const { top, bottom } = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
   const [setup, setSetup] = useState<{ slot: SavedPlaceSlot; fromForm: boolean }>();
@@ -47,14 +47,15 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [sessionOnly, setSessionOnly] = useState<Place>();
   const heading = useRef<React.ComponentRef<typeof View>>(null);
   const requestedHeadingFocus = useRef(false);
-  function focusNewRideHeading() {
-    if (!nativeSheet || requestedHeadingFocus.current) return;
+  const focusNewRideHeading = useCallback(() => {
+    if (!sheetVisible || !nativeSheet || requestedHeadingFocus.current) return;
     requestedHeadingFocus.current = true;
     const target = heading.current;
     void AccessibilityInfo.isScreenReaderEnabled().then(enabled => {
       if (enabled && target && heading.current === target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
     }).catch(() => {});
-  }
+  }, [nativeSheet, sheetVisible]);
+  useEffect(focusNewRideHeading, [focusNewRideHeading]);
   const submitting = useRef(false);
   const [openingResults, setOpeningResults] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
@@ -107,18 +108,18 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
   const [approximateStart, setApproximateStart] = useState(false);
   const [mapStart, setMapStart] = useState<Point>(israelCenter);
   const [mapPoint, setMapPoint] = useState<Point>();
-  const [addressLookup, setAddressLookup] = useState<{point: Point; place?: Place}>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (mode !== 'map' || !mapPoint) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      void placesClient.resolveMapPoint(mapPoint).then(place => { if (active) setAddressLookup({point:mapPoint,place}); },
-        () => { if (active) setAddressLookup({point:mapPoint}); });
-    }, 350);
-    return () => { active = false; clearTimeout(timer); };
-  }, [mode, mapPoint, attempt]);
-  const settled = addressLookup?.point === mapPoint ? addressLookup : undefined;
+  const { data: address, isFetching: findingAddress, refetch: retryAddress } = useQuery({
+    queryKey: ['map-address', mapPoint],
+    enabled: mode === 'map' && !!mapPoint,
+    gcTime: 0,
+    networkMode: 'always',
+    queryFn: async () => {
+      if (!mapPoint) throw new Error('Missing map point');
+      const place = await placesClient.resolveMapPoint(mapPoint).catch(() => undefined);
+      return { point: mapPoint, place };
+    },
+  });
+  const settled = findingAddress ? undefined : address;
   const [filter, setFilter] = useState<Filter>('All');
   const [pickup, setPickup] = useState(false);
   const [dropoff, setDropoff] = useState(false);
@@ -222,7 +223,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
 
   return (
     <PlanningViewport neutral={mode !== 'form' || inSheet}>
-      {mode === 'form' && !inSheet && <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview /></View>}
+      {mode === 'form' && !inSheet && <RouteMapPreview />}
       {mode === 'form' && !inSheet && <PlanningTop><BrandBadge /></PlanningTop>}
       {mode !== 'form' && (
         <View style={[styles.pickerTop, { paddingTop: (nativeSheet ? 0 : top) + 4 }]}>
@@ -374,7 +375,7 @@ export function PlanningScreen({ picker, inSheet = false, nativeSheet = false, o
             <PlanningButton label={setupLabel ? `Save ${setupLabel}` : `Set ${fieldName}`} disabled={!settled?.place || saving}
               onPress={() => { if (settled?.place) void chooseResult(settled.place); }} />
             <View style={styles.mapSecondary}>
-              {settled && !settled.place && <FeedbackPressable accessibilityRole="button" style={styles.mapLink} onPress={() => { setAddressLookup(undefined); setAttempt(n => n+1); }}><Text style={styles.mapLinkText}>Retry address lookup</Text></FeedbackPressable>}
+              {settled && !settled.place && <FeedbackPressable accessibilityRole="button" style={styles.mapLink} onPress={() => { void retryAddress(); }}><Text style={styles.mapLinkText}>Retry address lookup</Text></FeedbackPressable>}
               <FeedbackPressable accessibilityRole="button" style={styles.mapLink} onPress={() => setMode('search')}><Text style={styles.mapLinkText}>Search by name</Text></FeedbackPressable>
             </View>
           </> : null}

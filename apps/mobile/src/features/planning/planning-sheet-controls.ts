@@ -1,1 +1,1 @@
-export { ScrollView as SheetScroll, TextInput as SheetInput } from 'react-native';
+export { BottomSheetScrollView as SheetScroll, BottomSheetTextInput as SheetInput } from '@gorhom/bottom-sheet';

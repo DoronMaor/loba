@@ -2,7 +2,7 @@ import { typeSize, typeWeight } from '@/theme/typography';
 import { ServiceBadge } from '@/components/service-badge';
 import { isRail } from '@/api/transport-mode';
 import { FeedbackPressable } from '@/components/feedback-pressable';
-import { type ComponentRef, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -65,7 +65,13 @@ export function JourneyScreen() {
     if (status === 'idle' && (sawActiveRide.current || arrival)) goHome();
   }, [arrival, status, goHome]));
 
-  return <JourneyView ride={ride} unavailable={failed || (status === 'idle' && !hasRouteParams)} goHome={goHome} />;
+  // Navigation can outlast the provider's final step. Retain only the outgoing scene.
+  const outgoing = useRef<typeof ride | undefined>(undefined);
+  const ending = !journey || journey.steps[ride.currentStepIndex]?.kind === 'arrived';
+  useLayoutEffect(() => {
+    if (!ending) outgoing.current = ride;
+  }, [ending, ride]);
+  return <JourneyView ride={ending ? outgoing.current ?? ride : ride} unavailable={failed || (status === 'idle' && !hasRouteParams)} goHome={goHome} />;
 }
 
 type JourneyViewProps = {
@@ -74,7 +80,7 @@ type JourneyViewProps = {
   goHome: () => void;
 };
 
-const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: JourneyViewProps) {
+function JourneyView({ ride, unavailable, goHome }: JourneyViewProps) {
   const { width, height } = useWindowDimensions();
   const ringSize = Math.min(188, width - 72, Math.max(112, height * 0.22));
   const {
@@ -214,13 +220,7 @@ const JourneyView = memo(function JourneyView({ ride, unavailable, goHome }: Jou
       </ScrollView>
     </SafeAreaView>
   );
-}, (previous, next) => {
-  // Keep the outgoing scene intact until the stack removes it. The provider
-  // emits an arrival step and then clears the ride before the navigator finishes returning to Home.
-  if (!previous.ride.journey) return false;
-  const { journey, currentStepIndex } = next.ride;
-  return !journey || journey.steps[currentStepIndex]?.kind === 'arrived';
-});
+}
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.dark },

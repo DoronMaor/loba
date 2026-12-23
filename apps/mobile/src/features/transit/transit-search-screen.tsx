@@ -3,7 +3,7 @@ import { useInputTypeface } from '@/components/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { transportLabels } from '@/api/transport-mode';
-import { memo, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
@@ -26,7 +26,7 @@ const tabs = [
 
 const entryKey = (entry: TransitSearchResult) => entry.id;
 
-const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: (entry: TransitSearchResult) => void }) {
+function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: (entry: TransitSearchResult) => void }) {
   return (
     <FeedbackPressable accessibilityRole="button" onPress={() => onOpen(entry)} style={styles.card}>
       {entry.kind === 'lines'
@@ -44,7 +44,7 @@ const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSea
       <Text style={styles.chevron}>{I18nManager.isRTL ? '‹' : '›'}</Text>
     </FeedbackPressable>
   );
-});
+}
 
 export function TransitSearchScreen() {
   const [kind, setKind] = useState<TransitSearchKind>('lines');

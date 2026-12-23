@@ -33,8 +33,6 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
   const [pageWidth, setPageWidth] = useState(0);
   const [index, setIndex] = useState(currentStepIndex);
   const visibleIndex = useRef(currentStepIndex);
-  // Animated scrollTo emits offsets for the page we just left.
-  const scrollTarget = useRef<number | null>(null);
   const previousReturn = useRef(returnKey);
   const previousRecenter = useRef(recenterKey);
   const previousStep = useRef(currentStepIndex);
@@ -84,7 +82,6 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
   const showPage = useCallback((next: number) => {
     if (next === visibleIndex.current || next < 0 || next >= steps.length) return;
     confirmSelection();
-    scrollTarget.current = next;
     pager.current?.scrollTo({ x: next * pageWidth, animated: reduceMotion === false && Math.abs(next - visibleIndex.current) === 1 });
     updateIndex(next);
   }, [pageWidth, reduceMotion, steps.length, updateIndex]);
@@ -98,7 +95,6 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
     const following = visibleIndex.current === previousStep.current;
     previousStep.current = currentStepIndex;
     if (!following && !recentered) return;
-    scrollTarget.current = visibleIndex.current === currentStepIndex ? null : currentStepIndex;
     updateIndex(currentStepIndex);
     pager.current?.scrollTo({ x: currentStepIndex * pageWidth, animated: false });
   }, [currentStepIndex, pageWidth, recenterKey, returnKey, updateIndex]);
@@ -123,15 +119,8 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
             pagingEnabled
             style={styles.pager}
             showsHorizontalScrollIndicator={false}
-            scrollEventThrottle={32}
-            onTouchStart={() => { scrollTarget.current = null; }}
-            onScrollBeginDrag={() => { scrollTarget.current = null; }}
-            onScroll={({ nativeEvent }) => {
+            onMomentumScrollEnd={({ nativeEvent }) => {
               const offset = Math.abs(nativeEvent.contentOffset.x);
-              if (scrollTarget.current !== null) {
-                if (Math.abs(offset - scrollTarget.current * pageWidth) < 1) scrollTarget.current = null;
-                return;
-              }
               updateIndex(Math.max(0, Math.min(steps.length - 1, Math.round(offset / pageWidth))));
             }}
           >

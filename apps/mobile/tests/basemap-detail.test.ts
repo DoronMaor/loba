@@ -1,4 +1,4 @@
-import type { StyleSpecification } from 'maplibre-gl';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { colors } from '@/theme';
 import { getNativeThemedMapStyle, getThemedMapStyle, openFreeMapStyle, themeBasemap } from '@/features/home/open-free-map-config';
 

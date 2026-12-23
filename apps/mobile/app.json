@@ -18,10 +18,6 @@
         }
       ]
     ],
-    "web": {
-      "output": "single",
-      "favicon": "./assets/branding/app-icon.png"
-    },
     "experiments": {
       "typedRoutes": true
     },

@@ -1,9 +1,9 @@
 import { transitApi } from '@/api/transit';
-import { layoutMarkers } from '@/features/home/marker-layout';
+import { markerStyles } from '@/features/home/marker-styles';
 import { mapStopLabel, openFreeMapCenter, openFreeMapZoom } from '@/features/home/open-free-map-config';
 
 test('default Home sample map shows space between the bus, train and light-rail signs', () => {
-  const map = layoutMarkers(transitApi.getHomeStations(), openFreeMapZoom);
+  const map = markerStyles(transitApi.getHomeStations());
   const center = openFreeMapCenter;
   const scale = 512 * 2 ** openFreeMapZoom / 360;
   const positions = map.flatMap(({ stop }) => {

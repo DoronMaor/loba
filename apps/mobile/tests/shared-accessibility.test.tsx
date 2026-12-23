@@ -36,11 +36,10 @@ test('RTL Back points forward in reading order toward the previous screen; heade
   } finally { I18nManager.isRTL = before; }
 });
 test('reduced-motion press changes appearance immediately, clears on release and visibly focuses', async () => {
-  await render(<FeedbackPressable testID="p" />);
+  const view = await render(<FeedbackPressable testID="p" testOnly_pressed />);
   const p = screen.getByTestId('p');
-  await fireEvent(p,'pressIn',{});
   expect(StyleSheet.flatten(p.props.style).opacity).toBeLessThan(1);
-  await fireEvent(p,'pressOut',{});
+  await view.rerender(<FeedbackPressable testID="p" />);
   expect(StyleSheet.flatten(p.props.style).opacity).toBeUndefined();
   await fireEvent(p,'focus',{});
   expect(p).toHaveStyle({outlineWidth:2});

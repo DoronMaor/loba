@@ -1,18 +1,18 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors } from '@/theme';
+import type { MapStop } from '@/features/home/open-free-map-config';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { FavoriteMapButton } from './map-actions';
-import { StaticMapPreview } from '@/features/home/static-map-preview';
+import { HomeMap } from '@/features/home/home-map';
 
-export function TransitMapScreen({ children, map, center, favorite, onFavorite, kind }: {
+export function TransitMapScreen({ children, station, favorite, onFavorite, kind }: {
   children: ReactNode;
-  map: ReactNode;
-  center: [number, number];
+  station: MapStop;
   favorite: boolean;
   onFavorite: () => void;
   kind: 'line' | 'stop';
@@ -25,7 +25,9 @@ export function TransitMapScreen({ children, map, center, favorite, onFavorite, 
           <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
           <FavoriteMapButton kind={kind} favorite={favorite} onPress={onFavorite} />
         </View>
-        <View><StaticMapPreview center={center} />{map}</View>
+        <View style={styles.map} accessibilityLabel={'Map of ' + station.name}>
+          <HomeMap center={station.coordinates} stops={[station]} selectedStopId={station.id} />
+        </View>
         <View style={styles.sheet}>{children}</View>
       </ScrollView>
     </View>
@@ -47,6 +49,7 @@ export function TransitTabs<T extends string>({ labels, value, select }: { label
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mapBg },
   page: { width: '100%', maxWidth: 520, alignSelf: 'center', flexGrow: 1 },
+  map: { height: 160 },
   mapHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14 },
   mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${colors.shadow}` },
   sheet: { minHeight: 380, flexGrow: 1, padding: 16, gap: 12, borderTopLeftRadius: 27, borderTopRightRadius: 27, backgroundColor: colors.bg },

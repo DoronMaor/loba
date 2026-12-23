@@ -1,7 +1,7 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionOption } from '@/components/selection-option';
 import { colors, radii, typography } from '@/theme';
-import { memo, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +43,7 @@ export function TripTimePicker({ open = true, schedule, onChange, close }: TimeP
   );
 }
 
-const TimeForm = memo(function TimeForm({ schedule, stage, dismiss }: {
+function TimeForm({ schedule, stage, dismiss }: {
   schedule?: TripTime;
   stage: (value?: TripTime) => void;
   dismiss: () => void;
@@ -102,7 +102,7 @@ const TimeForm = memo(function TimeForm({ schedule, stage, dismiss }: {
       </FeedbackPressable>
     </SheetScroll>
   );
-});
+}
 
 const styles = StyleSheet.create({
   body: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 12, gap: 12 },

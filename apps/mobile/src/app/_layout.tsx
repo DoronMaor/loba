@@ -1,5 +1,6 @@
-import { Platform } from 'react-native';
+import { I18nManager, Platform } from 'react-native';
 import { useEffect } from 'react';
+import { FloatingNavigation } from '@/features/home/map-navigation';
 import { routeAnimation } from '@/animations/navigation';
 import { getThemedMapStyle } from '@/features/home/open-free-map-config';
 import { HomeLocationProvider } from '@/features/home/use-device-location';
@@ -28,6 +29,16 @@ function Navigation() {
       <Stack.Screen name="plan/results" options={Platform.OS === 'android' ? {
         presentation: 'transparentModal', contentStyle: {backgroundColor: colors.surface},
       } : {}} />
+      {(['search', 'profile'] as const).map(name => (
+        <Stack.Screen key={name} name={name} options={{
+          presentation: 'transparentModal',
+          animation: reduced !== false ? 'none' : name === 'profile'
+            ? I18nManager.isRTL ? 'slide_from_right' : 'slide_from_left'
+            : I18nManager.isRTL ? 'slide_from_left' : 'slide_from_right',
+          animationTypeForReplace: 'push',
+          contentStyle: { backgroundColor: 'transparent' },
+        }} />
+      ))}
       <Stack.Screen name="journey" options={{
         contentStyle: { backgroundColor: colors.dark },
       }} />
@@ -51,7 +62,7 @@ export default function RootLayout() {
           <FontAvailability.Provider value={loaded}>
             <ApiQueryProvider>
               <ActiveJourneyProvider>
-                <MotionPreferences><Navigation /></MotionPreferences>
+                <MotionPreferences><FloatingNavigation><Navigation /></FloatingNavigation></MotionPreferences>
               </ActiveJourneyProvider>
             </ApiQueryProvider>
           </FontAvailability.Provider>

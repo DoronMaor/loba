@@ -11,15 +11,16 @@ export function iconPaint(name: keyof typeof iconPaths, color: string) {
   return name === 'walk' ? { fill: color, stroke: 'none' } : { fill: 'none', stroke: color };
 }
 
-export function Icon({ name, size, color = colors.dark, accessibilityLabel }: {
+export function Icon({ name, size, color = colors.dark, accessibilityLabel, strokeWidth }: {
   name: keyof typeof iconPaths;
   size: number;
   color?: string;
   accessibilityLabel?: string;
+  strokeWidth?: number;
 }) {
   return (
     <Svg {...glyphAccessibility(accessibilityLabel)} width={size} height={size} viewBox="0 0 32 32">
-      <Path d={iconPaths[name]} {...iconPaint(name, color)} strokeWidth={name === 'plus' ? 4.5 : 2.1} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={iconPaths[name]} {...iconPaint(name, color)} strokeWidth={strokeWidth ?? (name === 'plus' ? 4.5 : 2.1)} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

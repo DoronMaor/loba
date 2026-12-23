@@ -15,9 +15,14 @@ import type { Line } from './line-map';
 export function usePassages(lineId: string, stopId: string, reverse: boolean) {
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => runWhileForeground(() => {
-    setNow(new Date());
-    const timer = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(timer);
+    // The simulated timetable changes only at service-clock minute boundaries.
+    let timer: ReturnType<typeof setTimeout>;
+    function tick() {
+      setNow(new Date());
+      timer = setTimeout(tick, 60_000 - Date.now() % 60_000);
+    }
+    tick();
+    return () => clearTimeout(timer);
   }), []));
   return useMemo(() => transitApi.getLinePassages(lineId, stopId, reverse, now), [lineId, stopId, reverse, now]);
 }

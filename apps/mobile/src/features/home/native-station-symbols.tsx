@@ -57,7 +57,7 @@ export const NativeStationSymbols = memo(function NativeStationSymbols({ library
     {!!data.features.length && <GeoJSONSource id="loba-stations" ref={source} data={data} cluster={!screenReader} clusterRadius={40}
       clusterMaxZoom={STATION_CLUSTER_MAX_ZOOM} onPress={onSelect || onExpand ? press : undefined} hitbox={hitbox}>
       <Layer id="loba-station-signs" type="symbol" filter={['!', ['has','point_count']]}
-        layout={{'icon-image':['get','sprite'],'icon-size':['get','iconScale'],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
+        layout={{'icon-image':['get','sprite'],'icon-size':['*',0.8,['get','iconScale']],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
       <Layer id="loba-station-clusters" type="circle" filter={['has','point_count']}
         paint={{'circle-radius':15,'circle-color':colors.dark,'circle-stroke-width':2,'circle-stroke-color':colors.surface}}/>
       <Layer id="loba-station-counts" type="symbol" filter={['has','point_count']}
@@ -65,7 +65,7 @@ export const NativeStationSymbols = memo(function NativeStationSymbols({ library
         paint={{'text-color':colors.surface}}/>
     </GeoJSONSource>}
     {selected && <GeoJSONSource id="loba-selected-station" data={selected} hitbox={hitbox} onPress={onSelect ? press : undefined}>
-      <Layer id="loba-selected-station-sign" type="symbol" layout={{'icon-image':['get','sprite'],'icon-size':['get','iconScale'],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
+      <Layer id="loba-selected-station-sign" type="symbol" layout={{'icon-image':['get','sprite'],'icon-size':['*',0.8,['get','iconScale']],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
     </GeoJSONSource>}
   </>;
 });

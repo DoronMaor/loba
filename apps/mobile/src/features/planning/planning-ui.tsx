@@ -4,33 +4,16 @@ import { Icon } from '@/components/icon';
 import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from './ride-chip-metrics';
 import { ExpandableRideChip } from './expandable-ride-chip';
 import { SelectionOption } from '@/components/selection-option';
-import { transportColors, type TransportMode } from '@/api/transport-mode';
 import { buttons, colors, radii, typography } from '@/theme';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import type { ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { RideNavigationMark } from './ride-navigation-mark';
 
 export function PlanningViewport({ children, neutral = false }: { children: ReactNode; neutral?: boolean }) {
-  const { width } = useWindowDimensions();
-  return <View style={[styles.viewport, { width: Math.min(width, 480) }, neutral && { backgroundColor: colors.bgNeutral }]}>{children}</View>;
-}
-
-export function PreviewMap({ geometry = [] }: { geometry?: { path: string; kind: TransportMode | 'walk' }[] }) {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice">
-      <Rect width={360} height={280} fill={colors.mapBg} />
-      <Rect x={18} y={65} width={75} height={48} rx={10} fill={colors.park} />
-      <Rect x={251} y={192} width={73} height={45} rx={10} fill={colors.park} />
-      <Path d="M70 -10L96 290 M288 -20L254 285 M-10 115L370 283 M-10 310L371 99 M173 -10L229 246" stroke={colors.surface} strokeWidth={12} fill="none" />
-      <Circle cx={139} cy={197} r={21} fill={colors.locationHalo} />
-      <Circle cx={139} cy={197} r={8} fill={colors.brandGreen} stroke={colors.white} strokeWidth={3} />
-      {geometry.map((segment) => <Path key={segment.path} d={segment.path} stroke={segment.kind === 'walk' ? colors.inkSubtle : transportColors[segment.kind]} strokeWidth={segment.kind === 'walk' ? 3 : 5} strokeDasharray={segment.kind === 'walk' ? '4 6' : undefined} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}
-    </Svg>
-  );
+  return <View style={[styles.viewport, neutral && { backgroundColor: colors.bgNeutral }]}>{children}</View>;
 }
 
 export function PlanningTop({ children, inline = false, style }: { children: ReactNode; inline?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -116,7 +99,7 @@ const styles = StyleSheet.create({
     borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.controlBorder },
   unsetLabel: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.label },
   savedLabel: { color: colors.ink, fontWeight: typeWeight.bold, fontSize: typeSize.label },
-  viewport: { flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
+  viewport: { width: '100%', maxWidth: 480, flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
   top: { position: 'absolute', zIndex: 1, alignSelf: 'center', width: '92%', flexDirection: 'row', alignItems: 'center', borderRadius: radii.lg, backgroundColor: colors.surface, minHeight: 50, paddingHorizontal: 14, gap: 10 },
   inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
   button: buttons.primary,

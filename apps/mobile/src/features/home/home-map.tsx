@@ -1,5 +1,5 @@
-import { projectSnapshot } from './map-snapshot-cache';
-import { layoutMarkers } from './marker-layout';
+import { projectFallback } from './fallback-projection';
+import { markerStyles } from './marker-styles';
 import { colors } from '@/theme';
 import { iconPaint, iconPaths } from '@/components/icon';
 import { StationSign } from '@/components/station-sign';
@@ -72,7 +72,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   function project([x, y]: number[]) {
-    return projectSnapshot([x, y], center, zoom, size.width, size.height);
+    return projectFallback([x, y], center, zoom, size.width, size.height);
   }
   const dot = userLocation && project(userLocation);
   const segments = route?.sources.itinerary.data.features.map(({ properties, geometry }) => ({
@@ -91,7 +91,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
           {segments?.map(({ d, color, width }, i) => (
             <Path key={i} d={d} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
-          {layoutMarkers(stops, zoom).map(({ stop: entry, diameter, iconSize }) => {
+          {markerStyles(stops).map(({ stop: entry, diameter, iconSize }) => {
             if (!entry.guidance) return null;
             const [x, y] = project(entry.coordinates);
             if (entry.guidance.icon === 'dot') return (
@@ -202,9 +202,4 @@ export const HomeMap = memo(function HomeMap({
       />
     </View>
   );
-}, (before, after) => {
-  // Hold the visible sliver of the map in place, without remounting the renderer.
-  if (before.paused && after.paused) return true;
-  const keys = Object.keys({...before,...after}) as (keyof typeof before)[];
-  return keys.every(key => Object.is(before[key], after[key]));
 });

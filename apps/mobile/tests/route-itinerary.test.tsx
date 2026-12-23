@@ -8,7 +8,7 @@ import { RouteItinerary } from '../src/features/planning/route-itinerary';
 
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 let mockLineParams: Record<string,string> = {};
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockLineParams, useFocusEffect: (fn: () => void) => require('react').useEffect(fn,[fn]) }));
+jest.mock('expo-router', () => ({ useIsFocused: () => true, router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockLineParams, useFocusEffect: (fn: () => void) => require('react').useEffect(fn,[fn]) }));
 const mockActiveMaps = new Set<symbol>();
 jest.mock('../src/features/home/home-map', () => ({
   HomeMap: jest.fn(() => { require('react').useEffect(() => {const id=Symbol(); mockActiveMaps.add(id); return () => {mockActiveMaps.delete(id);};},[]); return null; }),
@@ -77,10 +77,10 @@ test('expanding and closing the route keeps only one active map renderer', async
   const {routes} = await listPreviewRoutes('azrieli', {});
   const view=await render(<JourneyMapPreview route={routes[0]} origin="Home" destination="Azrieli" />);
   await fireEvent(screen.getByTestId('inline-route-map-frame'),'layout',{nativeEvent:{layout:{width:340,height:220}}});
-  expect(mockActiveMaps.size).toBe(0); // Inline: no MapLibre view.
+  expect(mockActiveMaps.size).toBe(1); // Inline MapLibre view.
   await fireEvent.press(screen.getByLabelText('Expand route map'));
   expect(mockActiveMaps.size).toBe(1);
   await fireEvent.press(screen.getByLabelText('Close route map'));
-  expect(mockActiveMaps.size).toBe(0);
+  expect(mockActiveMaps.size).toBe(1);
   await view.unmount(); expect(mockActiveMaps.size).toBe(0);
 });

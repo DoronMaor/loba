@@ -11,19 +11,19 @@ jest.mock('@/features/planning/trip-time-picker', () => ({
 let mockRouteParams: Record<string, string> = {};
 import { HomeScreen } from '@/features/home/home-screen';
 import { NewRideSheet } from '@/features/planning/new-ride-sheet';
-jest.mock('@/features/planning/planning-sheet', () => jest.requireActual('../src/features/planning/planning-sheet.native'));
-jest.mock('@/features/planning/planning-sheet-controls', () => jest.requireActual('../src/features/planning/planning-sheet-controls.native'));
+jest.mock('@/features/planning/planning-sheet', () => jest.requireActual('../src/features/planning/planning-sheet.tsx'));
+jest.mock('@/features/planning/planning-sheet-controls', () => jest.requireActual('../src/features/planning/planning-sheet-controls.ts'));
 jest.mock('@gorhom/bottom-sheet', () => {
   const R = require('react'), RN = require('react-native');
   // Native BottomSheetContent switches React element type on this prop; React
   // consequently unmounts the entire planner when the gesture policy changes.
   const Drag = ({children}: any) => R.createElement(RN.View, null, children);
-  return {__esModule:true, default: ({children, index, enableContentPanningGesture, onChange, onClose, enablePanDownToClose, enableHandlePanningGesture, topInset, handleStyle}: any) =>
-    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index, onChange, onClose, enablePanDownToClose, enableHandlePanningGesture, topInset, handleStyle}, children)),
+  return {__esModule:true, default: ({children, index, enableContentPanningGesture, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture = true, topInset, handleStyle}: any) =>
+    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture, topInset, handleStyle}, children)),
     BottomSheetScrollView: RN.ScrollView, BottomSheetTextInput: RN.TextInput,
     BottomSheetBackdrop: RN.View, useBottomSheetTimingConfigs: () => ({})};
 });
-jest.mock('expo-router', () => ({router: {push:jest.fn(), back:jest.fn(), canGoBack:()=>true}, useLocalSearchParams:()=>mockRouteParams, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
+jest.mock('expo-router', () => ({router: {push:jest.fn(), back:jest.fn(), canGoBack:()=>true}, useLocalSearchParams:()=>mockRouteParams, useIsFocused: () => true, useFocusEffect: (fn: any) => require('react').useEffect(fn,[fn])}));
 jest.mock('react-native-reanimated', () => require('./motion-mock'));
 jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top:32,bottom:0})}));
 jest.mock('@/components/selection-feedback', () => ({confirmSelection: () => {},playHaptic:()=>{}}));
@@ -39,7 +39,7 @@ test('native New Ride keeps both endpoint pickers mounted across sheet expansion
     await fireEvent.press(toggle);
     expect(toggle.props.accessibilityState.checked).toBe(true);
     if (direction === 'to') {
-      const slider = screen.getByRole('adjustable');
+      const slider = screen.getByLabelText('Time to reach transit');
       await fireEvent(slider, 'accessibilityAction', {nativeEvent:{actionName:'increment'}});
       expect(slider.props.accessibilityValue.now).toBe(20);
     }
@@ -84,7 +84,7 @@ test('native snap notifications stay in sync without remounting New Ride', async
   expect(sheet(1)).toBeVisible();
   await fireEvent(sheet(1),'change',0);
   expect(screen.getByRole('header',{name:'Destination'})).toBeVisible();
-  await fireEvent(sheet(0),'close');
+  await fireEvent(sheet(0), 'animate', 0, -1);
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 
