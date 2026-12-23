@@ -16,7 +16,7 @@ import { stationCatalog, getTransitServiceDay, stationTimetable, transitApi } fr
 import { StationSign } from '@/components/station-sign';
 import { FeedbackPressable } from '@/components/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
-import { Timetable } from './transit-screens';
+import { Timetable } from './departure-timetable';
 import { modeName } from '@/theme/transport-copy';
 
 const weekday = new Intl.DateTimeFormat(t('en','he'), { weekday: 'short', timeZone: 'UTC' });

@@ -21,7 +21,7 @@ import { FeedbackPressable } from '@/components/feedback-pressable';
 import { getLineService } from '@/api/line-service';
 import { useQuery } from '@tanstack/react-query';
 import { TransitTabs } from './transit-map-screen';
-import { Timetable } from './transit-screens';
+import { Timetable } from './departure-timetable';
 import { modeName } from '@/theme/transport-copy';
 
 const tabs = ['Stops', 'Departures', 'Vehicles'] as const;

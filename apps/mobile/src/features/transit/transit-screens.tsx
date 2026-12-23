@@ -6,35 +6,18 @@ import { atlas, colors } from '@/theme';
 import { BackButton } from '@/components/back-button';
 import { useState, type ReactNode } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { useWindowDimensions, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineMap } from './line-map';
 import { LineStops } from './line-stops';
 
-import type { TransitDeparture } from '@/api/transit';
 import { transitReader } from '@/api/transit-reader';
 import { useQuery } from '@tanstack/react-query';
 
 function Screen({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return <ScrollView style={s.screen} contentContainerStyle={[s.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 24 }]}>{children}</ScrollView>;
-}
-
-export function Timetable({ rows }: { rows: readonly TransitDeparture[] }) {
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = width / Math.max(1,fontScale) < 380;
-  const headings = [t('Line','קו'),t('Scheduled','מתוכנן'),t('Expected','צפוי'),t('Status','מצב')];
-  return <View style={s.section}>
-    {!stacked && <View style={s.between}>{headings.map(label => <Text key={label} style={[s.column,s.caption]}>{label}</Text>)}</View>}
-    {rows.map((row,index) => <View key={row.line+':'+row.time+':'+index} accessible
-      accessibilityLabel={[row.line,headings[1]+' '+row.time,headings[2]+' '+row.expected,row.status,t('Simulated','הדמיה')].join(', ')}
-      style={[s.between,s.schedule,stacked && s.stack]}>
-      {[row.line,row.time,row.expected,row.status].map((value,i) => <Text key={i}
-        style={[!stacked && s.column,i === 0 || i === 2 ? s.title : s.secondary]}>
-        {stacked ? headings[i]+' · ' : ''}{value}</Text>)}
-    </View>)}
-  </View>;
 }
 
 function Progress({ stop, total }: { stop: number; total: number }) {
@@ -69,17 +52,12 @@ export function JourneyScreen() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: atlas.paper },
   page: { paddingHorizontal: atlas.gutter, width: '100%', maxWidth: 520, alignSelf: 'center', gap: 10 },
-  section: { gap: 10 },
   heading: { fontSize: typeSize.title, color: colors.ink, fontWeight: typeWeight.extrabold },
-  title: { color: colors.ink, fontSize: typeSize.body, fontWeight: typeWeight.bold },
-  caption: { color: colors.inkSubtle, fontSize: typeSize.tiny },
   secondary: { color: colors.inkSubtle, fontSize: typeSize.hint },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 },
   map: { height: 174, borderRadius: 16, overflow: 'hidden' },
   expanded: { height: 285 },
   mapButton: { position: 'absolute', bottom: 8, end: 8 },
-  schedule: { paddingVertical: 10, borderBottomWidth:StyleSheet.hairlineWidth, borderColor:atlas.rule },
-  stack: {flexDirection:'column',alignItems:'flex-start'}, column:{flex:1,minWidth:0},
   progress: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
   tick: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.controlBorder },
   tickActive: { backgroundColor: colors.inkMuted },

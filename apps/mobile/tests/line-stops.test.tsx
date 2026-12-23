@@ -1,3 +1,4 @@
+import * as copy from '../src/theme/interface-locale';
 import { stopIndexById } from '../src/features/transit/stop-index';
 import { planningClient } from '../src/api/planning';
 import { transitReader } from '../src/api/transit-reader';
@@ -117,7 +118,9 @@ test('station tabs, line filters and dates expose the shared selected styling', 
   expect(screen.getByRole('button', { name: 'All lines', selected: true })).toBeVisible();
   await press('51');
   expect(screen.getByRole('button', { name: '51', selected: true })).toBeVisible();
+  expect(screen.getByLabelText(/51, Scheduled 20:42, Expected 20:44/)).toBeVisible();
   await press('Next date');
+  expect(screen.getByLabelText(/51, Scheduled 20:42, No prediction, Scheduled/)).toBeVisible();
   expect(screen.getByRole('button', { name: '51', selected: true })).toBeVisible();
   expect(screen.getAllByTestId('selection-fill')).toHaveLength(3);
 });
@@ -300,4 +303,15 @@ test('retrying a failed line request recovers the same line in place', async () 
     expect(load).toHaveBeenLastCalledWith('51','forward');
     expect(router.push).not.toHaveBeenCalled();
   } finally { load.mockRestore(); }
+});
+
+test('Hebrew station timetable announces localized sample status and delay', async () => {
+  const language = jest.spyOn(copy, 'atlasCopy').mockImplementation((_english, hebrew) => hebrew);
+  try {
+    mockParams = { id: 'central' };
+    await render(<StationScreen />, {wrapper:ApiQueryProvider});
+    await screen.findByRole('header', {name:'Central Station'});
+    await fireEvent.press(screen.getByRole('tab', {name:'לוח זמנים'}));
+    expect(screen.getByLabelText(/51, מתוכנן 20:42, צפוי 20:44, איחור של 2 דק׳/)).toBeVisible();
+  } finally { language.mockRestore(); }
 });
