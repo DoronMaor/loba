@@ -46,9 +46,9 @@ type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
 
 
-export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onClose, onExpandedChange, backActionRef }: {
+export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onExpandedChange, backActionRef }: {
   picker?: { field: 'origin' | 'destination'; selectedId?: string; otherEndpoint?: EndpointIdentity; onChoose: (place: Place) => void; onBack: () => void };
-  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onClose?: () => void; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
+  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
   const { top, bottom } = useSafeAreaInsets();
   const [schedule,setSchedule] = useState<TripTime>();
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');

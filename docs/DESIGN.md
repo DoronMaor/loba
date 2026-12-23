@@ -140,7 +140,7 @@ This treatment does not replace green recommendations and primary actions, trans
 
 ## Map navigation
 
-Search and Profile slide in as full-screen destinations above the retained Home map. One floating bar stays above the screen stack while the green highlight moves to the active destination. When the bar first appears, it pops upward from below; skip this entrance when reduced motion is enabled. Home holds its camera while these panels are open and keeps the floating navigation available. Switching destinations replaces the current screen so Back returns to Home. New Ride returns to Home and opens its existing sheet. Respect reduced motion.
+Search and Profile slide in as full-screen destinations above the retained Home map. One floating bar stays above the screen stack while the green highlight moves to the active destination. When the bar first appears, use a subtle 10px upward fade over 240ms with a standard ease-out and no overshoot; skip this entrance when reduced motion is enabled. Home holds its camera while these panels are open and keeps the floating navigation available. Switching destinations replaces the current screen so Back returns to Home. New Ride returns to Home and opens its existing sheet. Respect reduced motion.
 
 ## Motion and press feedback
 

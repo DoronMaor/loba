@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import Animated, { Easing, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeInUp, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { atlasCopy as t } from '@/components/fold-atlas';
 import type { ReactNode } from 'react';
@@ -21,6 +21,8 @@ type NavigationProps = {
 };
 
 const RegisterHomeNavigation = createContext<((value: NavigationProps | undefined) => void) | null>(null);
+const barEntrance = FadeInUp.duration(240).easing(Easing.out(Easing.cubic))
+  .withInitialValues({ transform: [{translateY: 10}] });
 
 export function FloatingNavigation({ children }: {children: ReactNode}) {
   const path = usePathname();
@@ -97,9 +99,7 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
     </FeedbackPressable>;
   }
   return (
-    <Animated.View entering={reduced === false
-      ? SlideInDown.duration(360).easing(Easing.out(Easing.back(1.15)))
-      : undefined}
+    <Animated.View entering={reduced === false ? barEntrance : undefined}
       onLayout={({nativeEvent}) => onHeight?.(nativeEvent.layout.height)}
       style={[styles.bar, dark ? styles.dark : styles.light, {bottom: insets.bottom + 23,
         maxWidth: barWidth}]}>

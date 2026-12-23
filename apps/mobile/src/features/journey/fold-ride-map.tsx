@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { JourneyStep } from '@/api/journey';
 import { atlas } from '@/theme';
 import { HomeMap } from '@/features/home/home-map';
