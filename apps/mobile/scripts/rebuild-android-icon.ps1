@@ -1,5 +1,5 @@
 param(
-    [string]$BuildDirectory = 'D:\lb',
+    [string]$BuildDirectory,
     [ValidatePattern('^[A-Za-z]:$')]
     [string]$GradleDrive = 'G:',
     [string]$AndroidSdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }),
@@ -10,7 +10,11 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'android-build-helpers.ps1')
 $sourceDirectory = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$buildDirectory = (Resolve-Path -LiteralPath $BuildDirectory).Path
+$buildDirectory = if ([string]::IsNullOrWhiteSpace($BuildDirectory)) {
+    $sourceDirectory
+} else {
+    (Resolve-Path -LiteralPath $BuildDirectory).Path
+}
 $gradleCache = Join-Path $env:TEMP 'loba-android-gradle'
 $gradleRoot = "$GradleDrive\"
 $ownsMapping = $false
@@ -18,11 +22,8 @@ $originalAndroidHome = $env:ANDROID_HOME
 $originalJavaHome = $env:JAVA_HOME
 $originalGradleHome = $env:GRADLE_USER_HOME
 
-if ($buildDirectory -eq $sourceDirectory) {
-    throw 'Use a separate short-path build copy, such as D:\lb.'
-}
 if (!(Test-Path -LiteralPath (Join-Path $buildDirectory 'node_modules\expo\package.json'))) {
-    throw "Expo dependencies are missing from $buildDirectory. Prepare the build copy first."
+    throw "Expo dependencies are missing from $buildDirectory. Install them with npm.cmd ci first."
 }
 
 Push-Location -LiteralPath $buildDirectory

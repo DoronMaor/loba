@@ -1,5 +1,5 @@
 param(
-    [string]$BuildDirectory = 'D:\lb',
+    [string]$BuildDirectory,
     [ValidatePattern('^[A-Za-z]:$')]
     [string]$GradleDrive = 'G:',
     [string]$AndroidSdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }),
@@ -12,7 +12,11 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'android-build-helpers.ps1')
 $sourceDirectory = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$buildDirectory = (Resolve-Path -LiteralPath $BuildDirectory).Path
+$buildDirectory = if ([string]::IsNullOrWhiteSpace($BuildDirectory)) {
+    $sourceDirectory
+} else {
+    (Resolve-Path -LiteralPath $BuildDirectory).Path
+}
 $gradleCache = Join-Path $env:TEMP 'loba-android-gradle'
 $gradleRoot = "$GradleDrive\"
 $ownsMapping = $false
@@ -20,11 +24,8 @@ $originalAndroidHome = $env:ANDROID_HOME
 $originalJavaHome = $env:JAVA_HOME
 $originalGradleHome = $env:GRADLE_USER_HOME
 
-if ($buildDirectory -eq $sourceDirectory) {
-    throw 'Use a separate short-path build copy, such as D:\lb.'
-}
 if (!(Test-Path -LiteralPath (Join-Path $buildDirectory 'node_modules\expo\package.json'))) {
-    throw "Expo dependencies are missing from $buildDirectory. Prepare the build copy first."
+    throw "Expo dependencies are missing from $buildDirectory. Install them with npm.cmd ci first."
 }
 
 Push-Location -LiteralPath $buildDirectory
@@ -44,23 +45,25 @@ try {
         $ownsMapping = $true
     }
 
-    Write-Host "Syncing mobile source and config to $buildDirectory..."
-    foreach ($file in 'babel.config.js', 'tsconfig.json', 'expo-env.d.ts') {
-        $srcFile = Join-Path $sourceDirectory $file
-        if (Test-Path -LiteralPath $srcFile) {
-            Copy-LobaBuildFile -Source $srcFile -Destination (Join-Path $buildDirectory $file)
-        }
-    }
-    foreach ($dir in 'src', 'assets', 'scripts\babel') {
-        $srcDir = Join-Path $sourceDirectory $dir
-        $dstDir = Join-Path $buildDirectory $dir
-        if (Test-Path -LiteralPath $srcDir) {
-            if ((Test-Path -LiteralPath $dstDir) -and
-                ((Get-Item -LiteralPath $dstDir).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                throw "Cannot mirror files into the linked build directory $dstDir."
+    if ($buildDirectory -ne $sourceDirectory) {
+        Write-Host "Syncing mobile source and config to $buildDirectory..."
+        foreach ($file in 'babel.config.js', 'tsconfig.json', 'expo-env.d.ts') {
+            $srcFile = Join-Path $sourceDirectory $file
+            if (Test-Path -LiteralPath $srcFile) {
+                Copy-LobaBuildFile -Source $srcFile -Destination (Join-Path $buildDirectory $file)
             }
-            & robocopy $srcDir $dstDir /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
-            if ($LASTEXITCODE -ge 8) { throw "Failed to sync $dir to $buildDirectory." }
+        }
+        foreach ($dir in 'src', 'assets', 'scripts\babel') {
+            $srcDir = Join-Path $sourceDirectory $dir
+            $dstDir = Join-Path $buildDirectory $dir
+            if (Test-Path -LiteralPath $srcDir) {
+                if ((Test-Path -LiteralPath $dstDir) -and
+                    ((Get-Item -LiteralPath $dstDir).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    throw "Cannot mirror files into the linked build directory $dstDir."
+                }
+                & robocopy $srcDir $dstDir /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+                if ($LASTEXITCODE -ge 8) { throw "Failed to sync $dir to $buildDirectory." }
+            }
         }
     }
 

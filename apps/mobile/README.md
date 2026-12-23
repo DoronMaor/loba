@@ -15,7 +15,7 @@ For Android, start a virtual device in Android Studio or connect a phone with US
 
 ### Android development build on Windows
 
-If loba is already installed on your USB-connected phone, run these commands from the original `apps/mobile` folder and open loba on the phone. Reuse the Metro server if it is already running on port 8081. TypeScript and UI edits reload through Metro.
+If loba is already installed on your USB-connected phone, run these commands from `apps/mobile` and open loba on the phone. Reuse the Metro server if it is already running on port 8081. TypeScript and UI edits reload through Metro.
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
@@ -23,10 +23,10 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 npx.cmd expo start --localhost --port 8081
 ```
 
-Rebuild the native app after changing a native dependency or native app configuration. If Ninja reports a path longer than 260 characters, use a short physical copy of `apps/mobile`, such as `D:\lb`. Sync your changes into that copy before building. The ARM64 debug build was verified from `D:\lb` with the Gradle cache mapped to `G:\`.
+Rebuild the native app after changing a native dependency or native app configuration. The native build scripts use this `apps/mobile` directory directly. If Ninja reports a path-length error, use a supported Windows long-path configuration rather than building from a second source copy.
 
 ```powershell
-Set-Location D:\lb
+Set-Location D:\Doron\loba\apps\mobile
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 
@@ -46,13 +46,13 @@ After the build finishes, run `subst G: /D` to remove the temporary drive mappin
 
 The launcher and in-app wordmark use the artwork in [assets/branding](assets/branding/). Android shows a system launch screen with the same dark background and centered wordmark as the first frame of the app animation. A native rebuild is required for launcher and system splash changes.
 
-With your USB-debugging-enabled phone connected, run this from the original `apps/mobile` folder. The script uses the existing short-path build copy at `D:\lb` and installs a debug build for the connected device’s ABI. It regenerates the Android project when its config, branding, or dependency lockfile changes.
+With your USB-debugging-enabled phone connected, run this from the `apps/mobile` folder. The script builds and installs a debug build for the connected device’s ABI from this working copy. It regenerates the Android project when its config, branding, or dependency lockfile changes.
 
 ```powershell
 .\scripts\rebuild-android-icon.ps1
 ```
 
-If your build copy or drive letter differs, pass `-BuildDirectory` or `-GradleDrive`. The script removes any temporary drive mapping it created. Start Metro from the original `apps/mobile` folder using the commands above to load the latest app code.
+Pass `-GradleDrive` if `G:` is already in use. The script removes any temporary drive mapping it created. Start Metro from `apps/mobile` using the commands above to load the latest app code.
 
 ### Build a standalone Android APK
 
