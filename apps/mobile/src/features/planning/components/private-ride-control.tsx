@@ -1,5 +1,5 @@
 import { atlasCopy as t } from '@/components/ui/fold-atlas';
-import { colors, radii, spacing, typography } from '@/theme/index';
+import { atlas, colors, spacing, typography } from '@/theme/index';
 import type { ReactNode } from 'react';
 import Slider from '@react-native-assets/slider';
 import { StyleSheet, View } from 'react-native';
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
   clip: { overflow: 'hidden' },
   revealBody: { flexShrink: 0, width: '100%', paddingBottom: spacing.xs },
-  sliderArea: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, borderRadius: radii.md, backgroundColor: colors.surfaceMuted },
+  sliderArea: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, borderRadius: atlas.radius, backgroundColor: atlas.soft },
   sliderHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'baseline' },
   caption: { ...typography.description, flexShrink: 1 },
   value: { ...typography.body, fontVariant: ['tabular-nums'] },

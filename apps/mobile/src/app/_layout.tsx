@@ -1,4 +1,4 @@
-import { I18nManager, Platform } from 'react-native';
+import { Appearance, I18nManager, Platform } from 'react-native';
 import { useEffect } from 'react';
 import { FloatingNavigation } from '@/features/home/components/map-navigation';
 import { routeAnimation } from '@/animations/navigation';
@@ -16,6 +16,7 @@ import { ApiQueryProvider } from '@/lib/query/query-provider';
 import { MotionPreferences, useReducedMotion } from '@/animations/motion-preferences';
 import { ActiveJourneyProvider } from '@/features/journey/hooks/active-journey-context';
 
+if (Platform.OS === 'android') Appearance.setColorScheme('light');
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 0, fade: false });
 

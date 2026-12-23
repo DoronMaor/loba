@@ -2,7 +2,7 @@
 
 | Status | Decision | Source |
 | --- | --- | --- |
-| Implemented | Give Home a compact floating navigation bar, a green New Ride pill, appearance-aware map controls, and station category filters. | [Design](DESIGN.md) |
+| Implemented | Keep the app light regardless of device appearance, including Home's floating navigation bar, map and station filters. Retain the green New Ride pill. | [Design](DESIGN.md) |
 | Implemented | Use immediate Pressable feedback and MapLibre default frame pacing. Retain focus indicators, reduced-motion support and covered-map interaction guards. | [Design](DESIGN.md#motion-and-press-feedback) · [Native checks](NATIVE-RELEASE-CHECKS.md) |
 | Implemented | Use interactive MapLibre previews and native paging. Follow every precise position and valid heading without app throttling or interpolation. Keep idle GPS, approximate permission limits, clustering and foreground safeguards. | [Mobile frontend](FRONTEND.md) · [Native checks](NATIVE-RELEASE-CHECKS.md) |
 | Confirmed | Prioritize real-time visibility, realistic routing, meaningful alternatives, and mid-trip recovery. | [Product chat](https://chatgpt.com/c/6b204a82-21a8-83ed-b6f7-424e09ec32a2) |

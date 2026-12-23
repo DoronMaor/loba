@@ -6,7 +6,7 @@ import { playHaptic } from '@/components/ui/selection-feedback';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { restoreMapFocus } from '../lib/restore-map-focus';
-import { AppState, type HostInstance, Linking, Platform, StatusBar, StyleSheet, useColorScheme, useWindowDimensions, View, Text as SystemText } from 'react-native';
+import { AppState, type HostInstance, Linking, Platform, StatusBar, StyleSheet, useWindowDimensions, View, Text as SystemText } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,9 +87,8 @@ export function HomeScreen() {
   }, []);
   const closeRideSheet = useCallback(() => setRideSheetOpen(false), []);
   const [selectedStopId, setSelectedStopId] = useState<string>();
-  const dark = useColorScheme() === 'dark';
-  const glass = dark ? styles.glassDark : styles.glassLight;
-  const labelColor = dark ? colors.white : colors.ink;
+  const glass = styles.glassLight;
+  const labelColor = colors.ink;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [stationMode, setStationMode] = useState<TransportMode>();
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
@@ -235,7 +234,7 @@ export function HomeScreen() {
 
   return (
     <View style={[styles.screen, { width: screenWidth }]}>
-      <StatusBar barStyle={showSplash || dark ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={showSplash ? 'light-content' : 'dark-content'} />
       <View style={styles.content} pointerEvents={showRideSheet || !focused ? 'none' : 'auto'} importantForAccessibility={showSplash || showRideSheet || !focused ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={showSplash || showRideSheet || !focused}>
         <View style={StyleSheet.absoluteFill}>
           <View style={Platform.OS === 'android' ? StyleSheet.absoluteFill : [styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
@@ -290,7 +289,7 @@ export function HomeScreen() {
                       setFiltersOpen(false);
                     }}>
                     <SystemText style={{color: labelColor, fontSize: 15}}>{mode ? transportLabels[mode] : 'All stations'}</SystemText>
-                    {mode === stationMode && <Icon name="check" size={16} color={dark ? colors.brandGreen : colors.ink} />}
+                    {mode === stationMode && <Icon name="check" size={16} color={colors.ink} />}
                   </FeedbackPressable>
                 ))}
               </Animated.View>}
@@ -412,7 +411,6 @@ const styles = StyleSheet.create({
   map: { position: 'absolute', top: -68, bottom: -68, right: -68, left: -68 },
   topBar: { position: 'absolute', zIndex: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   glassLight: { backgroundColor: colors.surface, borderColor: colors.surface },
-  glassDark: { backgroundColor: colors.darkCard, borderColor: colors.border },
   brand: { boxShadow: `0px 6px 16px ${colors.shadowLight}` },
   hidden: { opacity: 0 },
   round: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 3px 12px ${colors.shadowLight}` },

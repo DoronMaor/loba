@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RideNavigationMark } from './ride-navigation-mark';
 
 export function PlanningViewport({ children, neutral = false }: { children: ReactNode; neutral?: boolean }) {
-  return <View style={[styles.viewport, neutral && { backgroundColor: colors.bgNeutral }]}>{children}</View>;
+  return <View style={[styles.viewport, neutral && { backgroundColor: atlas.paper }]}>{children}</View>;
 }
 
 export function PlanningTop({ children, inline = false, style }: { children: ReactNode; inline?: boolean; style?: StyleProp<ViewStyle> }) {

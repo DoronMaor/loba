@@ -4,6 +4,8 @@
 
 ## Mandatory mobile color rules
 
+Use the light theme for the app, map and navigation regardless of device appearance. Keep intentional dark surfaces such as the splash and ride guidance.
+
 These rules apply to every screen, including loading, empty, error, pressed, selected and disabled states.
 
 1. **Use one source of truth.** Define color values only in [palette.json](../apps/mobile/palette.json). App code must use tokens from the [shared theme](../apps/mobile/src/theme/index.ts). Expo configuration reads the same palette directly. Never hard-code colors in components, SVGs, map styles, shadows, gradients, animations or fixtures. Reuse an existing role before adding a token.

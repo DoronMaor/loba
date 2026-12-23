@@ -6,9 +6,9 @@ import { STATION_CLUSTER_MAX_ZOOM, stationHit } from '../lib/station-source';
 
 type Library = typeof import('@maplibre/maplibre-react-native');
 const images = {
-  'loba-sign-bus': require(''),
-  'loba-sign-train': require(''),
-  'loba-sign-lightRail': require(''),
+  'loba-sign-bus': require('../../../../assets/map/station-bus.png'),
+  'loba-sign-train': require('../../../../assets/map/station-train.png'),
+  'loba-sign-lightRail': require('../../../../assets/map/station-lightRail.png'),
 };
 const hitbox = {top:24,right:24,bottom:24,left:24};
 

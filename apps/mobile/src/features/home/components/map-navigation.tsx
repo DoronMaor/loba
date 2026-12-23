@@ -4,7 +4,7 @@ import Animated, { Easing, FadeInUp, useAnimatedStyle, useSharedValue, withTimin
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { atlasCopy as t } from '@/components/ui/fold-atlas';
 import type { ReactNode } from 'react';
-import { I18nManager, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { I18nManager, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { Icon } from '@/components/icons/icon';
@@ -72,8 +72,6 @@ export function HomeNavigation({visible, ...props}: NavigationProps & {visible: 
 function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const dark = useColorScheme() === 'dark';
-  const ink = dark ? colors.white : colors.ink;
   const reduced = useReducedMotion();
   const position = useSharedValue(active === 'search' ? 1 : active === 'profile' ? 0 : 0.5);
   const barWidth = Math.min(420, width - insets.left - insets.right - 32);
@@ -94,20 +92,20 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
     return <FeedbackPressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: active === destination}}
       style={styles.action}
       onPress={() => { if (active !== destination) { playHaptic('selection'); onDestination(destination); } }}>
-      <Icon name={destination} size={22} color={active === destination ? colors.ink : ink} />
-      <Text style={[styles.label, {color: active === destination ? colors.ink : ink}]}>{label}</Text>
+      <Icon name={destination} size={22} color={colors.ink} />
+      <Text style={[styles.label, {color: colors.ink}]}>{label}</Text>
     </FeedbackPressable>;
   }
   return (
     <Animated.View entering={reduced === false ? barEntrance : undefined}
       onLayout={({nativeEvent}) => onHeight?.(nativeEvent.layout.height)}
-      style={[styles.bar, dark ? styles.dark : styles.light, {bottom: insets.bottom + 23,
+      style={[styles.bar, styles.light, {bottom: insets.bottom + 23,
         maxWidth: barWidth}]}>
       <Animated.View pointerEvents="none" style={[styles.highlight, highlight]} />
       {destinationButton('profile', t('Profile','פרופיל'))}
       <FeedbackPressable testID="home-new-ride" accessibilityRole="button" accessibilityLabel={t('New ride','נסיעה חדשה')} onPress={onNewRide} style={styles.primary}>
-        <Icon name="plus" size={21} strokeWidth={2.1} color={active ? ink : colors.ink} />
-        <Text style={[styles.primaryLabel, active && {color: ink}]}>{t('New ride','נסיעה חדשה')}</Text>
+        <Icon name="plus" size={21} strokeWidth={2.1} color={colors.ink} />
+        <Text style={styles.primaryLabel}>{t('New ride','נסיעה חדשה')}</Text>
       </FeedbackPressable>
       {destinationButton('search', t('Search','חיפוש'))}
     </Animated.View>
@@ -124,7 +122,6 @@ const styles = StyleSheet.create({
   bar: {position: 'absolute', alignSelf: 'center', width: '100%', borderWidth: 1, borderRadius: 34,
     padding: 5, gap: 4, flexDirection: 'row', alignItems: 'center', zIndex: 10, boxShadow: `0px 5px 18px ${colors.shadow}`},
   light: {backgroundColor: colors.surface, borderColor: colors.surface},
-  dark: {backgroundColor: colors.darkCard, borderColor: colors.border},
   highlight: {position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 26, backgroundColor: colors.brandGreen},
   action: {flex: 1, minWidth: 44, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 25, gap: 2},
   label: {textAlign: 'center', fontSize: 12, fontWeight: '600'},

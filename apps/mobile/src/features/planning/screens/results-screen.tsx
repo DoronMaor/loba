@@ -172,7 +172,7 @@ export function ResultsScreen() {
 
 const styles = StyleSheet.create({
   results: { flex: 1 },
-  editor: { backgroundColor: colors.bgNeutral },
+  editor: { backgroundColor: atlas.paper },
   cards: { backgroundColor:atlas.paper, borderBottomWidth:1, borderBottomColor:atlas.rule },
   content: { backgroundColor:atlas.paper, paddingHorizontal:atlas.gutter, gap:spacing.md },
   muted: typography.description,

@@ -1,4 +1,4 @@
-import { colors } from '@/theme/index';
+import { atlas } from '@/theme/index';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -71,5 +71,5 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dis
 const styles = StyleSheet.create({
   dragHandle: { minHeight: 48, justifyContent: 'center' },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 6 },
-  background: { backgroundColor: colors.bgNeutral, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  background: { backgroundColor: atlas.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
 });

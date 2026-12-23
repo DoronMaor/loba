@@ -5,7 +5,7 @@ import { useInputTypeface } from '@/components/ui/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { type SavedPlaces, type SavedPlaceSlot } from '@/services/places/saved-place-store';
 import { SelectionOption } from '@/components/ui/selection-option';
-import { atlas, colors, typography } from '@/theme/index';
+import { atlas, colors, radii, spacing, typography } from '@/theme/index';
 import { AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { TimeForm } from '../components/trip-time-picker';
 import { fieldLabel, savedLabel, scheduleLabel } from '../lib/planning-labels';
@@ -322,31 +322,49 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
         )}
         <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
-            <View ref={heading} onLayout={focusNewRideHeading} accessible accessibilityRole="header" accessibilityLabel={t('New ride','נסיעה חדשה')} style={styles.row}><AtlasHeading compact eyebrow={t('Field notes / New ride','אטלס / נסיעה חדשה')} title={t('Where to?', 'לאן נוסעים?')} /></View>
-            <Animated.View layout={morph.layout} testID="new-ride-origin-group" style={styles.endpointGroup}>
-              <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
-                <Text style={styles.label}>{t('FROM','מוצא')}</Text>
-                <View style={styles.originValue}>
-                  {origin.id === currentLocation.id && <Icon name="locate" size={17} color={colors.accent} />}
-                  <Text style={styles.value}>{origin.id==='current-location' ? t(origin.name,'המיקום הנוכחי') : origin.name}</Text>
+            <View ref={heading} onLayout={focusNewRideHeading} accessible accessibilityRole="header" accessibilityLabel={t('New ride','נסיעה חדשה')} style={styles.row}>
+              <AtlasHeading eyebrow={t('Field notes / New ride','אטלס / נסיעה חדשה')} title={t('Where to?', 'לאן נוסעים?')} />
+            </View>
+            <View style={styles.endpointLedger}>
+              <Animated.View layout={morph.layout} testID="new-ride-origin-group" style={styles.endpointGroup}>
+                <FeedbackPressable testID="new-ride-origin" style={styles.field} accessibilityRole="button" onPress={() => search('origin')}>
+                  <View style={styles.rail}><View style={styles.originDot} /></View>
+                  <View style={styles.fieldBody}>
+                    <Text style={styles.label}>{t('FROM','מוצא')}</Text>
+                    <View style={styles.originValue}>
+                      {origin.id === currentLocation.id && <Icon name="locate" size={16} color={colors.accent} />}
+                      <Text style={styles.value}>{origin.id==='current-location' ? t(origin.name,'המיקום הנוכחי') : origin.name}</Text>
+                    </View>
+                  </View>
+                </FeedbackPressable>
+                <View style={styles.shortcutIndent}>
+                  <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
+                    <SavedPlaceShortcuts field="origin" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.origin.shortcut?.slot} choose={(slot) => shortcut(slot, 'origin')}
+                      setup={(slot) => beginSetup(slot, 'origin')} />
+                  </PrivateRideControl>
                 </View>
-              </FeedbackPressable>
-              <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
-                <SavedPlaceShortcuts field="origin" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.origin.shortcut?.slot} choose={(slot) => shortcut(slot, 'origin')}
-                  setup={(slot) => beginSetup(slot, 'origin')} />
-              </PrivateRideControl>
-            </Animated.View>
-            <Animated.View layout={morph.layout} testID="new-ride-destination-group" style={styles.endpointGroup}>
-              <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}><Text style={styles.label}>{t('TO','יעד')}</Text><Text style={styles.value}>{destination?.name ?? t('Choose destination','בחירת יעד')}</Text></FeedbackPressable>
-              <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
-                <SavedPlaceShortcuts field="destination" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.destination.shortcut?.slot} choose={(slot) => shortcut(slot, 'destination')}
-                  setup={(slot) => beginSetup(slot, 'destination')} />
-              </PrivateRideControl>
-            </Animated.View>
-            <Animated.View layout={morph.layout} testID="new-ride-actions-frame" style={styles.endpointGroup}>
-              <FeedbackPressable accessibilityRole="button" accessibilityHint={t('Change departure or arrival time','שינוי זמן יציאה או הגעה')} style={styles.scheduleRow} onPress={()=>setMode('time')}>
+              </Animated.View>
+              <Animated.View layout={morph.layout} testID="new-ride-destination-group" style={[styles.endpointGroup, styles.endpointDivider]}>
+                <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}>
+                  <View style={styles.rail}><Icon name="pin" size={21} color={colors.accent} /></View>
+                  <View style={styles.fieldBody}>
+                    <Text style={styles.label}>{t('TO','יעד')}</Text>
+                    <Text style={[styles.value, !destination && styles.placeholder]}>{destination?.name ?? t('Choose destination','בחירת יעד')}</Text>
+                  </View>
+                </FeedbackPressable>
+                <View style={styles.shortcutIndent}>
+                  <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
+                    <SavedPlaceShortcuts field="destination" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.destination.shortcut?.slot} choose={(slot) => shortcut(slot, 'destination')}
+                      setup={(slot) => beginSetup(slot, 'destination')} />
+                  </PrivateRideControl>
+                </View>
+              </Animated.View>
+            </View>
+            <Animated.View layout={morph.layout} testID="new-ride-actions-frame" style={styles.actionsFrame}>
+              <FeedbackPressable accessibilityRole="button" accessibilityLabel={scheduleLabel(schedule)} accessibilityHint={t('Change departure or arrival time','שינוי זמן יציאה או הגעה')} style={styles.schedulePill} onPress={()=>setMode('time')}>
                 <Icon name="calendar" size={17} color={atlas.muted}/>
-                <Text variant="atlasBody">{scheduleLabel(schedule)}</Text>
+                <Text style={styles.scheduleText}>{scheduleLabel(schedule)}</Text>
+                <Text accessible={false} importantForAccessibility="no" style={styles.scheduleArrow}>▾</Text>
               </FeedbackPressable>
               {openFailed && <Text accessibilityRole="alert" style={styles.muted}>{t('Couldn’t open routes. Try again.','לא ניתן לפתוח מסלולים. נסו שוב.')}</Text>}
               {sameEndpoint && <Text accessibilityLiveRegion="polite" style={styles.label}>{t('Choose a different starting point or destination.','בחרו מוצא או יעד אחרים.')}</Text>}
@@ -449,24 +467,34 @@ const styles = StyleSheet.create({
   mapLinkText: { color:colors.ink, fontSize:typeSize.label, fontWeight:typeWeight.semibold },
   mapCanvas: { flex: 1, minHeight: 0, marginTop: 6, overflow: 'hidden', backgroundColor: colors.mapBg },
   mapSheet: { maxHeight: '48%', marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  handle: { width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: colors.controlBorder },
-  content: { gap: 8, paddingTop: 10, paddingHorizontal: atlas.gutter },
-  scheduleRow: {flexDirection:'row',alignItems:'center',gap:8,minHeight:atlas.touch,borderTopWidth:1,borderColor:atlas.rule},
+  handle: { width: 38, height: 4, borderRadius: 3, alignSelf: 'center', backgroundColor: atlas.rule },
+  content: { gap: spacing.md, paddingTop: spacing.sm, paddingHorizontal: atlas.gutter },
+  endpointLedger: { backgroundColor: atlas.paper, borderTopWidth: 1, borderBottomWidth: 1, borderColor: atlas.rule },
+  endpointGroup: { gap: 4, paddingVertical: spacing.xs },
+  endpointDivider: { borderTopWidth: 1, borderColor: atlas.rule },
+  rail: { width: 22, alignItems: 'center', justifyContent: 'center', paddingTop: 2 },
+  originDot: { width: 13, height: 13, borderRadius: radii.pill, borderWidth: 3, borderColor: colors.inkMuted },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: atlas.touch, paddingVertical: spacing.xs, gap: spacing.sm },
+  fieldBody: { flex: 1, gap: 2, minWidth: 0 },
+  shortcutIndent: { paddingStart: 32 },
+  actionsFrame: { gap: spacing.md },
+  schedulePill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: atlas.soft },
+  scheduleText: { ...typography.body, fontSize: typeSize.description, color: atlas.ink, flexShrink: 1 },
+  scheduleArrow: { fontSize: typeSize.cardTitle, color: atlas.muted },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   heading: { fontSize: typeSize.display, fontWeight: typeWeight.extrabold, color: colors.ink },
   close: { fontSize: typeSize.heroSmall, color: colors.ink },
-  endpointGroup: { gap: 4 },
-  field: { minHeight:atlas.touch, borderTopWidth:1, borderColor:atlas.rule, paddingVertical:6, gap:3, justifyContent:'center' },
-  label: { ...typography.atlasKicker, color:atlas.muted },
-  value: { ...typography.atlasFact, flexShrink:1, color:atlas.ink },
+  label: { ...typography.atlasKicker, color: atlas.muted },
+  value: { ...typography.atlasFact, flexShrink: 1, color: atlas.ink },
+  placeholder: { color: atlas.muted, fontWeight: typeWeight.medium },
   input: { flex: 1, minHeight: 45, color: colors.ink, fontSize: typeSize.cardTitle },
-  searchField: { marginHorizontal: 18, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface },
+  searchField: { marginHorizontal: atlas.gutter, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: atlas.radius, borderWidth: 1, borderColor: atlas.rule, backgroundColor: colors.surface },
   clearSearch: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   muted: { fontSize: typeSize.label, color: colors.inkSubtle },
-  chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: atlas.soft },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  marker: { backgroundColor: colors.surfaceMuted, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule },
+  marker: { backgroundColor: atlas.soft, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   originValue: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   resultBody: { flex: 1, gap: 3 },
   mapTarget: { position: 'absolute', top: '47%', right: 20, borderRadius: 24, backgroundColor: colors.surface, width: 48, height: 48, alignItems: 'center', justifyContent: 'center', zIndex: 1 },

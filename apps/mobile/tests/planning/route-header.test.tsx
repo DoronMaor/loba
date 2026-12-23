@@ -3,8 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { TripTimePicker } from '../../src/features/planning/components/trip-time-picker';
 jest.mock('react-native-reanimated', () => require('../helpers/motion-mock'));
-jest.mock('@quidone/react-native-wheel-picker', () => (props: any) =>
-  require('react').createElement(require('react-native').View, props));
 jest.mock('../../src/features/planning/components/planning-sheet', () => ({
   PlanningSheet: ({ children, onDismiss, dismissLabel }: any) => {
     const RN = require('react-native'), R = require('react');
@@ -44,8 +42,8 @@ test('the route header edits either endpoint, swaps, and closes after choosing a
   await fireEvent.press(screen.getByText('Leave now'));
   await fireEvent.press(screen.getByText('Arrive by'));
   await fireEvent.press(screen.getByText('Tomorrow'));
-  await fireEvent(screen.getByTestId('Hours-picker', {includeHiddenElements:true}), 'valueChanged', {item:{value:17}});
-  await fireEvent(screen.getByTestId('Minutes-picker', {includeHiddenElements:true}), 'valueChanged', {item:{value:37}});
+  await fireEvent.press(screen.getByTestId('Hours-17'));
+  await fireEvent.press(screen.getByTestId('Minutes-37'));
   await fireEvent.press(screen.getByText('Apply'));
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -53,23 +51,21 @@ test('the route header edits either endpoint, swaps, and closes after choosing a
   expect(screen.queryByText('Trip time')).toBeNull();
 });
 
-test('time wheels wrap independently in both directions and Back leaves the schedule unchanged', async () => {
+test('time drums wrap independently in both directions and Back leaves the schedule unchanged', async () => {
   const changeTime = jest.fn();
   await render(<Header edit={jest.fn()} swap={jest.fn()} changeTime={changeTime} />);
   await fireEvent.press(screen.getByText('Leave now'));
   const hours = () => screen.getByLabelText('Hours');
   const minutes = () => screen.getByLabelText('Minutes');
-  for (const [wheel, count] of [[hours, 24], [minutes, 60]] as const) {
-    const select = (value: number) => fireEvent(screen.getByTestId(wheel().props.accessibilityLabel + '-picker', {includeHiddenElements:true}),
-      'valueChanged', {item:{value}});
-    await select(-1);
-    expect(wheel().props.accessibilityValue.now).toBe(count - 1);
-    await select(count);
-    expect(wheel().props.accessibilityValue.now).toBe(0);
-    await fireEvent(wheel(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
-    expect(wheel().props.accessibilityValue.now).toBe(count - 1);
-    await fireEvent(wheel(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
-    expect(wheel().props.accessibilityValue.now).toBe(0);
+  for (const [drum, prefix, count] of [
+    [hours, 'Hours', 24],
+    [minutes, 'Minutes', 60],
+  ] as const) {
+    await fireEvent.press(screen.getByTestId(`${prefix}-0`));
+    await fireEvent(drum(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(drum().props.accessibilityValue.now).toBe(count - 1);
+    await fireEvent(drum(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(drum().props.accessibilityValue.now).toBe(0);
   }
   expect(hours().props.accessibilityValue.now).toBe(0);
   expect(screen.queryByText('Cancel')).toBeNull();

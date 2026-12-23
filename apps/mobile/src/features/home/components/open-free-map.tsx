@@ -8,7 +8,7 @@ import { markerStyles } from '../lib/marker-styles';
 import { colors } from '@/theme/index';
 import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { StyleSheet, TurboModuleRegistry, useColorScheme, View } from 'react-native';
+import { StyleSheet, TurboModuleRegistry, View } from 'react-native';
 import { getNativeThemedMapStyle, openFreeMapCenter, openFreeMapZoom, type OpenFreeMapProps } from '../lib/open-free-map-config';
 import { OpenFreeMapStatus } from './open-free-map-status';
 import { useDeviceHeading } from '../hooks/use-device-heading';
@@ -64,17 +64,17 @@ const ReaderTargets = memo(function ReaderTargets({library, stops, selected, onS
 });
 
 const guidanceImages = {
-  'loba-walk':require(''),
-  'loba-swap':require(''),
-  'loba-car':require(''),
-  'loba-pin':require(''),
-  'loba-bus':require(''),
-  'loba-train':require(''),
-  'loba-lightRail':require(''),
-  'loba-check':require(''),
-  'loba-home':require(''),
-  'loba-work':require(''),
-  'loba-flag':require(''),
+  'loba-walk': require('../../../../assets/map/guidance-walk.png'),
+  'loba-swap': require('../../../../assets/map/guidance-swap.png'),
+  'loba-car': require('../../../../assets/map/guidance-car.png'),
+  'loba-pin': require('../../../../assets/map/guidance-pin.png'),
+  'loba-bus': require('../../../../assets/map/guidance-bus.png'),
+  'loba-train': require('../../../../assets/map/guidance-train.png'),
+  'loba-lightRail': require('../../../../assets/map/guidance-lightRail.png'),
+  'loba-check': require('../../../../assets/map/guidance-check.png'),
+  'loba-home': require('../../../../assets/map/guidance-home.png'),
+  'loba-work': require('../../../../assets/map/guidance-work.png'),
+  'loba-flag': require('../../../../assets/map/guidance-flag.png'),
 };
 // One renderer-owned feature collection. Do not create native ViewAnnotations:
 // Android's annotation plugin otherwise lives for the whole retained map lifetime.
@@ -113,7 +113,7 @@ const GuidanceBadges = memo(function GuidanceBadges({library,stops}: {
   </>;
 });
 
-const headingImages = {'loba-heading':require('')};
+const headingImages = {'loba-heading': require('../../../../assets/map/location-heading.png')};
 const LocationMarker = memo(function LocationMarker({library,coordinates,showHeading}: {
   library:MapLibre; coordinates:MapPoint; showHeading:boolean;
 }) {
@@ -158,7 +158,6 @@ function NativeMap({
   onExplore, onPickerCenter,
 }: OpenFreeMapProps & { library: MapLibre; onRetry: () => void }) {
   const { Map, Camera } = library;
-  const darkMode = useColorScheme() === 'dark';
   const [status, setStatus] = useState('Loading map…');
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
@@ -177,11 +176,11 @@ function NativeMap({
   }, [suspended, onPickerCenter]);
   useEffect(() => {
     let active = true;
-    void (darkMode ? Promise.resolve('https://tiles.openfreemap.org/styles/dark') : getNativeThemedMapStyle()).then((style) => {
+    void getNativeThemedMapStyle().then((style) => {
       if (active) setMapStyle(style);
     });
     return () => { active = false; };
-  }, [darkMode]);
+  }, []);
   const reducedMotion = useReducedMotion();
   const reader = useStationScreenReader();
   const partitionStations = useMemo(createStationPartition, []);
