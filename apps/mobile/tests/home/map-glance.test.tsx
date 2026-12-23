@@ -1,3 +1,4 @@
+import { setLanguage } from '@/i18n/interface-locale';
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import {StopPreview} from '@/features/home/components/stop-preview';
 import type {HomeStopPreview} from '@/features/home/api/home-transit';
@@ -36,11 +37,11 @@ test('map failure offers local retry, not an outside demo',async()=>{
  await fireEvent.press(screen.getByRole('button',{name:'Retry map'})); expect(retry).toHaveBeenCalledTimes(1);expect(screen.queryByRole('link')).toBeNull();
 });
 test('Hebrew preview distinguishes unavailable sample times from a station with no departures',async()=>{
- const copy=jest.spyOn(require('@/i18n/interface-locale'),'atlasCopy').mockImplementation((_en,he)=>he);
+ setLanguage('he');
  try {
    await render(<StopPreview stop={{id:'s',name:'סבידור',mode:'train',number:'7',source:'sample',departures:[],boardState:'unavailable'}} onOpen={jest.fn()} onDismiss={jest.fn()}/>);
    expect(screen.getByText(/תחנה מס׳ 7 · יציאות/)).toBeVisible();
    expect(screen.getByText('נתוני היציאות אינם זמינים')).toBeVisible();
    expect(screen.getByRole('button',{name:'סגירת תצוגת התחנה'})).toBeVisible();
- } finally {copy.mockRestore();}
+ } finally {setLanguage('en');}
 });

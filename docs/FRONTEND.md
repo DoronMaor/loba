@@ -42,3 +42,7 @@ Before adopting a dependency, verify Expo SDK compatibility and test the exact p
 - Follow the latest precise fix without minimum displacement or an app timer. Preserve manual exploration and apply every valid heading. Continue using balanced sampling for approximate permission and stationary idle mode. Keep the compass visible behind New Ride while Home is focused. Stop compass and location watches in the background.
 - Search and station queries are stale immediately and discarded when unused. Resolve an address when the picker settles. Simulated line passages update at the service-clock minute boundary. Keep source-specific expiry and unavailable states for transit feeds.
 - Use React Native paging, the Quidone wheel picker, the React Native Assets slider and TanStack Query for profile reads and writes. Serialize profile changes and keep learning disabled until confirmed.
+
+## Interface language
+
+First launch uses Hebrew. Profile → Preferences offers עברית and English. Save the choice on this device and apply it immediately, including navigation, dates and accessibility labels. Hebrew uses RTL and English uses LTR. Keep Home’s brand on the left, filter and recenter controls on the right, and the bottom actions in their original physical order. The journey pager always advances to the right with Previous on the left and Next on the right. Step text follows the selected language. Verify both languages during an active journey and after relaunch.

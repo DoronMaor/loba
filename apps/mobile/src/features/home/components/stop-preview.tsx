@@ -1,3 +1,4 @@
+import { message } from '@/i18n/interface-locale';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { colors, radii } from '@/theme/index';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
@@ -33,35 +34,35 @@ export function StopPreview({ stop, onOpen, onDismiss, bottom }: {
         <StationSign mode={stop.mode} size={32} />
         <View style={styles.nameBlock}>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>{stop.name}</Text>
-          <Text style={styles.meta}>{t('Stop #','תחנה מס׳ ')}{stop.number} · {t(sourceLabel[stop.source][0],sourceLabel[stop.source][1])}</Text>
+          <Text style={styles.meta}>{message('stop')}{stop.number} · {t(sourceLabel[stop.source][0],sourceLabel[stop.source][1])}</Text>
         </View>
         <FeedbackPressable accessibilityRole="button" accessibilityLabel={t(`View stop: ${stop.name}`, `הצגת תחנה: ${stop.name}`)} onPress={onOpen} style={styles.openTarget}>
           <View style={styles.openPill}>
-            <Text style={styles.openText}>{t('View stop','הצגת תחנה')}</Text>
+            <Text style={styles.openText}>{message('viewStop')}</Text>
           </View>
         </FeedbackPressable>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close station preview','סגירת תצוגת התחנה')} onPress={onDismiss} style={styles.closeTarget}>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={message('closeStationPreview')} onPress={onDismiss} style={styles.closeTarget}>
           <View style={styles.closeCircle}>
             <Icon name="close" size={16} color={colors.ink} />
           </View>
         </FeedbackPressable>
       </View>
       {loading ? (
-        <View accessible accessibilityLabel={t('Loading departures…','היציאות בטעינה…')} accessibilityState={{ busy: true }} style={styles.loading}>
+        <View accessible accessibilityLabel={message('loadingDepartures')} accessibilityState={{ busy: true }} style={styles.loading}>
           <GhostBar width="42%" height={4} />
         </View>
       ) : (
         <Animated.View key={stop.id} entering={morph.entering} style={styles.board}>
           {!!stop.servingLines?.length && <Text style={styles.meta}>{t('Lines: ','קווים: ')}{stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
           {stop.departures.length ? stop.departures.map((departure) => (
-            <View key={departure.id} accessible accessibilityLabel={t(`Line ${departure.line} to ${departure.destination}, ${departure.minutes} minutes`, `קו ${departure.line} לכיוון ${departure.destination}, ${departure.minutes} דקות`)} style={styles.departure}>
+            <View key={departure.id} accessible accessibilityLabel={message('departure', {line: departure.line, destination: departure.destination, count: departure.minutes})} style={styles.departure}>
               <Text style={[styles.line, { color: departure.color }]}>{departure.line}</Text>
               <Text style={styles.destination}>{departure.destination}</Text>
-              <Text style={styles.minutes}>{departure.minutes} {t('min','דק׳')}</Text>
+              <Text style={styles.minutes}>{departure.minutes} {message('min')}</Text>
             </View>
           )) : (
             <Text accessibilityLiveRegion="polite" style={styles.meta}>
-              {stop.boardState==='unavailable'?t('Departures unavailable','נתוני היציאות אינם זמינים'):t('No upcoming departures','אין יציאות קרובות')}
+              {stop.boardState==='unavailable'?message('departuresUnavailable'):message('noUpcomingDepartures')}
             </Text>
           )}
         </Animated.View>

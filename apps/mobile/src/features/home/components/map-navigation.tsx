@@ -1,11 +1,11 @@
+import { message, useLanguage } from '@/i18n/interface-locale';
 import { router, usePathname } from 'expo-router';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Animated, { Easing, FadeInUp, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { springConfig } from '@/animations/use-morph';
-import { atlasCopy as t } from '@/components/ui/fold-atlas';
 import type { ReactNode } from 'react';
-import { I18nManager, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { Icon } from '@/components/icons/icon';
@@ -100,6 +100,7 @@ export function HomeNavigation({visible, ...props}: NavigationProps & {visible: 
 }
 
 function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationProps) {
+  useLanguage();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -113,13 +114,12 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
     const target = active === 'search' ? 1 : active === 'profile' ? 0 : 0.5;
     position.value = reduced === false ? withSpring(target, springConfig) : target;
   }, [active, position, reduced]);
-  const rtl = I18nManager.isRTL;
   const highlight = useAnimatedStyle(() => {
     const progress = position.value;
     const centerWeight = 1 - Math.abs(progress - 0.5) * 2;
     const width = sideWidth + (primaryWidth - sideWidth) * centerWeight;
     const offset = (progress - 0.5) * 2 * centerDistance;
-    return { width, transform: [{translateX: rtl ? -offset : offset}] };
+    return { width, transform: [{translateX: offset}] };
   });
   function destinationButton(destination: Destination, label: string) {
     return <FeedbackPressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: active === destination}}
@@ -136,12 +136,12 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
       <View pointerEvents="none" style={styles.highlightTrack}>
         <Animated.View style={[styles.highlight, highlight]} />
       </View>
-      {destinationButton('profile', t('Profile','פרופיל'))}
-      <FeedbackPressable testID="home-new-ride" accessibilityRole="button" accessibilityLabel={t('New ride','נסיעה חדשה')} onPress={onNewRide} style={[styles.primary, {width: primaryWidth}]}>
+      {destinationButton('profile', message('profile'))}
+      <FeedbackPressable testID="home-new-ride" accessibilityRole="button" accessibilityLabel={message('newRide')} onPress={onNewRide} style={[styles.primary, {width: primaryWidth}]}>
         <Icon name="plus" size={21} strokeWidth={2.1} color={colors.ink} />
-        <Text maxFontSizeMultiplier={1.25} style={styles.primaryLabel}>{t('New ride','נסיעה חדשה')}</Text>
+        <Text maxFontSizeMultiplier={1.25} style={styles.primaryLabel}>{message('newRide')}</Text>
       </FeedbackPressable>
-      {destinationButton('search', t('Search','חיפוש'))}
+      {destinationButton('search', message('search'))}
     </Animated.View>
   );
 }
@@ -153,7 +153,7 @@ export function MapDestination({ children }: {children: ReactNode}) {
 
 const styles = StyleSheet.create({
   destination: {flex: 1, backgroundColor: colors.bg},
-  bar: {position: 'absolute', alignSelf: 'center', borderWidth: barBorder, borderRadius: 34,
+  bar: {direction: 'ltr', position: 'absolute', alignSelf: 'center', borderWidth: barBorder, borderRadius: 34,
     padding: barPadding, gap: buttonGap, flexDirection: 'row', alignItems: 'center', zIndex: 10, boxShadow: `0px 5px 18px ${colors.shadow}`},
   light: {backgroundColor: colors.glassSurface, borderColor: colors.glassBorder},
   highlightTrack: {...StyleSheet.absoluteFill, top: barPadding, bottom: barPadding, alignItems: 'center'},

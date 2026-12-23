@@ -1,4 +1,4 @@
-import { interfaceIsRTL, backChevron, forwardChevron } from '@/i18n/interface-locale';
+import { interfaceDirection } from '@/i18n/interface-locale';
 import { AnimatedAppText } from '@/components/ui/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { isRail, transportColors } from '@/services/transit/transport-mode';
@@ -132,7 +132,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
             {steps.map((entry, entryIndex) => (
               <FeedbackPressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded }}
                 accessibilityLabel={`${foldStepLabel(entry,busLine)}. ${expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}`}
-                onPress={() => setExpanded(!expanded)} style={[styles.step, { width: pageWidth }]}
+                onPress={() => setExpanded(!expanded)} style={[styles.step, { direction: interfaceDirection(), width: pageWidth }]}
                 accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
                 <View style={[styles.badge, { backgroundColor: tone(entry) }]}>
                   <Icon name={entry.kind === 'transfer' ? 'swap' : rideIcon(entry)} size={18} color={colors.white} />
@@ -156,7 +156,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
         <View style={styles.navigation}>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous','הקודם')} disabled={index === 0 || !pageWidth}
             onPress={() => showPage(index - 1)} style={styles.control}>
-            <Text style={[styles.arrow, index === 0 && styles.disabled]}>{backChevron()}</Text>
+            <Text style={[styles.arrow, index === 0 && styles.disabled]}>{'\u200e‹'}</Text>
           </FeedbackPressable>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}
             accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.progress}>
@@ -176,7 +176,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
           </FeedbackPressable>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next','הבא')} disabled={index === steps.length - 1 || !pageWidth}
             onPress={() => showPage(index + 1)} style={styles.control}>
-            <Text style={[styles.arrow, index === steps.length - 1 && styles.disabled]}>{forwardChevron()}</Text>
+            <Text style={[styles.arrow, index === steps.length - 1 && styles.disabled]}>{'\u200e›'}</Text>
           </FeedbackPressable>
         </View>
       </View>
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   plan: { gap: 6, flexShrink: 1 },
   panel: { backgroundColor: colors.glassSurface, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: atlas.radius, overflow: 'hidden', boxShadow: `0px 5px 16px ${colors.shadow}` },
   pager: { direction: 'ltr', flexGrow: 0 },
-  step: { direction: interfaceIsRTL() ? 'rtl' : 'ltr', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: atlas.touch, gap: 8 },
+  step: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: atlas.touch, gap: 8 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 7, minHeight: 29 },
   line: { color: colors.white, fontSize: typeSize.description, fontWeight: typeWeight.extrabold },
   stepCopy: { flex: 1 },
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   time: { color: atlas.muted, fontSize: typeSize.label, fontWeight: typeWeight.bold, fontVariant: ['tabular-nums'] },
   meta: { fontSize: typeSize.hint, color: atlas.muted, marginStart: 6, fontVariant: ['tabular-nums'] },
   description: { ...typography.description, fontSize: typeSize.label },
-  navigation: { flexDirection: 'row', alignItems: 'center' },
+  navigation: { direction: 'ltr', flexDirection: 'row', alignItems: 'center' },
   progress: { flex: 1, minHeight: atlas.touch, flexDirection: 'row', alignItems: 'center', gap: 3 },
   segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: atlas.rule },
   done: { backgroundColor: atlas.muted },

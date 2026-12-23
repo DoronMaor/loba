@@ -1,4 +1,4 @@
-import * as copy from '../../src/i18n/interface-locale';
+import { setLanguage } from '@/i18n/interface-locale';
 import { stopIndexById } from '../../src/features/transit/lib/stop-index';
 import { planningClient } from '../../src/services/planning/planning';
 import { transitReader } from '../../src/services/transit/transit-reader';
@@ -329,12 +329,12 @@ test('retrying a failed line request recovers the same line in place', async () 
 });
 
 test('Hebrew station timetable announces localized sample status and delay', async () => {
-  const language = jest.spyOn(copy, 'atlasCopy').mockImplementation((_english, hebrew) => hebrew);
+  setLanguage('he');
   try {
     mockParams = { id: 'central' };
     await render(<StationScreen />, {wrapper:ApiQueryProvider});
     await screen.findByRole('header', {name:'Central Station'});
     await fireEvent.press(screen.getByRole('tab', {name:'לוח זמנים'}));
     expect(screen.getByLabelText(/51, מתוכנן 20:42, צפוי 20:44, איחור של 2 דק׳/)).toBeVisible();
-  } finally { language.mockRestore(); }
+  } finally { setLanguage('en'); }
 });

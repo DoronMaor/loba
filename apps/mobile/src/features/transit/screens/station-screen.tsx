@@ -19,8 +19,8 @@ import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from '../components/departure-timetable';
 import { modeName } from '@/i18n/transport-copy';
 
-const weekday = new Intl.DateTimeFormat(t('en','he'), { weekday: 'short', timeZone: 'UTC' });
-const fullDate = new Intl.DateTimeFormat(t('en','he'), { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+const weekday = () => new Intl.DateTimeFormat(t('en','he'), { weekday: 'short', timeZone: 'UTC' });
+const fullDate = () => new Intl.DateTimeFormat(t('en','he'), { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 function dateAt(today: string, offset: number) {
   const date = new Date(today + 'T00:00:00Z');
@@ -34,7 +34,7 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
     <View style={styles.dates}>
       <View style={styles.dateHeader}>
         <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous date','התאריך הקודם')} disabled={value === 0} onPress={() => { playHaptic('selection'); onSelect(value - 1); }} style={[styles.dateArrow, value === 0 && styles.disabled]}><Text style={styles.arrow}>{backChevron()}</Text></FeedbackPressable>
-        <Text accessibilityLiveRegion="polite" style={styles.dateTitle}>{fullDate.format(dateAt(today, value))}</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.dateTitle}>{fullDate().format(dateAt(today, value))}</Text>
         <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next date','התאריך הבא')} onPress={() => { playHaptic('selection'); onSelect(value + 1); }} style={styles.dateArrow}><Text style={styles.arrow}>{forwardChevron()}</Text></FeedbackPressable>
       </View>
       <SelectionGroup key={start} value={value} style={styles.week}>
@@ -42,9 +42,9 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
           const offset = start + index;
           const date = dateAt(today, offset);
           return (
-            <SelectionOption key={offset} optionKey={offset} accessibilityLabel={fullDate.format(date)} selected={value === offset} onPress={() => { if (value !== offset) { playHaptic('selection'); onSelect(offset); } }} style={styles.day}>
+            <SelectionOption key={offset} optionKey={offset} accessibilityLabel={fullDate().format(date)} selected={value === offset} onPress={() => { if (value !== offset) { playHaptic('selection'); onSelect(offset); } }} style={styles.day}>
               {(color) => <>
-                <Text style={[styles.dayLabel, { color }]}>{offset === 0 ? t('Today','היום') : weekday.format(date)}</Text>
+                <Text style={[styles.dayLabel, { color }]}>{offset === 0 ? t('Today','היום') : weekday().format(date)}</Text>
                 <Text style={[styles.dayNumber, { color }]}>{date.getUTCDate()}</Text>
               </>}
             </SelectionOption>

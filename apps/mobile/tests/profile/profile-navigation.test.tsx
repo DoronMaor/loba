@@ -209,3 +209,13 @@ test('missing favorite records keep their identity without opening a dead detail
     expect(screen.queryByRole('button', {name:/retired-line|retired-stop/})).toBeNull();
   } finally { read.mockRestore(); }
 });
+
+test('Profile switches both languages without leaving preferences', async () => {
+  const app = await render(<ProfileScreen />, {wrapper: ApiQueryProvider});
+  await fireEvent.press(screen.getByRole('radio', {name: 'עברית'}));
+  expect(screen.getByText('העדפות')).toBeVisible();
+  expect(screen.getByRole('radio', {name: 'עברית', checked: true})).toBeVisible();
+  await fireEvent.press(screen.getByRole('radio', {name: 'English'}));
+  expect(screen.getByText('Preferences')).toBeVisible();
+  await app.unmount();
+});

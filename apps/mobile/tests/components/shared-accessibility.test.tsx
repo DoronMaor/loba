@@ -1,5 +1,6 @@
+import { setLanguage } from '@/i18n/interface-locale';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { I18nManager, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AppText } from '../../src/components/ui/app-text';
 import { AnimatedAppText } from '../../src/components/ui/animated-app-text';
 import { Screen } from '../../src/components/ui/screen';
@@ -24,16 +25,15 @@ test('static and animated role text retain script-specific typefaces and wrappin
   expect(screen.getByTestId('mixed').props.numberOfLines).toBeUndefined();
 });
 test('RTL Back points forward in reading order toward the previous screen; header can grow', async () => {
-  const before = I18nManager.isRTL;
-  I18nManager.isRTL = true;
+  setLanguage('he');
   try {
     const back = jest.fn();
     await render(<Screen title="שם תחנה ארוך R1" onBackPress={back}>{null}</Screen>);
     expect(screen.getByRole('header').props.numberOfLines).toBeUndefined();
     expect(screen.getByText(/›$/)).toBeVisible();
-    await fireEvent.press(screen.getByRole('button', {name:'Back'}));
+    await fireEvent.press(screen.getByRole('button', {name:'חזרה'}));
     expect(back).toHaveBeenCalledTimes(1);
-  } finally { I18nManager.isRTL = before; }
+  } finally { setLanguage('en'); }
 });
 test('reduced-motion press changes appearance immediately, clears on release and visibly focuses', async () => {
   const view = await render(<FeedbackPressable testID="p" testOnly_pressed />);

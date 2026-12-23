@@ -26,3 +26,7 @@ The project owner requested removal of browser support. The app now targets Andr
 ## 2026-12-19 — Active journey navigation
 
 The founder approved consolidating journey browsing on Home in the design discussion. Zen keeps one map exit. The Home banner expands to retain direct access to every step without a separate screen. [Active ride specification](DESIGN.md#active-ride)
+
+## 2026-12-23 — App language and fixed controls
+
+The project owner chose Hebrew by default with English available in Profile preferences. A local preference drives Expo Router and view direction independently of phone language. Home controls and journey paging keep stable physical positions for muscle memory. See [Mobile frontend](FRONTEND.md#interface-language).

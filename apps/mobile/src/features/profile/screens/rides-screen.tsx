@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-const rideDate = new Intl.DateTimeFormat(t('en', 'he'), {
+const rideDate = () => new Intl.DateTimeFormat(t('en', 'he'), {
   month: 'short',
   day: 'numeric',
   hour: '2-digit',
@@ -23,7 +23,7 @@ function formatRideTimestamp(id: string) {
   if (!match) return undefined;
   const ms = Number.parseInt(match[1], 36);
   if (!Number.isFinite(ms) || ms < 1_577_836_800_000) return undefined;
-  return rideDate.format(new Date(ms));
+  return rideDate().format(new Date(ms));
 }
 
 export function RidesScreen() {

@@ -1,4 +1,5 @@
-import { Appearance, I18nManager, Platform } from 'react-native';
+import { Appearance, Platform, View } from 'react-native';
+import { useLanguage } from '@/i18n/interface-locale';
 import { memo, useCallback, useEffect, type ReactNode } from 'react';
 import { FloatingNavigation } from '@/features/home/components/map-navigation';
 import { routeAnimation } from '@/animations/navigation';
@@ -8,7 +9,7 @@ import { useFonts } from 'expo-font';
 import { fontSources } from '@/theme/typography';
 import { FontAvailability } from '@/components/ui/app-text';
 import { atlas, colors } from '@/theme';
-import { Stack, usePathname } from 'expo-router';
+import { LocaleProvider, Stack, usePathname } from 'expo-router';
 import { isRunningInExpoGo } from 'expo';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -34,8 +35,8 @@ const Navigation = memo(function Navigation() {
         <Stack.Screen key={name} name={name} options={{
           presentation: 'transparentModal',
           animation: reduced !== false ? 'none' : name === 'profile'
-            ? I18nManager.isRTL ? 'slide_from_right' : 'slide_from_left'
-            : I18nManager.isRTL ? 'slide_from_left' : 'slide_from_right',
+            ? 'slide_from_left'
+            : 'slide_from_right',
           animationTypeForReplace: 'push',
           contentStyle: { backgroundColor: 'transparent' },
         }} />
@@ -65,10 +66,16 @@ function HomeRouteGate({ ready, loaded, children }: { ready: boolean; loaded: bo
 }
 
 const AppShell = memo(function AppShell() {
+  const language = useLanguage();
+  const direction = language === 'he' ? 'rtl' : 'ltr';
   return (
     <ApiQueryProvider>
       <ActiveJourneyProvider>
-        <FloatingNavigation><Navigation /></FloatingNavigation>
+        <LocaleProvider direction={direction}>
+          <View style={{ flex: 1, direction }}>
+            <FloatingNavigation><Navigation /></FloatingNavigation>
+          </View>
+        </LocaleProvider>
       </ActiveJourneyProvider>
     </ApiQueryProvider>
   );

@@ -1,3 +1,4 @@
+import { interfaceIsRTL, message, useLanguage } from '@/i18n/interface-locale';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { atlas, colors, radii, spacing } from '@/theme/index';
 import { AtlasAction, atlasCopy as t } from '@/components/ui/fold-atlas';
@@ -6,7 +7,7 @@ import { playHaptic } from '@/components/ui/selection-feedback';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { restoreMapFocus } from '../lib/restore-map-focus';
-import { AppState, I18nManager, type HostInstance, Linking, Platform, Pressable, StatusBar, StyleSheet, Switch, useWindowDimensions, View, Text as SystemText } from 'react-native';
+import { AppState, type HostInstance, Linking, Platform, Pressable, StatusBar, StyleSheet, Switch, useWindowDimensions, View, Text as SystemText } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +21,8 @@ import { JourneyPlan } from '@/features/journey/components/journey-plan';
 import { journeyMap, rideIcon } from '@/features/journey/lib/ride-guidance';
 import { useHomeTransit } from '../hooks/use-home-transit';
 import { BrandBadge } from '@/components/brand/wordmark';
-import { transportLabels, type TransportMode } from '@/services/transit/transport-mode';
+import { modeName } from '@/i18n/transport-copy';
+import { type TransportMode } from '@/services/transit/transport-mode';
 import { Icon } from '@/components/icons/icon';
 import { NewRideSheet } from '@/features/planning/components/new-ride-sheet';
 import { israelCenter, israelZoom } from '../lib/initial-camera';
@@ -53,6 +55,7 @@ function projectMapPoint([longitude, latitude]: [number, number]) {
 const sampleMapPoint = projectMapPoint(openFreeMapCenter);
 
 export function HomeScreen() {
+  useLanguage();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const activeJourney = useActiveJourney();
@@ -103,8 +106,8 @@ export function HomeScreen() {
   }, []);
   const top = insets.top + 18;
   const bottom = Math.max(insets.bottom + 8, 16);
-  const startInset = I18nManager.isRTL ? (insets.right ?? 0) : (insets.left ?? 0);
-  const endInset = I18nManager.isRTL ? (insets.left ?? 0) : (insets.right ?? 0);
+  const startInset = interfaceIsRTL() ? (insets.right ?? 0) : (insets.left ?? 0);
+  const endInset = interfaceIsRTL() ? (insets.left ?? 0) : (insets.right ?? 0);
   const screenWidth = width;
 
   const reducedMotion = useReducedMotion();
@@ -138,7 +141,7 @@ export function HomeScreen() {
   const resolvedCenter = guidance?.center ?? (location ? exploredFrom ?? location :
     savedCenter === undefined ? undefined : savedCenter ?? israelCenter);
   const overview = !guidance && !location && !savedCenter;
-  const rideMeta = feedStatus === 'scheduled' ? t('Scheduled only','לוח זמנים בלבד') : feedStatus === 'stale' ? t('Stale feed','נתונים לא עדכניים') : activeJourney.source==='server' && feedStatus==='live' ? t('Live service feed','נתוני שירות בזמן אמת') : t('Simulated tracking','מעקב בהדמיה');
+  const rideMeta = feedStatus === 'scheduled' ? message('scheduledOnly') : feedStatus === 'stale' ? message('staleFeed') : activeJourney.source==='server' && feedStatus==='live' ? message('liveServiceFeed') : message('simulatedTracking');
 
   function open(action: Action) {
     if (resolvedCenter) navigationCamera.current = {center: resolvedCenter, zoom: resolvedZoom, approximate, location};
@@ -273,7 +276,7 @@ export function HomeScreen() {
         </View>
 
         <View pointerEvents="box-none" style={[styles.attribution, { bottom: insets.bottom + 2, end: 12 + endInset }]}>
-          {approximate && <Text style={styles.credit}>{t('Approximate location','מיקום משוער')}</Text>}
+          {approximate && <Text style={styles.credit}>{message('approximateLocation')}</Text>}
           <Text style={styles.credit} accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>© OpenStreetMap</Text>
           <Text style={styles.credit} accessibilityRole="link" onPress={() => void Linking.openURL('https://openmaptiles.org/')}>© OpenMapTiles</Text>
         </View>
@@ -283,11 +286,11 @@ export function HomeScreen() {
         )}
 
         {!hasActiveRide && (
-          <View pointerEvents="box-none" style={[styles.topBar, { top, start: 16 + startInset, end: 16 + endInset }]}>
+          <View pointerEvents="box-none" style={[styles.topBar, { top, start: 16 + insets.left, end: 16 + insets.right }]}>
             <View pointerEvents="none"><BrandBadge style={[styles.brand, showSplash && styles.hidden]} /></View>
             <View style={styles.filterGroup}>
-              <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Station filters', 'סינון תחנות')}
-                accessibilityHint={stationMode ? transportLabels[stationMode] : t('All stations', 'כל התחנות')}
+              <FeedbackPressable accessibilityRole="button" accessibilityLabel={message('stationFilters')}
+                accessibilityHint={stationMode ? modeName(stationMode) : message('allStations')}
                 accessibilityState={{expanded: filtersOpen}} onPress={() => {
                   playHaptic('selection');
                   setFiltersOpen(value => !value);
@@ -305,7 +308,7 @@ export function HomeScreen() {
                         setSelectedStopId(undefined);
                         setFiltersOpen(false);
                       }}>
-                      <SystemText style={{color: labelColor, fontSize: 15}}>{mode ? transportLabels[mode] : t('All stations', 'כל התחנות')}</SystemText>
+                      <SystemText style={{color: labelColor, fontSize: 15}}>{mode ? modeName(mode) : message('allStations')}</SystemText>
                       {mode === stationMode && <Icon name="check" size={16} color={colors.ink} />}
                     </FeedbackPressable>
                   </View>
@@ -345,10 +348,10 @@ export function HomeScreen() {
             style={[styles.simPanel, { bottom: mapBottom - 36, start: 16 + startInset, end: 16 + endInset }]}
           >
             <View style={styles.simHeader}>
-              <Text variant="atlasSubhead">{t('Simulation controls', 'בקרי הדמיה')}</Text>
+              <Text variant="atlasSubhead">{message('simulationControls')}</Text>
               <FeedbackPressable
                 accessibilityRole="button"
-                accessibilityLabel={t('Close simulation controls', 'סגירת בקרי ההדמיה')}
+                accessibilityLabel={message('closeSimulationControls')}
                 onPress={() => setSimToolsOpen(false)}
                 style={styles.simClose}
               >
@@ -356,13 +359,13 @@ export function HomeScreen() {
               </FeedbackPressable>
             </View>
             <View style={styles.simRow}>
-              <View style={styles.simAction}><AtlasAction secondary label={t('Next cue', 'להנחיה הבאה')} onPress={activeJourney.advanceStep} /></View>
-              <View style={styles.simAction}><AtlasAction secondary label={t('Simulate alert', 'הדמיית התראה')} onPress={() => { setSimToolsOpen(false); activeJourney.triggerDisruption(); }} /></View>
+              <View style={styles.simAction}><AtlasAction secondary label={message('nextCue')} onPress={activeJourney.advanceStep} /></View>
+              <View style={styles.simAction}><AtlasAction secondary label={message('simulateAlert')} onPress={() => { setSimToolsOpen(false); activeJourney.triggerDisruption(); }} /></View>
             </View>
             <View style={styles.simSwitchRow}>
-              <Text variant="atlasBody" style={styles.simSwitchLabel}>{t('Auto simulation', 'הדמיה אוטומטית')}</Text>
+              <Text variant="atlasBody" style={styles.simSwitchLabel}>{message('autoSimulation')}</Text>
               <Switch
-                accessibilityLabel={t('Auto simulation', 'הדמיה אוטומטית')}
+                accessibilityLabel={message('autoSimulation')}
                 value={activeJourney.autoSimulate}
                 onValueChange={activeJourney.setAutoSimulate}
                 trackColor={{ true: atlas.action }}
@@ -370,26 +373,26 @@ export function HomeScreen() {
             </View>
             <AtlasAction
               secondary
-              label={t('Cycle feed freshness', 'שינוי עדכניות המידע')}
+              label={message('cycleFeedFreshness')}
               onPress={() => activeJourney.setFeedStatus(feedStatus === 'simulated' || feedStatus === 'live' ? 'stale' : feedStatus === 'stale' ? 'scheduled' : 'simulated')}
             />
           </Animated.View>
         )}
 
         {hasActiveRide && !showSplash && (
-          <View pointerEvents="none" style={[styles.feedBadge, { bottom: mapBottom - 28, start: 16 + startInset }]}>
+          <View pointerEvents="none" style={[styles.feedBadge, { direction: 'ltr', bottom: mapBottom - 28, start: 16 + insets.left }]}>
             <View style={[styles.feedDot, feedStatus !== 'live' && styles.warningDot]} />
             <Text accessibilityLiveRegion="polite" style={styles.feedText}>{rideMeta}</Text>
           </View>
         )}
         {!hasActiveRide && failed && !selectedStop && (
           <View style={[styles.feedBadge, { top: top + 55, start: 16 + startInset }]}>
-            <Text accessibilityRole="button" onPress={() => void retry()} style={styles.feedText}>{t('Station data unavailable · Retry','נתוני התחנות אינם זמינים · ניסיון נוסף')}</Text>
+            <Text accessibilityRole="button" onPress={() => void retry()} style={styles.feedText}>{message('stationDataUnavailableRetry')}</Text>
           </View>
         )}
         {!selectedStop && (
-          <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { end: 16 + endInset, bottom: hasActiveRide ? mapBottom - 38 : bottom + (bottomBarHeight || 68) + 18 }]}>
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? t('Back to current step','חזרה לשלב הנוכחי') : hasActiveRide ? t('Show whole route','הצגת כל המסלול') : location ? t('Center on your location','מרכוז לפי המיקום שלי') : locationStatus === 'denied' ? t('Enable location','הפעלת מיקום') : t('Center map','מרכוז המפה')} accessibilityHint={!location && !hasActiveRide ? (locationStatus === 'denied' ? t('Manage location access for Loba.','ניהול הרשאת המיקום של לובה.') : t('Try getting your current location again.','ניסיון נוסף לאיתור המיקום הנוכחי.')) : undefined} onPress={recenter} style={[styles.round, glass, browsing && styles.follow]}>
+          <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { direction: 'ltr', end: 16 + insets.right, bottom: hasActiveRide ? mapBottom - 38 : bottom + (bottomBarHeight || 68) + 18 }]}>
+            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? message('backToCurrentStep') : hasActiveRide ? message('showWholeRoute') : location ? message('centerOnYourLocation') : locationStatus === 'denied' ? message('enableLocation') : message('centerMap')} accessibilityHint={!location && !hasActiveRide ? (locationStatus === 'denied' ? message('manageLocationAccessForLoba') : message('tryGettingYourCurrentLocationAgain')) : undefined} onPress={recenter} style={[styles.round, glass, browsing && styles.follow]}>
               <Icon name="locate" size={22} color={browsing ? colors.white : labelColor} />
             </FeedbackPressable>
           </Animated.View>
@@ -413,7 +416,7 @@ export function HomeScreen() {
         >
             <FeedbackPressable
               accessibilityRole="button"
-              accessibilityLabel={hasActiveRide && confirmEndRide ? t('Are you sure? End ride','לסיים את הנסיעה עכשיו?') : undefined}
+              accessibilityLabel={hasActiveRide && confirmEndRide ? message('areYouSureEndRide') : undefined}
               onPress={hasActiveRide ? () => {
                 if (!confirmEndRide) {
                   playHaptic('warning');
@@ -429,7 +432,7 @@ export function HomeScreen() {
                 <Icon name={hasActiveRide ? 'stop' : 'profile'} size={22} color={hasActiveRide ? confirmEndRide ? colors.surface : colors.danger : labelColor} />
               </View>
               <SystemText maxFontSizeMultiplier={1.25} style={[styles.actionLabel, {color: labelColor}, hasActiveRide && confirmEndRide && styles.confirmEndLabel]}>
-                {hasActiveRide ? confirmEndRide ? t('Are you sure?','לסיים עכשיו?') : t('End ride','סיום נסיעה') : t('Profile','פרופיל')}
+                {hasActiveRide ? confirmEndRide ? message('areYouSure') : message('endRide') : message('profile')}
               </SystemText>
             </FeedbackPressable>
             <FeedbackPressable testID={hasActiveRide ? 'home-active-ride' : 'home-new-ride'} accessibilityRole="button"
@@ -447,7 +450,7 @@ export function HomeScreen() {
               <Icon name={arrival ? 'check' : activeStep && journey ? (alert ? (alert.rerouteLine ? 'swap' : 'bus') : rideIcon(activeStep)) : 'plus'}
                 size={21} strokeWidth={2.1} color={hasActiveRide ? alert?.color ?? colors.brandGreen : colors.ink} />
               <SystemText maxFontSizeMultiplier={1.25} style={[styles.primaryLabel, hasActiveRide && {color: colors.white}]}>
-                {arrival ? t('Arrived','הגעת ליעד') : hasActiveRide ? t('Active ride','נסיעה פעילה') : t('New ride','נסיעה חדשה')}
+                {arrival ? message('arrived') : hasActiveRide ? message('activeRide') : message('newRide')}
               </SystemText>
               {hasActiveRide && journey && (
                 <View pointerEvents="none" style={styles.rideProgress}>
@@ -459,7 +462,7 @@ export function HomeScreen() {
             </FeedbackPressable>
             <FeedbackPressable accessibilityRole="button" onPress={() => { playHaptic('selection'); open('Search'); }} style={styles.action}>
               <Icon name="search" size={22} color={labelColor} />
-              <SystemText maxFontSizeMultiplier={1.25} style={[styles.actionLabel, {color: labelColor}]}>{t('Search','חיפוש')}</SystemText>
+              <SystemText maxFontSizeMultiplier={1.25} style={[styles.actionLabel, {color: labelColor}]}>{message('search')}</SystemText>
             </FeedbackPressable>
         </View>}
       </View>
@@ -474,7 +477,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
   content: { flex: 1, overflow: 'hidden' },
   map: { position: 'absolute', top: -68, bottom: -68, right: -68, left: -68 },
-  topBar: { position: 'absolute', zIndex: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topBar: { direction: 'ltr', position: 'absolute', zIndex: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   glassLight: { backgroundColor: colors.glassSurface, borderColor: colors.glassBorder, borderWidth: 1 },
   brand: { boxShadow: `0px 6px 16px ${colors.shadowLight}` },
   hidden: { opacity: 0 },
@@ -490,7 +493,7 @@ const styles = StyleSheet.create({
   feedText: { flexShrink: 1, fontSize: typeSize.hint, fontWeight: typeWeight.semibold, color: colors.ink },
   follow: { backgroundColor: colors.ink },
   recenter: { position: 'absolute' },
-  bottomBar: { position: 'absolute', alignSelf: 'center', width: '100%', borderWidth: 1, borderRadius: 34, padding: 5, gap: 4,
+  bottomBar: { direction: 'ltr', position: 'absolute', alignSelf: 'center', width: '100%', borderWidth: 1, borderRadius: 34, padding: 5, gap: 4,
     flexDirection: 'row', alignItems: 'center', boxShadow: `0px 5px 18px ${colors.shadow}` },
   action: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50, minWidth: 44, gap: 2 },
   secondary: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, minWidth: 28, minHeight: 24 },

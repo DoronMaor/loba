@@ -1,4 +1,6 @@
-import { forwardChevron, interfaceIsRTL } from '@/i18n/interface-locale';
+import { message } from '@/i18n/interface-locale';
+import { useTranslation } from 'react-i18next';
+import { setLanguage, useLanguage, forwardChevron, interfaceIsRTL } from '@/i18n/interface-locale';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, Switch, View } from 'react-native';
@@ -16,21 +18,22 @@ import { transitApi } from '@/services/transit/transit';
 import { useRiderProfile } from '../hooks/use-rider-profile';
 
 export function ProfileScreen() {
+  useLanguage();
   const { profile, error, reload } = useRiderProfile();
   const { data: places, isError: placeError, refetch } = useQuery(savedPlacesQuery);
   return <Screen contentStyle={styles.container}>
-    <AtlasHeading eyebrow={t('Rider notebook','פנקס הנסיעות')} title={t('Your places','המקומות שלך')} />
+    <AtlasHeading eyebrow={message('riderNotebook')} title={message('yourPlaces')} />
     {(['home','work'] as const).map(key => <AtlasFact key={key}
-      label={key === 'home' ? t('Home','בית') : t('Work','עבודה')}
-      value={places?.[key]?.name ?? (placeError ? t('Unavailable','לא זמין') : places ? t('Not set','לא הוגדר') : t('Loading…','בטעינה…'))} />)}
-    {placeError && <AtlasAction secondary label={t('Retry saved places','טעינה מחדש של המקומות')} onPress={() => void refetch()} />}
-    <Preference label={t('My rides','הנסיעות שלי')} onPress={() => router.push('/rides')} />
-    <AtlasHeading compact title={t('Favorites','מועדפים')} />
+      label={key === 'home' ? message('home') : message('work')}
+      value={places?.[key]?.name ?? (placeError ? message('unavailable') : places ? message('notSet') : message('loading'))} />)}
+    {placeError && <AtlasAction secondary label={message('retrySavedPlaces')} onPress={() => void refetch()} />}
+    <Preference label={message('myRides')} onPress={() => router.push('/rides')} />
+    <AtlasHeading compact title={message('favorites')} />
     {error && <AtlasAction secondary label={error + t(' Retry',' ניסיון חוזר')} onPress={reload} />}
-    {!profile && !error && <GhostList count={3} leading accessibilityLabel={t('Loading favorites…','המועדפים בטעינה…')} />}
+    {!profile && !error && <GhostList count={3} leading accessibilityLabel={message('loadingFavorites')} />}
     {profile?.favoriteLines.map(id => {
       const line = transitApi.getLine(id);
-      if (!line) return <AtlasFact key={id} label={t('Saved line','קו שמור')} value={id} detail={t('Not in the current catalog','לא נמצא בקטלוג הנוכחי')} />;
+      if (!line) return <AtlasFact key={id} label={message('savedLine')} value={id} detail={message('notInTheCurrentCatalog')} />;
       return <FeedbackPressable key={id} accessibilityRole="button" style={styles.row}
         onPress={() => router.push({ pathname:'/lines/[id]', params:{id} })}>
         <ServiceBadge mode={line.mode} line={id} />
@@ -41,20 +44,20 @@ export function ProfileScreen() {
       const station = transitApi.getStation(id);
       return station ? <Preference key={id} label={station.name}
         onPress={() => router.push({ pathname:'/station/[id]', params:{id} })} />
-        : <AtlasFact key={id} label={t('Saved station','תחנה שמורה')} value={id} detail={t('Not in the current catalog','לא נמצא בקטלוג הנוכחי')} />;
+        : <AtlasFact key={id} label={message('savedStation')} value={id} detail={message('notInTheCurrentCatalog')} />;
     })}
     {profile && !profile.favoriteLines.length && !profile.favoriteStations.length &&
-      <AtlasNote>{t('Save a line or station with its star to find it here.','לחיצה על הכוכב בקו או בתחנה תוסיף אותם לכאן.')}</AtlasNote>}
-    <AtlasHeading compact title={t('Preferences','העדפות')} />
-    <Preference label={t('Privacy & data','פרטיות ונתונים')} onPress={() => router.push('/profile/privacy')} />
-    <Preference label={t('Font licenses','רישיונות גופנים')} onPress={() => router.push('/profile/font-licenses')} />
-    <AtlasFact label={t('Language','שפה')} value={t('English','עברית')} />
+      <AtlasNote>{message('emptyFavorites')}</AtlasNote>}
+    <AtlasHeading compact title={message('preferences')} />
+    <Preference label={message('privacyData')} onPress={() => router.push('/profile/privacy')} />
+    <Preference label={message('fontLicenses')} onPress={() => router.push('/profile/font-licenses')} />
+    <LanguagePreference />
     <View style={styles.statusSection}>
-      <Text variant="atlasKicker">{t('Coming later · Preview status','בהמשך · סטטוס תצוגה')}</Text>
-      <AtlasNote>{t('These options are not connected in this preview.','אפשרויות אלה אינן מחוברות בתצוגה מקדימה זו.')}</AtlasNote>
-      <AtlasFact label={t('Travel needs','צורכי נסיעה')} value={t('Not configured','לא הוגדרו')} />
-      <AtlasFact label={t('Notifications','התראות')} value={t('Not connected','לא מחובר')} />
-      <AtlasFact label={t('Help & feedback','עזרה ומשוב')} value={t('Not connected','לא מחובר')} />
+      <Text variant="atlasKicker">{message('comingLaterPreviewStatus')}</Text>
+      <AtlasNote>{message('previewStatus')}</AtlasNote>
+      <AtlasFact label={message('travelNeeds')} value={message('notConfigured')} />
+      <AtlasFact label={message('notifications')} value={message('notConnected')} />
+      <AtlasFact label={message('helpFeedback')} value={message('notConnected')} />
     </View>
   </Screen>;
 }
@@ -74,20 +77,45 @@ export function PrivacyScreen() {
   };
   const retry = () => { if (profile && requested !== undefined) update(requested); else reload(); };
   return <Screen showBack backFallback="/profile" contentStyle={styles.container}>
-    <AtlasHeading eyebrow={t('Preferences','העדפות')} title={t('Privacy & data','פרטיות ונתונים')}
-      detail={t('Choose your learning preference for this preview.','אפשר לבחור העדפת למידה לתצוגה המקדימה.')} />
+    <AtlasHeading eyebrow={message('preferences')} title={message('privacyData')}
+      detail={message('learningPrompt')} />
     <AtlasRule />
     <View style={styles.row}>
-      <View style={styles.grow}><Text variant="atlasFact">{t('Personalized learning','למידה מותאמת אישית')}</Text>
-        <Text variant="atlasBody">{!profile ? busy ? t('Loading…','בטעינה…') : t('Unavailable','לא זמין') : learning ? t('Enabled','מופעלת') : t('Disabled','כבויה')}</Text></View>
-      <Switch accessibilityLabel={t('Personalized learning','למידה מותאמת אישית')} disabled={!profile}
+      <View style={styles.grow}><Text variant="atlasFact">{message('personalizedLearning')}</Text>
+        <Text variant="atlasBody">{!profile ? busy ? message('loading') : message('unavailable') : learning ? message('enabled') : message('disabled')}</Text></View>
+      <Switch accessibilityLabel={message('personalizedLearning')} disabled={!profile}
         value={learning} onValueChange={update} trackColor={{ true: atlas.action }} />
     </View>
-    <AtlasNote>{t('This preview saves your preference on this device. It does not learn your walking pace or adjust journey estimates.','ההעדפה נשמרת במכשיר הזה. התצוגה המקדימה אינה לומדת את קצב ההליכה או משנה את הערכות הנסיעה.')}</AtlasNote>
+    <AtlasNote>{message('learningDisclosure')}</AtlasNote>
     {error && <AtlasAction label={error + t(' Retry',' ניסיון חוזר')} onPress={retry} />}
-    {profile?.learning && profile.walkingPace != null && <AtlasFact label={t('Walking pace','קצב הליכה')} value={profile.walkingPace + t(' km/h',' קמ״ש')} />}
-    <AtlasNote>{t('You can change this anytime. This preview uses simulated data.','אפשר לשנות זאת בכל רגע. הנתונים בתצוגה זו מדומים.')}</AtlasNote>
+    {profile?.learning && profile.walkingPace != null && <AtlasFact label={message('walkingPace')} value={profile.walkingPace + t(' km/h',' קמ״ש')} />}
+    <AtlasNote>{message('simulationDisclosure')}</AtlasNote>
   </Screen>;
+}
+
+function LanguagePreference() {
+  const language = useLanguage();
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  return <View>
+    <View style={styles.row}>
+      <Text variant="atlasFact" style={styles.grow}>{t('language')}</Text>
+      {(['he', 'en'] as const).map(option => (
+        <FeedbackPressable key={option} accessibilityRole="radio"
+          accessibilityState={{checked: language === option}}
+          style={[styles.language, language === option && styles.selected]}
+          onPress={() => {
+            try {
+              setLanguage(option);
+              setFailed(false);
+            } catch { setFailed(true); }
+          }}>
+          <Text variant="atlasFact">{option === 'he' ? 'עברית' : 'English'}</Text>
+        </FeedbackPressable>
+      ))}
+    </View>
+    {failed && <Text accessibilityRole="alert">{t('saveFailed')}</Text>}
+  </View>;
 }
 
 function Preference({label,onPress}:{label:string;onPress:()=>void}) {
@@ -96,6 +124,8 @@ function Preference({label,onPress}:{label:string;onPress:()=>void}) {
   </FeedbackPressable>;
 }
 const styles=StyleSheet.create({
+  language: {minHeight:48, justifyContent:'center', paddingHorizontal:12, borderRadius:atlas.radius},
+  selected: {backgroundColor:colors.atlasSoft, borderWidth:2, borderColor:atlas.ink},
   container:{backgroundColor:atlas.paper, gap:atlas.rowGap, paddingHorizontal:atlas.gutter},
   grow:{flex:1,minWidth:0},
   row:{flexDirection:'row',alignItems:'center',gap:atlas.rowGap,minHeight:atlas.touch,paddingVertical:8,

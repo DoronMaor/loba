@@ -48,7 +48,7 @@ export function AtlasFact({ label, value, detail }: { label: string; value: stri
   return <View style={styles.fact}>
     <View style={stack ? styles.column : styles.row}>
       <AppText variant="atlasBody" style={styles.factLabel}>{label}</AppText>
-      <AppText variant="atlasFact" style={[styles.factValue, !stack && styles.trailing]}>{value}</AppText>
+      <AppText variant="atlasFact" style={[styles.factValue, !stack && { textAlign: interfaceIsRTL() ? 'left' : 'right' }]}>{value}</AppText>
     </View>
     {!!detail && <AppText variant="atlasBody">{detail}</AppText>}
   </View>;
@@ -82,7 +82,6 @@ const styles = StyleSheet.create({
   row: { flexDirection:'row', alignItems:'baseline', justifyContent:'space-between', gap: spacing.md },
   column: { gap: spacing.xs },
   factLabel: { flexShrink: 1, minWidth: 0 }, factValue: { flexShrink: 1, minWidth: 0 },
-  trailing: { textAlign: interfaceIsRTL() ? 'left' : 'right' },
   action: { backgroundColor: atlas.action, borderRadius: atlas.radius, minHeight: 54, paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm, flexDirection:'row', alignItems:'center', gap: spacing.sm },
   actionText: { color: atlas.onAction, flex: 1, minWidth: 0 }, arrow: { color: atlas.onAction },

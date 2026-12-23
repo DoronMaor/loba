@@ -1,3 +1,4 @@
+import { setLanguage } from '@/i18n/interface-locale';
 import { ScrollView } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { exitGuidance, getJourneyPreview } from '../../src/services/journey/journey';
@@ -105,4 +106,25 @@ test('the exit warning replaces the instruction within the same map card', async
   await rerender(<JourneyPlan steps={exiting} currentStepIndex={index} />);
   expect(screen.getByText('Check the stop sign · ' + steps[index].stopName)).toBeVisible();
   expect(screen.getByText(position)).toBeVisible();
+});
+
+test('Hebrew keeps Previous on the left and Next on the right', async () => {
+  setLanguage('he');
+  try {
+    const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+    const onBrowse = jest.fn();
+    await render(<JourneyPlan steps={steps} currentStepIndex={1} onBrowse={onBrowse} />);
+    await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+    const previous = screen.getByRole('button', { name: 'הקודם' });
+    const next = screen.getByRole('button', { name: 'הבא' });
+    expect(previous.parent).toHaveStyle({direction: 'ltr', flexDirection: 'row'});
+    expect(previous).toHaveTextContent('\u200e‹');
+    expect(next).toHaveTextContent('\u200e›');
+    await fireEvent.press(previous);
+    expect(onBrowse).toHaveBeenLastCalledWith(0);
+    await fireEvent.press(next);
+    expect(onBrowse).toHaveBeenLastCalledWith(1);
+  } finally {
+    setLanguage('en');
+  }
 });

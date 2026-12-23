@@ -1,7 +1,8 @@
+import { setLanguage } from '@/i18n/interface-locale';
 import { routeAnimation } from '@/animations/navigation';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { AccessibilityInfo, I18nManager, Platform } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { BackButton } from '@/components/ui/back-button';
 import RootLayout from '../../src/app/_layout';
@@ -9,6 +10,7 @@ const mockStack = jest.fn();
 let mockFonts: [boolean, Error | undefined] = [true, undefined];
 let mockMotion: boolean | null = false;
 jest.mock('expo-router',()=>{const R=require('react');return {
+  LocaleProvider:({children}:any)=>children,
   usePathname:()=>'/',
   router: { back:jest.fn(), replace:jest.fn(), canGoBack:jest.fn() },
   Stack:Object.assign((props:any)=>{mockStack(props);return R.createElement(R.Fragment,null,props.children);},{Screen:()=>null}),
@@ -42,8 +44,8 @@ test.each([false,true,null])('layout owns route motion policy for reduced motion
     const route = child.props.name;
     if(route === 'search' || route === 'profile') {
       const direction = route === 'profile'
-        ? I18nManager.isRTL ? 'slide_from_right' : 'slide_from_left'
-        : I18nManager.isRTL ? 'slide_from_left' : 'slide_from_right';
+        ? 'slide_from_left'
+        : 'slide_from_right';
       expect(child.props.options?.animation).toBe(preference===false ? direction : 'none');
     } else {
       expect(child.props.options).not.toHaveProperty('animation');
@@ -84,12 +86,11 @@ test('Android Results alone retains the screen below; later detail screens are o
 });
 
 test.each([false,true])('visible Back follows layout, pops the real caller, or replaces on direct entry (RTL=%s)', async rtl => {
-  const original = I18nManager.isRTL;
   try {
-    I18nManager.isRTL = rtl;
+    setLanguage(rtl ? 'he' : 'en');
     const app = await render(<BackButton fallbackHref="/search" />);
     expect(screen.getByText(rtl ? '\u200e›' : '\u200e‹')).toBeTruthy();
-    const back = screen.getByRole('button', {name:'Back'});
+    const back = screen.getByRole('button', {name:rtl ? 'חזרה' : 'Back'});
     jest.mocked(router.canGoBack).mockReturnValueOnce(true);
     await fireEvent.press(back);
     expect(router.back).toHaveBeenCalled();
@@ -97,7 +98,7 @@ test.each([false,true])('visible Back follows layout, pops the real caller, or r
     await fireEvent.press(back);
     expect(router.replace).toHaveBeenLastCalledWith('/search');
     await app.unmount();
-  } finally { I18nManager.isRTL = original; }
+  } finally { setLanguage('en'); }
 });
 
 test.each(['loaded', 'fallback'])('motion preference lookup overlaps pending fonts; navigation waits for %s', async outcome => {
