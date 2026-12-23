@@ -2,6 +2,10 @@
 
 **Selected design: [Fold Atlas](design-v2/concept-a.md).** Use the [approved Loba 2.0 direction](LOBA_DESIGN_V2.md) for the map-to-field-note hierarchy. Normal reading order is geographic context, one primary decision, then the next real action. Preserve actual map permission state, ETA provenance, signed direction when supplied, existing route identity and Back behavior. The UI must not copy the prototype’s sample timetable, printed coordinates or schematic streets into production.
 
+Rider-facing copy omits the words “sample” and “test”. Where this document calls for sample labeling, identify simulated times or tracking without those terms instead. This wording does not make the underlying data live.
+
+Do not show the Home stations badge or the New Ride, Compare and Itinerary field-note headings. Preserve the Home station-data error and retry action.
+
 ## Mandatory mobile color rules
 
 Use the light theme for the app, map and navigation regardless of device appearance. Keep intentional dark surfaces such as the splash and ride guidance.
@@ -121,7 +125,7 @@ The [planned sample patterns](../apps/mobile/src/services/planning/planning.ts) 
 
 ### Active ride
 
-- [Zen](design/mockups/ride_zen_mode.png) keeps the current action, relevant stop, and next instruction on a dark surface. The segmented ring follows step progress. Show a line badge only for a transit step. Label the sample ride and keep simulation controls collapsed initially.
+- [Zen](design/mockups/ride_zen_mode.png) keeps the current action, relevant stop, and next instruction on a dark surface. The segmented ring follows step progress. Show a line badge only for a transit step. Label the sample ride, keep simulation controls collapsed initially, and default automatic simulation to off for each new ride.
 - Home is the only active journey map. Fit the whole route initially. Use a white outline beneath the colored route and a wider stroke for the selected segment. Show walking, transfer, pickup and destination icons in compact circles. Mark the final destination with a dark Home, Work or finish flag badge throughout the journey. Pair the vehicle icon with the line number and preserve descriptive marker names for screen readers. Replace the Home header during a ride with a compact dark card showing the instruction, time and segmented step progress. Swipe or use the arrows to focus a step without advancing the ride. The floating recenter control returns to the current step while browsing and otherwise restores the whole route. Keep sample and feed status visible above the bottom controls. Tap the banner to expand the [light itinerary](design/mockups/ride_route_mode.png) with blue bus, dark navy train, red light rail and gray walking connectors. Open the list centered on the step shown in the banner, including previews, within the scroll limits. Selecting a row focuses that step and collapses the list. Fade the itinerary and rotate its chevron over 190 ms when opening and 120 ms when closing. Restore the list's scroll position when reopening on the same step. Fade in changed active guidance and highlight its progress segment over 150 ms. Keep ETA-only updates immediate and skip transitions with reduced motion.
 - Keep Active ride visible with Zen’s current action icon, segmented progress ring and urgency color even while previewing. Only show a vehicle on the live current step. Mark private pickup points separately. Label simulated routes, keep GPS separate from sample coordinates, and hide vehicle positions when stale or scheduled. Retain Search and two-step End ride confirmation. Resume an unresolved alert before returning to normal guidance.
 - [Service updates](design/mockups/disruptions_zen.png) identify the affected line, what changed, and the next action. Keep scheduled or stale status visible in the guidance and map views. Rerouting a bus must leave the rail line unchanged.

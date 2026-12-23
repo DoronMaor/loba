@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { withTiming } from 'react-native-reanimated';
+import { withSpring } from 'react-native-reanimated';
 import { SelectionOption } from '@/components/ui/selection-option';
 import { colors } from '@/theme/index';
 
@@ -11,7 +11,7 @@ jest.mock('react-native-reanimated', () => ({
   ...require('../helpers/motion-mock'),
   __esModule: true,
   useSharedValue: (value: number) => require('react').useRef({ value }).current,
-  withTiming: jest.fn((value: number) => value),
+  withSpring: jest.fn((value: number) => value),
 }));
 
 function Choices() {
@@ -44,7 +44,7 @@ test('selecting an option paints one charcoal fill, a white label and one shared
   expect(inkLayers()[0]).toHaveStyle({ backgroundColor: colors.dark });
   expect(screen.getByText('Stops')).toHaveStyle({ color: colors.white });
   expect(screen.getByText('Departures')).toHaveStyle({ color: colors.ink });
-  expect(withTiming).not.toHaveBeenCalled();
+  expect(withSpring).not.toHaveBeenCalled();
 
   await fireEvent.press(screen.getByRole('tab', { name: 'Departures' }));
   expect(screen.getByRole('tab', { name: 'Departures', selected: true })).toBeTruthy();
@@ -52,12 +52,12 @@ test('selecting an option paints one charcoal fill, a white label and one shared
   expect(screen.getByText('Stops')).toHaveStyle({ color: colors.ink });
   expect(inkLayers()).toHaveLength(1);
   expect(inkLayers()[0]).toHaveStyle({ backgroundColor: colors.dark });
-  expect(withTiming).toHaveBeenCalledTimes(1);
-  expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 150 }));
+  expect(withSpring).toHaveBeenCalledTimes(1);
+  expect(withSpring).toHaveBeenCalledWith(1, expect.objectContaining({ damping: 24, stiffness: 280 }));
 
   await fireEvent.press(screen.getByRole('tab', { name: 'Vehicles', disabled: true }));
   expect(screen.getByRole('tab', { name: 'Departures', selected: true })).toBeTruthy();
-  expect(withTiming).toHaveBeenCalledTimes(1);
+  expect(withSpring).toHaveBeenCalledTimes(1);
 });
 
 test.each([true, null])('reduced or unresolved motion (%s) keeps immediate visual and semantic selection', async (preference) => {
@@ -68,5 +68,5 @@ test.each([true, null])('reduced or unresolved motion (%s) keeps immediate visua
   expect(screen.getByText('Departures')).toHaveStyle({ color: colors.white });
   expect(inkLayers()).toHaveLength(1);
   expect(inkLayers()[0]).toHaveStyle({ backgroundColor: colors.dark });
-  expect(withTiming).not.toHaveBeenCalled();
+  expect(withSpring).not.toHaveBeenCalled();
 });

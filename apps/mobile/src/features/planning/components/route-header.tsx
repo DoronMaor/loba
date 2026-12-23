@@ -2,8 +2,8 @@ import { AnimatedAppText } from '@/components/ui/animated-app-text';
 import { typeSize } from '@/theme/typography';
 import { atlas, buttons, colors, radii, spacing, typography } from '@/theme/index';
 import { useRef, useState } from 'react';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useMorph } from '@/animations/use-morph';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { springConfig, useMorph } from '@/animations/use-morph';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
@@ -37,7 +37,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
     setSwapped(true);
     if (reducedMotion === false) {
       turns.current += 1;
-      rotation.value = withTiming(turns.current * 180, { duration: 150, easing: Easing.out(Easing.cubic) });
+      rotation.value = withSpring(turns.current * 180, springConfig);
     } else {
       turns.current = 0;
       rotation.value = 0;
@@ -48,8 +48,8 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
 
   return (
     <View style={styles.header}>
-      <BackButton fallbackHref="/plan" style={styles.back} />
       <View style={styles.row}>
+        <BackButton floating={false} fallbackHref="/plan" style={styles.back} />
         <View style={styles.fields}>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('From: ', 'מוצא: ') + origin}
             style={styles.field} onPress={() => edit('origin')}>
@@ -87,7 +87,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
           onPress={openTime} style={styles.time}>
           <Icon name="calendar" size={17} color={colors.inkMuted} />
           <Text style={styles.timeText}>{scheduleLabel(schedule)}</Text>
-          <Text style={styles.arrow}>▾</Text>
+          <Icon name="chevronDown" size={14} color={colors.inkMuted} />
         </FeedbackPressable>
       </View>
     </View>
@@ -97,8 +97,8 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
 const styles = StyleSheet.create({
   header: { gap: spacing.xs },
   controls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
-  row: { flexDirection: 'row', paddingStart: 50 },
-  back: { top: 2, left: undefined, start: 0 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  back: { marginTop: 2 },
   fields: { flex: 1, justifyContent: 'center', backgroundColor: atlas.paper, borderTopWidth:1, borderBottomWidth:1, borderColor:atlas.rule },
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: spacing.xs, paddingStart: spacing.md, paddingEnd: 58, gap: spacing.sm },
   dot: { width: 13, height: 13, borderRadius: radii.pill, marginHorizontal: 4, borderWidth: 3, borderColor: colors.inkMuted },
@@ -109,5 +109,4 @@ const styles = StyleSheet.create({
   swap: { ...buttons.secondary, position: 'absolute', end: spacing.xs, width: 44, borderRadius: radii.pill },
   time: { ...buttons.secondary, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radii.pill, flexShrink: 1 },
   timeText: { ...typography.body, fontSize: typeSize.description, flexShrink: 1 },
-  arrow: { fontSize: typeSize.cardTitle, color: colors.inkMuted },
 });

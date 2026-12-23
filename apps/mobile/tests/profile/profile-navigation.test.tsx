@@ -127,7 +127,7 @@ test('opening Active ride leaves the measured, expanded Home panel intact until 
     await act(async () => { mockRefocus.forEach(fn => fn()); });
     expect(screen.getByTestId('journey-pager')).toBe(pager);
     expect(screen.queryByText('All steps')).toBeNull();
-    expect(screen.getByText('Now · 1/' + journey.steps.length + ' ▾')).toBeVisible();
+    expect(screen.getByText('Now · 1/' + journey.steps.length)).toBeVisible();
     mockRide = { status: 'idle' };
     await home.rerender(<HomeScreen />);
     expect(screen.queryByTestId('journey-step-panel')).toBeNull();
@@ -147,15 +147,15 @@ test('New Ride pauses the retained Home map and closing restores it with the cur
   await view.unmount(); mockPoint = undefined;
 });
 
-test.each(['Go back', 'Continue'])('Privacy %s pops its actual caller or falls back to Profile on a direct link', async name => {
+test('Privacy Back pops its actual caller or falls back to Profile on a direct link', async () => {
   await render(<PrivacyScreen />, { wrapper: ApiQueryProvider });
   jest.mocked(router.back).mockClear();
   jest.mocked(router.replace).mockClear();
   jest.mocked(router.canGoBack).mockReturnValue(true);
-  await fireEvent.press(screen.getByRole('button', {name}));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(router.back).toHaveBeenCalled();
   jest.mocked(router.canGoBack).mockReturnValue(false);
-  await fireEvent.press(screen.getByRole('button', {name}));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(router.replace).toHaveBeenLastCalledWith('/profile');
 });
 

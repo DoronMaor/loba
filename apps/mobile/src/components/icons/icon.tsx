@@ -6,9 +6,11 @@ import Svg, { Path } from 'react-native-svg';
 import {baseIconPaths} from './icon-art';
 export const iconPaths = {...baseIconPaths, ...railGlyphs};
 
-// The walker is a silhouette; the other glyphs use a rounded outline.
+// Filled silhouettes vs rounded outlines.
 export function iconPaint(name: keyof typeof iconPaths, color: string) {
-  return name === 'walk' ? { fill: color, stroke: 'none' } : { fill: 'none', stroke: color };
+  return name === 'walk' || name === 'starFilled'
+    ? { fill: color, stroke: 'none' }
+    : { fill: 'none', stroke: color };
 }
 
 export function Icon({ name, size, color = colors.dark, accessibilityLabel, strokeWidth }: {

@@ -18,6 +18,7 @@ import { atlas, colors, radii, typography } from '@/theme/index';
 import { transitApi, type TransitSearchKind, type TransitSearchResult } from '@/services/transit/transit';
 import { StationSign } from '@/components/transit/station-sign';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
+import { GhostList } from '@/components/ui/ghost-loader';
 import { Icon } from '@/components/icons/icon';
 import { Screen } from '@/components/ui/screen';
 
@@ -88,7 +89,7 @@ export function TransitSearchScreen() {
 
   return (
     <Screen scroll={false} contentStyle={styles.page}>
-      <AtlasHeading eyebrow={t('Sample network','רשת לדוגמה')} title={t('Search','חיפוש')} detail={t('Find a line or a station.','חיפוש קו או תחנה.')} />
+      <AtlasHeading eyebrow={t('Network','רשת')} title={t('Search','חיפוש')} detail={t('Find a line or a station.','חיפוש קו או תחנה.')} />
       <View style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => (
             <SelectionOption key={tab.id} accessibilityRole="tab" selected={tab.id === kind} onPress={() => setKind(tab.id)} style={styles.tab}>
@@ -126,9 +127,11 @@ export function TransitSearchScreen() {
             contentContainerStyle={styles.list}
             renderItem={renderEntry}
             ListHeaderComponent={hasQuery && results.isError ? <FeedbackPressable accessibilityRole="button" onPress={() => void results.refetch()} style={styles.card}><Text style={styles.rowTitle}>{t('Couldn’t load results. Retry','התוצאות לא נטענו. ניסיון חוזר')}</Text></FeedbackPressable> : null}
-            ListEmptyComponent={hasQuery && results.isError ? null : <View style={styles.empty}>
-              <Text style={styles.secondary}>{hasQuery ? (results.isPending ? t('Searching…','מחפש…') : t('No matches found.','לא נמצאו תוצאות.')) : kind === 'lines' ? t('No recent lines.','עדיין אין קווים אחרונים.') : t('No recent stations.','עדיין אין תחנות אחרונות.')}</Text>
-              {hasQuery && !results.isPending && <AtlasAction secondary
+            ListEmptyComponent={hasQuery && results.isError ? null : hasQuery && results.isPending ? (
+              <GhostList count={4} leading trailing accessibilityLabel={t('Searching…','מחפש…')} />
+            ) : <View style={styles.empty}>
+              <Text style={styles.secondary}>{hasQuery ? t('No matches found.','לא נמצאו תוצאות.') : kind === 'lines' ? t('No recent lines.','עדיין אין קווים אחרונים.') : t('No recent stations.','עדיין אין תחנות אחרונות.')}</Text>
+              {hasQuery && <AtlasAction secondary
                 label={kind === 'lines' ? t('Search stations instead','חיפוש בתחנות במקום') : t('Search lines instead','חיפוש בקווים במקום')}
                 onPress={() => { const other = kind === 'lines' ? 'stations' : 'lines'; setQueries(previous => ({ ...previous, [other]: query })); setKind(other); }} />}
             </View>}

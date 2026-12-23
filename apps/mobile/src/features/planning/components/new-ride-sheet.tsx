@@ -12,9 +12,9 @@ export function NewRideSheet({ open = true, height, onDismiss }: { open?: boolea
   }, [open]);
   return (
     <PlanningSheet open={open} handleOnlyDrag height={height} dismissLabel={t('Dismiss new ride','סגירת נסיעה חדשה')} onDismiss={onDismiss}>
-      {({ setExpanded, backAction, nativeSheet }) => (
+      {({ dismiss, setExpanded, backAction, nativeSheet }) => (
         <PlanningScreen key={formKey} sheetVisible={open} inSheet nativeSheet={nativeSheet} onExpandedChange={setExpanded}
-          backActionRef={backAction} />
+          backActionRef={backAction} onClose={dismiss} />
       )}
     </PlanningSheet>
   );

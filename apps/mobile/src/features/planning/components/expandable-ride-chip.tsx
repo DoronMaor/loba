@@ -18,6 +18,7 @@ export function ExpandableRideChip({ active, dashed = false, label, role = 'butt
   return <Animated.View layout={morph.layout} collapsable={false} testID={surfaceID + '-frame'}>
     <FeedbackPressable accessibilityRole={role} accessibilityLabel={accessibilityLabel}
       accessibilityState={role === 'switch' ? { checked: active } : { selected: active }}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       onPress={onPress} testID={testID} style={[styles.target, !active && styles.collapsedTarget]}>
       <Animated.View testID={surfaceID} layout={morph.layout} pointerEvents="none"
         style={[styles.surface, active ? styles.expanded : styles.circle, dashed && styles.dashed]}>
@@ -28,11 +29,11 @@ export function ExpandableRideChip({ active, dashed = false, label, role = 'butt
   </Animated.View>;
 }
 const styles = StyleSheet.create({
-  target: { minHeight: rideChipTouchSize, minWidth: rideChipTouchSize, justifyContent: 'flex-start', alignItems: 'center', paddingTop: rideChipTopInset },
-  collapsedTarget: { width: rideChipTouchSize, height: rideChipTouchSize },
+  target: { minHeight: rideChipTouchSize, minWidth: 32, justifyContent: 'flex-start', alignItems: 'center', paddingTop: rideChipTopInset },
+  collapsedTarget: { width: 32, height: rideChipTouchSize },
   surface: { minHeight: rideChipHeight, borderRadius: rideChipHeight / 2, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderColor: colors.surfaceMuted },
   circle: { width: rideChipHeight, height: rideChipHeight },
-  expanded: { gap: 4, paddingHorizontal: 8, backgroundColor: colors.dark, borderColor: colors.dark },
+  expanded: { gap: 3, paddingHorizontal: 6, backgroundColor: colors.dark, borderColor: colors.dark },
   dashed: { borderStyle: 'dashed', borderColor: colors.controlBorder },
-  label: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, color: colors.white },
+  label: { fontSize: typeSize.hint, fontWeight: typeWeight.semibold, color: colors.white },
 });

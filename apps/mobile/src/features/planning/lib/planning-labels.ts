@@ -26,7 +26,7 @@ export function routeFare(fare:RouteFare | null | undefined) {
     return {label,amount:undefined,basis:undefined};
   }
   const amount=shekels.format(fare.amountMinor/100);
-  const basis= fare.basis==='sample' ? t('Sample fare','מחיר לדוגמה') : fare.basis==='estimate' ? t('Est. fare','מחיר משוער') : undefined;
+  const basis= fare.basis==='sample' || fare.basis==='estimate' ? t('Est. fare','מחיר משוער') : undefined;
   return {amount,basis,label:basis ? basis+' '+t(amount,isolateTransitValue(amount)) : amount};
 }
 export const routeFareLabel=(fare:RouteFare|null|undefined) => routeFare(fare).label;

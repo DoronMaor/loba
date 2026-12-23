@@ -47,5 +47,7 @@
   "atlasAction": "#14583f",
   "atlasWarning": "#643238",
   "atlasWarningSurface": "#f2e7e1",
-  "atlasWarningRule": "#883c3f"
+  "atlasWarningRule": "#883c3f",
+  "glassSurface": "#ffffffeb",
+  "glassBorder": "#151b181f"
 }

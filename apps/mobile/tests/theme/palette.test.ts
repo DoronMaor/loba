@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { colors } from '@/theme/index';
+import { buttons, colors, typeSize } from '@/theme/index';
 import { transportColors } from '@/services/transit/transport-mode';
 
 function sourceFiles(dir: string): string[] {
@@ -66,4 +66,10 @@ test('Fold Atlas reading surfaces, labels and commitment stay legible', () => {
   checkContrast([colors.atlasInk, colors.atlasMuted], [colors.atlasPaper, colors.atlasSoft]);
   checkContrast([colors.atlasWarning], [colors.atlasWarningSurface]);
   checkContrast([colors.white], [colors.atlasAction]);
+});
+
+test('HIG typography floor and icon button hit-target invariants hold', () => {
+  expect(Math.min(...Object.values(typeSize))).toBeGreaterThanOrEqual(11);
+  expect(buttons.iconCircle.width).toBeGreaterThanOrEqual(44);
+  expect(buttons.iconCircle.height).toBeGreaterThanOrEqual(44);
 });

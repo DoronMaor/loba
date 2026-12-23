@@ -1,5 +1,8 @@
 import { backChevron, forwardChevron } from '@/i18n/interface-locale';
 import { AtlasAction, AtlasHeading, AtlasNote, atlasCopy as t } from '@/components/ui/fold-atlas';
+import { GhostMapDetail } from '@/components/ui/ghost-loader';
+import { playHaptic } from '@/components/ui/selection-feedback';
+import { Screen } from '@/components/ui/screen';
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { useFavorite } from '@/features/profile/hooks/use-rider-profile';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -9,8 +12,6 @@ import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
-import { BackButton } from '@/components/ui/back-button';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {useQuery} from '@tanstack/react-query';
 import { stationCatalog, getTransitServiceDay, stationTimetable, transitApi } from '@/services/transit/transit';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
@@ -32,16 +33,16 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
   return (
     <View style={styles.dates}>
       <View style={styles.dateHeader}>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous date','התאריך הקודם')} disabled={value === 0} onPress={() => onSelect(value - 1)} style={[styles.dateArrow, value === 0 && styles.disabled]}><Text style={styles.arrow}>{backChevron()}</Text></FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous date','התאריך הקודם')} disabled={value === 0} onPress={() => { playHaptic('selection'); onSelect(value - 1); }} style={[styles.dateArrow, value === 0 && styles.disabled]}><Text style={styles.arrow}>{backChevron()}</Text></FeedbackPressable>
         <Text accessibilityLiveRegion="polite" style={styles.dateTitle}>{fullDate.format(dateAt(today, value))}</Text>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next date','התאריך הבא')} onPress={() => onSelect(value + 1)} style={styles.dateArrow}><Text style={styles.arrow}>{forwardChevron()}</Text></FeedbackPressable>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Next date','התאריך הבא')} onPress={() => { playHaptic('selection'); onSelect(value + 1); }} style={styles.dateArrow}><Text style={styles.arrow}>{forwardChevron()}</Text></FeedbackPressable>
       </View>
       <View style={styles.week}>
         {Array.from({ length: 7 }, (_, index) => {
           const offset = start + index;
           const date = dateAt(today, offset);
           return (
-            <SelectionOption key={offset} accessibilityLabel={fullDate.format(date)} selected={value === offset} onPress={() => onSelect(offset)} style={styles.day}>
+            <SelectionOption key={offset} accessibilityLabel={fullDate.format(date)} selected={value === offset} onPress={() => { if (value !== offset) { playHaptic('selection'); onSelect(offset); } }} style={styles.day}>
               {(color) => <>
                 <Text style={[styles.dayLabel, { color }]}>{offset === 0 ? t('Today','היום') : weekday.format(date)}</Text>
                 <Text style={[styles.dayNumber, { color }]}>{date.getUTCDate()}</Text>
@@ -56,7 +57,6 @@ function StationDates({ value, onSelect, today }: { value: number; onSelect: (of
 
 export function StationScreen() {
   const { id, opposite: direction, timetable: timetableLine } = useLocalSearchParams<{ id: string; opposite?: string; timetable?: string }>();
-  const { top } = useSafeAreaInsets();
   const [tab, setTab] = useState<'Arrivals' | 'Timetable'>(timetableLine ? 'Timetable' : 'Arrivals');
   const [line, setLine] = useState<string | undefined>(timetableLine);
   const [dayOffset, setDayOffset] = useState(0);
@@ -73,7 +73,27 @@ export function StationScreen() {
   const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
     [station, today, serviceDay, line, tab]);
 
-  if (!station) return <View style={[styles.screen, { padding: 18, paddingTop: top + 12 }]}><BackButton floating={false} fallbackHref="/search" /><Text style={styles.title}>{query.isPending ? t('Loading station…','התחנה בטעינה…') : query.isError ? t('Station unavailable','התחנה לא זמינה') : t('Stop not found','התחנה לא נמצאה')}</Text>{query.isError && <FeedbackPressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={() => void query.refetch()}><Text>{t('Retry','ניסיון חוזר')}</Text></FeedbackPressable>}</View>;
+  if (query.isPending) {
+    return (
+      <Screen backFallback="/search" showBack>
+        <GhostMapDetail accessibilityLabel={t('Loading station…', 'התחנה בטעינה…')} />
+      </Screen>
+    );
+  }
+
+  if (!station) {
+    const title = query.isError
+      ? t('Station unavailable', 'התחנה לא זמינה')
+      : t('Stop not found', 'התחנה לא נמצאה');
+    return (
+      <Screen backFallback="/search">
+        <AtlasHeading title={title} />
+        {query.isError && (
+          <AtlasAction secondary label={t('Retry', 'ניסיון חוזר')} onPress={() => { void query.refetch(); }} />
+        )}
+      </Screen>
+    );
+  }
 
   return (
     <TransitMapScreen station={{ id: station.id, name: station.name, coordinates: station.coordinates, stationMode: station.mode }}
@@ -82,12 +102,12 @@ export function StationScreen() {
           <AtlasHeading title={station.name} detail={station.destinations.filter(item => item.lines.some(id => station.lineIds.includes(id))).map(item => item.name).join(' · ')} />
           <View style={styles.headingRow}>
             <Text style={styles.muted}>{modeName(station.mode)} · {station.lineIds.join(' · ')}</Text>
-            <FeedbackPressable accessibilityRole="button" onPress={() => { setShowAll(false); setOpposite(!opposite); }} style={styles.direction}>
+            <FeedbackPressable accessibilityRole="button" onPress={() => { playHaptic('selection'); setShowAll(false); setOpposite(!opposite); }} style={styles.direction}>
               <Text style={styles.numberText}>{opposite ? t('Original direction','הכיוון המקורי') : t('Other direction','הכיוון הנגדי')} ⇄</Text>
             </FeedbackPressable>
           </View>
           {!station.boardingStopNumber && <Text style={styles.muted}>{t('Boarding point unknown. The map shows the station area.','נקודת העלייה אינה ידועה. המפה מציגה את אזור התחנה.')}</Text>}
-          <AtlasNote>{t('Sample station · Simulated times','תחנה לדוגמה · הזמנים בהדמיה')}</AtlasNote>
+          <AtlasNote>{t('Simulated times','הזמנים בהדמיה')}</AtlasNote>
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
           {tab === 'Arrivals' ? <View style={styles.section}>
@@ -109,7 +129,7 @@ export function StationScreen() {
             <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />
             <View style={styles.filters}>
               {[undefined, ...station.lineIds].map((item) => (
-                <SelectionOption key={item ?? 'all'} selected={item === line} onPress={() => setLine(item)} style={styles.filter}>
+                <SelectionOption key={item ?? 'all'} selected={item === line} onPress={() => { if (item !== line) { playHaptic('selection'); setLine(item); } }} style={styles.filter}>
                   {(color) => <Text style={[styles.tabText, { color }]}>{item ?? t('All lines','כל הקווים')}</Text>}
                 </SelectionOption>
               ))}
@@ -121,10 +141,8 @@ export function StationScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.mapBg },
   arrow: { color: colors.ink, fontSize: typeSize.display, fontWeight: typeWeight.medium },
   headingRow: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  title: { flexShrink: 1, color: colors.ink, fontSize: typeSize.displaySmall, fontWeight: typeWeight.extrabold },
   numberText: { color: colors.inkMuted, fontWeight: typeWeight.bold, fontSize: typeSize.hint },
   direction: { minHeight: 44, justifyContent: 'center' },
   muted: { fontSize: typeSize.hint, color: atlas.muted, flexShrink: 1 },

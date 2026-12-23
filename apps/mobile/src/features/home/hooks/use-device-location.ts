@@ -5,7 +5,7 @@ import {
   requestForegroundPermissionsAsync, watchPositionAsync,
   type LocationSubscription, type LocationObject,
 } from 'expo-location';
-import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
 type Point = [number, number];
@@ -42,7 +42,8 @@ export function HomeLocationProvider({ enabled, canPrompt, children }: {
     recenter() { intent.current.pulse(); },
   }));
   const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt, setCameraHint, intent);
-  return createElement(IntentContext.Provider,{value:controller},createElement(StatusContext.Provider, {value: {status, retry, cameraHint}},
+  const statusValue = useMemo(() => ({status, retry, cameraHint}), [status, retry, cameraHint]);
+  return createElement(IntentContext.Provider,{value:controller},createElement(StatusContext.Provider, {value: statusValue},
     createElement(LocationContext.Provider, { value: enabled ? point : undefined }, children)));
 
 }

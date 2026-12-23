@@ -1,5 +1,5 @@
 import { Appearance, I18nManager, Platform } from 'react-native';
-import { useEffect } from 'react';
+import { memo, useCallback, useEffect, type ReactNode } from 'react';
 import { FloatingNavigation } from '@/features/home/components/map-navigation';
 import { routeAnimation } from '@/animations/navigation';
 import { getThemedMapStyle } from '@/features/home/lib/open-free-map-config';
@@ -20,7 +20,7 @@ if (Platform.OS === 'android') Appearance.setColorScheme('light');
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 0, fade: false });
 
-function Navigation() {
+const Navigation = memo(function Navigation() {
   const reduced = useReducedMotion();
   return (
     <Stack screenOptions={{ headerShown: false, freezeOnBlur: true, presentation: 'card', animation: routeAnimation(reduced) }}>
@@ -40,37 +40,48 @@ function Navigation() {
           contentStyle: { backgroundColor: 'transparent' },
         }} />
       ))}
-      <Stack.Screen name="journey" options={{
-        contentStyle: { backgroundColor: atlas.paper },
-      }} />
     </Stack>
+  );
+});
+
+function HomeRouteGate({ ready, loaded, children }: { ready: boolean; loaded: boolean; children: ReactNode }) {
+  const pathname = usePathname();
+  const isHome = pathname === '/';
+  // Load only the coordinate-free style while GPS and the original intro run.
+  // First geographic tiles are still requested only after selecting the initial Home camera.
+  useEffect(() => { if (isHome) void getThemedMapStyle(); }, [isHome]);
+  const handleLayout = useCallback(() => {
+    if (!isHome) SplashScreen.hide();
+  }, [isHome]);
+  return (
+    <HomeLocationProvider enabled={isHome} canPrompt={ready}>
+      {ready ? (
+        <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={handleLayout}>
+          <FontAvailability.Provider value={loaded}>{children}</FontAvailability.Provider>
+        </GestureHandlerRootView>
+      ) : null}
+    </HomeLocationProvider>
   );
 }
 
+const AppShell = memo(function AppShell() {
+  return (
+    <ApiQueryProvider>
+      <ActiveJourneyProvider>
+        <FloatingNavigation><Navigation /></FloatingNavigation>
+      </ActiveJourneyProvider>
+    </ApiQueryProvider>
+  );
+});
+
 export default function RootLayout() {
-  const pathname = usePathname();
   const [loaded, error] = useFonts(fontSources);
-  // Load only the coordinate-free style while GPS and the original intro run.
-  // First geographic tiles are still requested only after selecting the initial Home camera.
-  useEffect(() => { if (pathname === '/') void getThemedMapStyle(); }, [pathname]);
   const ready = loaded || !!error;
   return (
     <MotionPreferences>
-      <HomeLocationProvider enabled={pathname === '/'} canPrompt={ready}>
-        {ready ? (
-          <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink }} onLayout={() => {
-            if (pathname !== '/') SplashScreen.hide();
-          }}>
-            <FontAvailability.Provider value={loaded}>
-              <ApiQueryProvider>
-                <ActiveJourneyProvider>
-                  <FloatingNavigation><Navigation /></FloatingNavigation>
-                </ActiveJourneyProvider>
-              </ApiQueryProvider>
-            </FontAvailability.Provider>
-          </GestureHandlerRootView>
-        ) : null}
-      </HomeLocationProvider>
+      <HomeRouteGate ready={ready} loaded={loaded}>
+        <AppShell />
+      </HomeRouteGate>
     </MotionPreferences>
   );
 }

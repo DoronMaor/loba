@@ -15,6 +15,10 @@
 
 For each new decision, record the date, owner, context, outcome, trade-offs, and source. Link superseded decisions to their replacements.
 
+### 2026-12-23 — Rider-facing terminology
+
+The project owner requested removing sample/test labels from the app. Rider-facing wording omits those terms, while existing simulation and freshness disclosures remain where applicable. This changes presentation only; the underlying data is unchanged.
+
 ### 2026-12-23 — Native-only mobile app
 
 The project owner requested removal of browser support. The app now targets Android and iOS. Native map and accessibility behavior remain in scope.

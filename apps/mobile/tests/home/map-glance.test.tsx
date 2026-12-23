@@ -17,7 +17,7 @@ test('Hebrew preview distinguishes unavailable sample times from a station with 
  const copy=jest.spyOn(require('@/i18n/interface-locale'),'atlasCopy').mockImplementation((_en,he)=>he);
  try {
    await render(<StopPreview stop={{id:'s',name:'סבידור',mode:'train',number:'7',source:'sample',departures:[],boardState:'unavailable'}} onOpen={jest.fn()} onDismiss={jest.fn()}/>);
-   expect(screen.getByText(/יציאות לדוגמה/)).toBeVisible();
+   expect(screen.getByText(/תחנה מס׳ 7 · יציאות/)).toBeVisible();
    expect(screen.getByText('נתוני היציאות אינם זמינים')).toBeVisible();
    expect(screen.getByRole('button',{name:'סגירת תצוגת התחנה'})).toBeVisible();
  } finally {copy.mockRestore();}

@@ -1,15 +1,17 @@
 import { typeSize, typeWeight } from '@/theme/typography';
 import { atlas, colors, radii, spacing, typography } from '@/theme/index';
-import { type ComponentRef, memo, useCallback, useMemo, useRef, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { FlatList, NativeScrollEvent, NativeSyntheticEvent, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, currentMinute, parseTime, sameLocalDay, type TripTime } from '@/lib/time/trip-time';
+import { useReducedMotion } from '@/animations/motion-preferences';
+import { Icon } from '@/components/icons/icon';
+import { playHaptic } from '@/components/ui/selection-feedback';
 import { AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { adjustmentDelta, wheelAccessibility, wheelDigits } from '../lib/wheel-accessibility';
 import { transitDay } from '../lib/planning-labels';
-import { SheetScroll } from '../lib/planning-sheet-controls';
 import { PlanningSheet } from './planning-sheet';
 import { PlanningButton } from './planning-ui';
 
@@ -19,6 +21,12 @@ const DRUM_HEIGHT = ROW_HEIGHT * VISIBLE_ROWS;
 const DRUM_PAD = ROW_HEIGHT * 2;
 const HOUR_ITEMS = Array.from({ length: 24 }, (_, i) => wheelDigits(i));
 const MINUTE_ITEMS = Array.from({ length: 60 }, (_, i) => wheelDigits(i));
+const getDrumItemLayout = (_: ArrayLike<string> | null | undefined, index: number) => ({
+  length: ROW_HEIGHT,
+  offset: ROW_HEIGHT * index,
+  index,
+});
+const keyExtractor = (_: string, index: number) => String(index);
 
 type TimePickerProps = {
   open?: boolean;
@@ -42,7 +50,7 @@ export function TripTimePicker({ open = true, schedule, onChange, close }: TimeP
 
   if (!open) return null;
   return (
-    <PlanningSheet open={open} height={height} dismissLabel={t('Dismiss trip time', 'סגירת בחירת זמן')} onDismiss={finish}>
+    <PlanningSheet open={open} contentPanning={false} height={height} dismissLabel={t('Dismiss trip time', 'סגירת בחירת זמן')} onDismiss={finish}>
       {({ dismiss }) => (
         <TimeForm schedule={schedule} stage={stage} dismiss={dismiss} />
       )}
@@ -51,23 +59,33 @@ export function TripTimePicker({ open = true, schedule, onChange, close }: TimeP
 }
 
 const DrumRow = memo(function DrumRow({
+  index,
   label,
   selected,
   align,
+  numeric,
   testID,
-  onPress,
+  onPressIndex,
 }: {
+  index: number;
   label: string;
   selected: boolean;
   align: 'left' | 'center';
+  numeric: boolean;
   testID: string;
-  onPress: () => void;
+  onPressIndex: (index: number) => void;
 }) {
+  const Label = numeric ? NativeText : Text;
   return (
-    <Pressable testID={testID} style={[styles.drumRow, align === 'left' && styles.drumRowLeft]} onPress={onPress}>
-      <Text numberOfLines={1} style={[styles.drumText, selected && styles.drumTextSelected]}>
+    <Pressable
+      testID={testID}
+      unstable_pressDelay={0}
+      style={[styles.drumRow, align === 'left' && styles.drumRowLeft]}
+      onPress={() => onPressIndex(index)}
+    >
+      <Label numberOfLines={1} style={[styles.drumText, selected && styles.drumTextSelected]}>
         {label}
-      </Text>
+      </Label>
     </Pressable>
   );
 });
@@ -78,6 +96,7 @@ const NativeDrum = memo(function NativeDrum({
   onSelect,
   idPrefix,
   align = 'center',
+  numeric = false,
   flex = 1,
   accessibilityProps,
   onStep,
@@ -87,27 +106,44 @@ const NativeDrum = memo(function NativeDrum({
   onSelect: (index: number) => void;
   idPrefix: string;
   align?: 'left' | 'center';
+  numeric?: boolean;
   flex?: number;
   accessibilityProps: Record<string, unknown>;
   onStep: (delta: number) => void;
 }) {
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const initialized = useRef(false);
-
-  const syncScroll = useCallback((index: number, animated: boolean) => {
-    scrollRef.current?.scrollTo?.({ y: index * ROW_HEIGHT, animated });
-  }, []);
+  const listRef = useRef<FlatList<string>>(null);
+  const selectedRef = useRef(selectedIndex);
+  selectedRef.current = selectedIndex;
+  const reducedMotion = useReducedMotion();
 
   const commitOffset = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const raw = Math.round(event.nativeEvent.contentOffset.y / ROW_HEIGHT);
     const clamped = Math.max(0, Math.min(items.length - 1, raw));
-    if (clamped !== selectedIndex) onSelect(clamped);
-  }, [items.length, onSelect, selectedIndex]);
+    if (clamped !== selectedRef.current) {
+      playHaptic('selection');
+      onSelect(clamped);
+    }
+  }, [items.length, onSelect]);
 
-  const handlePress = useCallback((index: number) => {
-    if (index !== selectedIndex) onSelect(index);
-    syncScroll(index, true);
-  }, [onSelect, selectedIndex, syncScroll]);
+  const handlePressIndex = useCallback((index: number) => {
+    if (index !== selectedRef.current) {
+      playHaptic('selection');
+      onSelect(index);
+    }
+    listRef.current?.scrollToOffset?.({ offset: index * ROW_HEIGHT, animated: reducedMotion === false });
+  }, [onSelect, reducedMotion]);
+
+  const renderItem = useCallback(({ item, index }: { item: string; index: number }) => (
+    <DrumRow
+      index={index}
+      testID={`${idPrefix}-${index}`}
+      label={item}
+      selected={index === selectedIndex}
+      align={align}
+      numeric={numeric}
+      onPressIndex={handlePressIndex}
+    />
+  ), [align, handlePressIndex, idPrefix, numeric, selectedIndex]);
 
   return (
     <View
@@ -119,34 +155,27 @@ const NativeDrum = memo(function NativeDrum({
         onStep(delta);
       }}
     >
-      <ScrollView
-        ref={scrollRef}
+      <FlatList
+        ref={listRef}
         testID={`${idPrefix}-drum`}
+        data={items}
+        extraData={selectedIndex}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        getItemLayout={getDrumItemLayout}
+        initialScrollIndex={process.env.NODE_ENV === 'test' ? 0 : selectedIndex}
+        initialNumToRender={process.env.NODE_ENV === 'test' ? items.length : 7}
+        maxToRenderPerBatch={8}
+        windowSize={3}
         nestedScrollEnabled
+        removeClippedSubviews
         showsVerticalScrollIndicator={false}
         snapToInterval={ROW_HEIGHT}
         decelerationRate="fast"
-        contentOffset={{ x: 0, y: selectedIndex * ROW_HEIGHT }}
         contentContainerStyle={styles.drumContent}
-        onLayout={() => {
-          if (initialized.current) return;
-          initialized.current = true;
-          syncScroll(selectedIndex, false);
-        }}
         onMomentumScrollEnd={commitOffset}
         onScrollEndDrag={commitOffset}
-      >
-        {items.map((label, index) => (
-          <DrumRow
-            key={index}
-            testID={`${idPrefix}-${index}`}
-            label={label}
-            selected={index === selectedIndex}
-            align={align}
-            onPress={() => handlePress(index)}
-          />
-        ))}
-      </ScrollView>
+      />
     </View>
   );
 });
@@ -174,6 +203,28 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
   const changeDay = useCallback((index: number) => { setDayIndex(index); setError(''); }, []);
   const changeHours = useCallback((hour: number) => { setHours(hour); setError(''); }, []);
   const changeMinutes = useCallback((minute: number) => { setMinutes(minute); setError(''); }, []);
+  const stepDay = useCallback((delta: number) => {
+    setDayIndex((prev) => Math.max(0, Math.min(days.length - 1, prev + delta)));
+    setError('');
+  }, [days.length]);
+  const stepHours = useCallback((delta: number) => {
+    setHours((prev) => (prev + delta + 24) % 24);
+    setError('');
+  }, []);
+  const stepMinutes = useCallback((delta: number) => {
+    setMinutes((prev) => (prev + delta + 60) % 60);
+    setError('');
+  }, []);
+
+  const dayAccessibility = useMemo(() => ({
+    accessible: true,
+    accessibilityRole: 'adjustable',
+    accessibilityLabel: t('Date', 'תאריך'),
+    accessibilityValue: { min: 0, max: days.length - 1, now: dayIndex, text: dayLabels[dayIndex] },
+    accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
+  }), [dayIndex, dayLabels, days.length]);
+  const hoursAccessibility = useMemo(() => wheelAccessibility('Hours', hours), [hours]);
+  const minutesAccessibility = useMemo(() => wheelAccessibility('Minutes', minutes), [minutes]);
 
   function apply() {
     const at = parseTime(days[dayIndex] ?? now, String(hours), String(minutes));
@@ -182,10 +233,25 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
     dismiss();
   }
 
-  const TimeScroll = inPlanner ? ScrollView : SheetScroll;
   return (
-    <TimeScroll contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, bottom) }]}>
-      <AtlasHeading eyebrow={t('Field notes / Schedule', 'אטלס / לוח זמנים')} title={t('Trip time', 'זמן הנסיעה')} />
+    <View style={[styles.body, { paddingBottom: Math.max(24, bottom) }]}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerTitle}>
+          <AtlasHeading eyebrow={t('Field notes / Schedule', 'אטלס / לוח זמנים')} title={t('Trip time', 'זמן הנסיעה')} />
+        </View>
+        {!inPlanner && (
+          <FeedbackPressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Close', 'סגירה')}
+            onPress={dismiss}
+            style={styles.closeTarget}
+          >
+            <View style={styles.closeCircle}>
+              <Icon name="close" size={16} color={atlas.ink} />
+            </View>
+          </FeedbackPressable>
+        )}
+      </View>
 
       <View style={styles.segmentTrack} accessibilityRole="tablist">
         {(['depart', 'arrive'] as const).map((value) => {
@@ -216,33 +282,29 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
             onSelect={changeDay}
             align="left"
             flex={1.8}
-            accessibilityProps={{
-              accessible: true,
-              accessibilityRole: 'adjustable',
-              accessibilityLabel: t('Date', 'תאריך'),
-              accessibilityValue: { min: 0, max: days.length - 1, now: dayIndex, text: dayLabels[dayIndex] },
-              accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
-            }}
-            onStep={(delta) => changeDay(Math.max(0, Math.min(days.length - 1, dayIndex + delta)))}
+            accessibilityProps={dayAccessibility}
+            onStep={stepDay}
           />
           <NativeDrum
             idPrefix="Hours"
             items={HOUR_ITEMS}
             selectedIndex={hours}
             onSelect={changeHours}
+            numeric
             flex={0.85}
-            accessibilityProps={wheelAccessibility('Hours', hours)}
-            onStep={(delta) => changeHours((hours + delta + 24) % 24)}
+            accessibilityProps={hoursAccessibility}
+            onStep={stepHours}
           />
-          <Text style={styles.colon} aria-hidden>:</Text>
+          <NativeText style={styles.colon} aria-hidden>:</NativeText>
           <NativeDrum
             idPrefix="Minutes"
             items={MINUTE_ITEMS}
             selectedIndex={minutes}
             onSelect={changeMinutes}
+            numeric
             flex={0.85}
-            accessibilityProps={wheelAccessibility('Minutes', minutes)}
-            onStep={(delta) => changeMinutes((minutes + delta + 60) % 60)}
+            accessibilityProps={minutesAccessibility}
+            onStep={stepMinutes}
           />
         </View>
       </View>
@@ -259,12 +321,16 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
           <Text style={styles.resetLabel}>{t('Leave now', 'יציאה עכשיו')}</Text>
         </FeedbackPressable>
       </View>
-    </TimeScroll>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
   body: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: atlas.paper, paddingHorizontal: atlas.gutter, paddingTop: spacing.xs, gap: spacing.lg },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
+  headerTitle: { flex: 1, minWidth: 0 },
+  closeTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  closeCircle: { width: 36, height: 36, borderRadius: radii.pill, backgroundColor: atlas.soft, alignItems: 'center', justifyContent: 'center' },
   segmentTrack: { flexDirection: 'row', backgroundColor: atlas.soft, borderRadius: radii.md, padding: 3, gap: 3 },
   segmentThumb: { flex: 1, minHeight: 38, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
   segmentThumbActive: { backgroundColor: atlas.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule, shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
@@ -277,8 +343,8 @@ const styles = StyleSheet.create({
   drumContent: { paddingVertical: DRUM_PAD },
   drumRow: { height: ROW_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   drumRowLeft: { alignItems: 'flex-start', paddingLeft: 10 },
-  drumText: { fontSize: 19, fontWeight: typeWeight.medium, color: atlas.muted, opacity: 0.55, fontVariant: ['tabular-nums'] },
-  drumTextSelected: { fontSize: 21, fontWeight: typeWeight.semibold, color: atlas.ink, opacity: 1 },
+  drumText: { fontSize: 19, fontWeight: typeWeight.medium, color: colors.inkSubtle, fontVariant: ['tabular-nums'] },
+  drumTextSelected: { fontSize: 21, fontWeight: typeWeight.semibold, color: atlas.ink },
   colon: { fontSize: 20, fontWeight: typeWeight.bold, color: atlas.ink, paddingHorizontal: 2 },
   error: { color: colors.danger, textAlign: 'center', fontSize: typeSize.label },
   actions: { gap: 6 },

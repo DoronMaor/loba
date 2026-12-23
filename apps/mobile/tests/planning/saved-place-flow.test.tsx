@@ -31,7 +31,7 @@ jest.mock('react-native-reanimated', () => require('../helpers/motion-mock'));
 jest.mock('@/features/planning/lib/planning-sheet-controls', () =>
   ({ SheetScroll: require('react-native').ScrollView, SheetInput: require('react-native').TextInput }));
 jest.mock('@/features/planning/components/route-map-preview', () => ({ RouteMapPreview: () => null }));
-jest.mock('@/components/ui/selection-feedback', () => ({ confirmSelection: () => {} }));
+jest.mock('@/components/ui/selection-feedback', () => ({ confirmSelection: () => {}, playHaptic: () => {} }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 
 async function setup(children = <PlanningScreen />) {
@@ -58,7 +58,7 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
     for (const slot of ['home', 'work']) {
       const id = `${field}-unset-${slot}`;
       const placeholder = screen.getByTestId(id);
-      expect(placeholder).toHaveStyle({ width: 44, height: 44, justifyContent: 'flex-start', paddingTop: 2 });
+      expect(placeholder).toHaveStyle({ width: 32, height: 44, justifyContent: 'flex-start', paddingTop: 2 });
       expect(screen.getByTestId(id + '-surface')).toHaveStyle({ width: 28, height: 28, borderRadius: 14, borderStyle: 'dashed' });
       expect(placeholder).not.toHaveTextContent(/Home|Work/);
     }
@@ -76,7 +76,7 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
   expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Weizmann Institute$/);
   expect(screen.getByTestId('origin-home')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
   expect(screen.getByTestId('origin-home')).toHaveTextContent('Home');
-  expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 44, height: 44, minHeight: 44, justifyContent: 'flex-start', paddingTop: 2 });
+  expect(screen.getByTestId('destination-home')).toHaveStyle({ width: 32, height: 44, minHeight: 44, justifyContent: 'flex-start', paddingTop: 2 });
   expect(screen.getByTestId('destination-home-surface')).toHaveStyle({ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bg, borderColor: colors.surfaceMuted });
   const selectedSurface = screen.getByTestId('origin-home-surface');
   expect(selectedSurface).toHaveStyle({ backgroundColor: colors.dark, borderRadius: 14 });
@@ -328,6 +328,22 @@ test('New Ride uses the existing time control and sends the selected schedule wi
   })});
 });
 
+test('Where to? swaps origin and destination once a destination is selected', async () => {
+  await setup();
+  const swap = () => screen.getByLabelText('Swap starting point and destination');
+  expect(swap()).toBeDisabled();
+  await fireEvent.press(screen.getByTestId('new-ride-destination'));
+  await fireEvent.press(await screen.findByText('Rehovot Mall'));
+  expect(swap()).toBeEnabled();
+  await fireEvent.press(swap());
+  expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Rehovot Mall$/);
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Current location$/);
+  await fireEvent.press(swap());
+  expect(screen.getByTestId('new-ride-origin')).toHaveTextContent(/Current location$/);
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Rehovot Mall$/);
+});
+
+
 test.each(['origin','destination'] as const)('comparison %s editor rejects the opposite stop and lets the rider pick again', async field => {
   const onChoose=jest.fn();
   await setup(<PlanningScreen picker={{field,otherEndpoint:{id:'azrieli'},onChoose,onBack:jest.fn()}}/>);
@@ -393,4 +409,37 @@ test('starting a new endpoint search clears the previous choice warning', async 
   await fireEvent.changeText(screen.getByLabelText('Search for a starting point'), 'Weizmann');
   expect(screen.queryByRole('alert')).toBeNull();
   expect(await screen.findByText('Weizmann Institute')).toBeVisible();
+});
+
+test('backing out while saving a place is not blocked and ignores the stale result', async () => {
+  await setup();
+  const place = (await mockApi.searchPlaces('Weizmann'))[0];
+  let finish!: (value: { place: typeof place; persisted: boolean }) => void;
+  jest.mocked(mockApi.setSavedPlace).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await fireEvent.press(screen.getByTestId('destination-unset-home'));
+  await fireEvent.press(await screen.findByText('Weizmann Institute'));
+  await press('Back');
+  expect(screen.getByRole('header', { name: 'New ride' })).toBeVisible();
+  await act(async () => { finish({ place, persisted: true }); });
+  expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Choose destination$/);
+  expect(screen.queryByTestId('destination-home')).toBeNull();
+});
+
+test('Find routes guards rapid double-taps without staying stuck disabled', async () => {
+  const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1000);
+  try {
+    await setup();
+    await fireEvent.press(screen.getByTestId('new-ride-destination'));
+    await fireEvent.press(await screen.findByText('Rehovot Mall'));
+    await press('Find routes');
+    expect(button('Find routes')).toBeEnabled();
+    nowSpy.mockReturnValue(1150);
+    await press('Find routes');
+    expect(router.push).toHaveBeenCalledTimes(1);
+    nowSpy.mockReturnValue(1350);
+    await press('Find routes');
+    expect(router.push).toHaveBeenCalledTimes(2);
+  } finally {
+    nowSpy.mockRestore();
+  }
 });

@@ -13,6 +13,26 @@ function wrapper({ children }: { children: ReactNode }) {
   return <ActiveJourneyProvider>{children}</ActiveJourneyProvider>;
 }
 
+test('automatic simulation is off for each new ride and starts only when enabled', async () => {
+  const subscribe = jest.spyOn(journeySessions, 'subscribe').mockReturnValue(() => {});
+  const { result, unmount } = await renderHook(() => useActiveJourney(), { wrapper });
+  try {
+    await act(async () => { await result.current.startJourney({ destinationId: 'home', routeId: 'direct' }); });
+    expect(result.current.autoSimulate).toBe(false);
+    expect(subscribe).not.toHaveBeenCalled();
+
+    await act(() => { result.current.setAutoSimulate(true); });
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    await act(async () => { result.current.endJourney(); });
+    await act(async () => { await result.current.startJourney({ destinationId: 'home', routeId: 'direct' }); });
+    expect(result.current.autoSimulate).toBe(false);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+  } finally {
+    unmount();
+    subscribe.mockRestore();
+  }
+});
+
 test('buildJourneySteps produces Rehovot steps with valid coordinates', async () => {
   const journey = await getJourneyPreview('azrieli', 'recommended', { pickupMinutes: 0, dropoff: false });
   expect(journey).toBeDefined();
@@ -183,6 +203,7 @@ test('the demo ride pauses offscreen at app level and resumes without catching u
   const { result, unmount } = await renderHook(() => useActiveJourney(), { wrapper });
   try {
     await act(async () => { await result.current.startJourney({ destinationId: 'home', routeId: 'direct' }); });
+    await act(() => { result.current.setAutoSimulate(true); });
     const initial = result.current.currentStepIndex;
     await act(async () => { focusManager.setFocused(false); jest.advanceTimersByTime(60000); });
     expect(result.current.currentStepIndex).toBe(initial);

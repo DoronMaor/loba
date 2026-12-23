@@ -2,8 +2,9 @@ import { privateRideRequest } from '@/entities/private-ride-params';
 import { currentMinute, minute, type TripTime } from '@/lib/time/trip-time';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
+import { StatusBar, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
+import { GhostRouteList } from '@/components/ui/ghost-loader';
 import { TripTimePicker } from '../components/trip-time-picker';
 import { RouteHeader } from '../components/route-header';
 import { PlanningScreen } from './planning-screen';
@@ -11,7 +12,7 @@ import { placesClient } from '@/services/places/places-client';
 import { retainPin } from '@/lib/geo/map-pins';
 import { readFix, rememberFix } from '../lib/planning-location-handoff';
 import { RouteOption } from '../components/route-option';
-import { atlas, colors, spacing, typography } from '@/theme/index';
+import { atlas, spacing, typography } from '@/theme/index';
 import { runWhileForeground } from '@/lib/lifecycle/foreground-work';
 import { listPreviewRoutes } from '@/services/planning/planning';
 import { AtlasAction, AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
@@ -119,7 +120,7 @@ export function ResultsScreen() {
         <Screen showBack={!trip} title={trip ? undefined : t('Choose a route','בחירת מסלול')} backFallback="/plan" contentStyle={styles.content}>
           <StatusBar barStyle="dark-content" />
           {!destinationId ? <Text style={styles.muted}>{t('Choose a destination to find routes.','בחרו יעד כדי לחפש מסלולים.')}</Text> : !trip ? (pending
-            ? <ActivityIndicator accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} color={colors.ink} />
+            ? <GhostRouteList count={3} accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} />
             : failed ? <View><Text accessibilityRole="alert" style={styles.muted}>{t('Couldn’t load routes.','לא ניתן לטעון את המסלולים.')}</Text>
               <AtlasAction secondary label={t('Retry','ניסיון נוסף')} onPress={() => setRetryAttempt(n => n + 1)}/></View>
             : <Text style={styles.muted}>{t('No preview routes are available. Choose another destination.','אין מסלולים זמינים לתצוגה. בחרו יעד אחר.')}</Text>
@@ -130,12 +131,12 @@ export function ResultsScreen() {
                 originId: trip.destination.id, origin: trip.destination.id.startsWith('pin-') ? '' : trip.destination.name,
                 destinationId: originId ?? 'current-location',
               })} />
-            <AtlasHeading eyebrow={t('Field notes / Compare','אטלס / השוואת מסלולים')}
+            <AtlasHeading
               title={t(`Ways to ${trip.destination.name}`, `מסלולים אל ${trip.destination.name}`)}
-              detail={t('Sample routes · Simulated times','מסלולים לדוגמה · זמנים בהדמיה')} />
-            {completedSearch !== searchKey && <ActivityIndicator accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} color={colors.ink} />}
+              detail={t('Simulated times','זמנים בהדמיה')} />
+            {completedSearch !== searchKey && <GhostRouteList count={3} accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} />}
             {completedSearch === searchKey && !first && (
-              <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? t('No sample routes cover this address. Try another address or stop.','אין מסלולים לדוגמה לכתובת זו. נסו כתובת אחרת או תחנה אחרת.') : t('No routes can arrive by this time. Choose a later arrival.','אין מסלולים שמגיעים עד שעה זו. בחרו שעת הגעה מאוחרת יותר.')}</Text>
+              <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? t('No routes cover this address. Try another address or stop.','אין מסלולים לכתובת זו. נסו כתובת אחרת או תחנה אחרת.') : t('No routes can arrive by this time. Choose a later arrival.','אין מסלולים שמגיעים עד שעה זו. בחרו שעת הגעה מאוחרת יותר.')}</Text>
             )}
             {completedSearch === searchKey && (
               <View key={completedSearch} style={styles.cards}>

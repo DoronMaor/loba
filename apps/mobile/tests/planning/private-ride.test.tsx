@@ -33,7 +33,7 @@ test.each(['to', 'from'] as const)('the %s switch expands from an icon-only circ
   const surface = 'private-ride-' + direction + '-surface';
   const control = () => screen.getByRole('switch', { name: 'Private ride ' + direction + ' transit' });
   expect(screen.getByTestId(surface)).toHaveStyle({ width: 28, height: 28, borderStyle: 'dashed' });
-  expect(control()).toHaveStyle({ minWidth: 44, minHeight: 44 });
+  expect(control()).toHaveStyle({ minWidth: 32, minHeight: 44 });
   expect(screen.queryByText('Private ride')).toBeNull();
   await fireEvent.press(control());
   expect(toggle).toHaveBeenCalledWith(true);

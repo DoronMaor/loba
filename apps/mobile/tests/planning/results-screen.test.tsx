@@ -64,7 +64,7 @@ test('a comparison pushes only the exact quote; popping restores its same list, 
   const original = mockParams;
   mockParams = {...original, ...params}; mockFocused = false;
   await view.rerender(<><ResultsScreen/><RouteDetailsScreen/></>);
-  expect(await screen.findByText('Sample itinerary · Simulated times')).toBeVisible();
+  expect((await screen.findAllByText('Simulated times')).length).toBeGreaterThan(0);
   await fireEvent.press(screen.getAllByRole('button', {name:'Back'}).at(-1)!);
   expect(mockBack).toHaveBeenCalledTimes(1);
   mockParams = original; mockFocused = true;
@@ -108,7 +108,7 @@ test('route comparison distinguishes bus, train and light rail in the rider-faci
   expect(await screen.findByRole('button', { name: /^Bus 51.*Light rail R1/ })).toBeVisible();
   expect(screen.getByRole('button', { name: /^Bus 66.*Train RE1/ })).toBeVisible();
   expect(screen.getByRole('button', { name: /^Bus 51.*No transfers/ })).toBeVisible();
-  expect(screen.getByText('Sample routes · Simulated times')).toBeVisible();
+  expect(screen.getByText('Simulated times')).toBeVisible();
 });
 
 test('selection cards show the API fare, distinguish zero from unavailable, and keep service badges', async () => {

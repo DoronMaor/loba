@@ -7,7 +7,8 @@ import { AtlasNote, atlasCopy as t, isolateTransitValue } from '@/components/ui/
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { AppText as Text } from '@/components/ui/app-text';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
-import { atlas, spacing, typography } from '@/theme/index';
+import { atlas, colors, radii, spacing, typography } from '@/theme/index';
+import { typeSize, typeWeight } from '@/theme/typography';
 
 export function RouteOption({route,baseline,arriveBy,selected,onSelect}: {
   route: PreviewRoute; baseline?:number; arriveBy?:boolean; selected?:boolean; onSelect?:()=>void;
@@ -35,13 +36,14 @@ export function RouteOption({route,baseline,arriveBy,selected,onSelect}: {
   const transferWarning = !connection ? undefined : connection.bufferMinutes===0
     ? t('No spare transfer time.','אין מרווח זמן בהחלפה.')
     : t('Not enough time for the transfer.','אין מספיק זמן להחלפה.');
+  const recommended = route.recommended && !boardingWarning && !transferWarning;
   const fare=routeFare(route.fare),price=fare.label;
   const arrive=route.arrivalAt+(overnight&&!arriveBy ? t(' +1',' +1') : '');
   const leave=route.departuresAt+(overnight&&arriveBy ? t(' · previous day',' · ביום הקודם') : '');
   const clock=arriveBy?leave:arrive;
   const at=arriveBy?t('LEAVE','יציאה'):t('ARRIVE','הגעה');
   const walk=t(totalWalk+' min walking',totalWalk+' דק׳ הליכה');
-  const label=[serviceTitle,t('Arrive ','הגעה ')+arrive,t('Depart ','יציאה ')+leave,duration,changes,walk,price,boarding,comparison,boardingWarning,transferWarning].filter(Boolean).join('. ');
+  const label=[serviceTitle,recommended && t('Recommended','מומלץ'),t('Arrive ','הגעה ')+arrive,t('Depart ','יציאה ')+leave,duration,changes,walk,price,boarding,comparison,boardingWarning,transferWarning].filter(Boolean).join('. ');
   const content=<>
     <View style={stacked?styles.stack:styles.columns}>
       <View style={stacked?styles.clockStack:styles.clock}>
@@ -49,6 +51,7 @@ export function RouteOption({route,baseline,arriveBy,selected,onSelect}: {
         <Text style={styles.detail}>{duration}</Text>
       </View>
       <View style={styles.serviceColumn}>
+        {recommended && <View style={styles.recommendedPill}><Text style={styles.recommendedText}>{t('Recommended','מומלץ')}</Text></View>}
         <View style={styles.signs}>{services.map((leg,i)=><ServiceBadge key={leg.legId+':'+i} mode={leg.kind} line={leg.line} decorative={!!onSelect}/>)}</View>
         <Text style={styles.detail}>{changes} · {walk}</Text>
         {!!comparison && <Text style={styles.detail}>{comparison}</Text>}
@@ -71,6 +74,8 @@ const styles=StyleSheet.create({
   columns:{flexDirection:'row',alignItems:'flex-start',gap:spacing.sm},
   stack:{gap:spacing.sm}, clock:{width:78},clockStack:{flexDirection:'row',alignItems:'baseline',flexWrap:'wrap',gap:spacing.sm},
   digits:{fontVariant:['tabular-nums'],writingDirection:'ltr'},serviceColumn:{flex:1,minWidth:0,gap:spacing.xs},
-  signs:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4},cost:{width:'23%',minWidth:58},
+  recommendedPill:{alignSelf:'flex-start',backgroundColor:colors.accentSoft,borderRadius:radii.pill,paddingHorizontal:spacing.xs+2,paddingVertical:2},
+  recommendedText:{color:colors.accent,fontSize:typeSize.eyebrow,fontWeight:typeWeight.bold},
+  signs:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4},cost:{flexShrink:0,alignItems:'flex-end'},
   detail:{...typography.description,color:atlas.muted},fare:{...typography.atlasFact,color:atlas.ink,fontVariant:['tabular-nums']},
 });

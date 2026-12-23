@@ -191,6 +191,14 @@ function NativeMap({
   }, []);
   const exploreLatest = useRef(onExplore);
   exploreLatest.current = onExplore;
+  const lastStationTapAt = useRef(0);
+  const markStationTap = useCallback(() => {
+    lastStationTapAt.current = Date.now();
+  }, []);
+  const handleMapBackgroundPress = useCallback(() => {
+    if (Date.now() - lastStationTapAt.current < 150) return;
+    onPress?.();
+  }, [onPress]);
   const expandCluster = useCallback((point: [number,number], level:number) => {
     exploreLatest.current?.();
     move({center:point,zoom:level}, reducedMotion === false ? 250 : 0);
@@ -234,12 +242,12 @@ function NativeMap({
           if (suspended) pickerPending.current = true; else onPickerCenter?.(pickerPoint.current);
         }}
         onDidFailLoadingMap={() => { pickerReady.current = false; onPickerCenter?.(); setFailed(true); }}
-        onPress={suspended ? undefined : onPress}
+        onPress={suspended || !onPress ? undefined : handleMapBackgroundPress}
       >
         <Camera ref={camera} initialViewState={initialView} />
         <ItineraryOverlay library={library} route={route} />
         <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader} onSelect={interactive && !suspended ? onSelectStop : undefined}
-          onExpand={interactive && !suspended ? expandCluster : undefined} />
+          onExpand={interactive && !suspended ? expandCluster : undefined} onTapHandled={markStationTap} />
         <GuidanceBadges library={library} stops={partition.markers}/>
         {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onSelect={interactive ? onSelectStop : undefined}/>}
         {Array.isArray(userLocation) && userLocation.length === 2 && (

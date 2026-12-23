@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   },
   inline: {
     minHeight: 44,
-    minWidth: 28,
+    minWidth: 44,
     alignItems: 'flex-start',
     justifyContent: 'center',
     paddingEnd: 4,

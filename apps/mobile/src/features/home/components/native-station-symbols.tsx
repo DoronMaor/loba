@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, type NativeSyntheticEvent } from 'react-native';
 import type { GeoJSONSourceRef, PressEventWithFeatures } from '@maplibre/maplibre-react-native';
 import {colors} from '@/theme/index';
@@ -11,6 +11,7 @@ const images = {
   'loba-sign-lightRail': require('../../../../assets/map/station-lightRail.png'),
 };
 const hitbox = {top:24,right:24,bottom:24,left:24};
+const emptySelection: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 // Symbols don't expose per-feature accessibility nodes. While a screen reader
 // is enabled, add transparent named, actionable station targets; visuals stay in map space.
@@ -29,19 +30,25 @@ export function useStationScreenReader() {
   return enabled;
 }
 
-export const NativeStationSymbols = memo(function NativeStationSymbols({ library, data, selected, screenReader=false, onSelect, onExpand }: {
+export const NativeStationSymbols = memo(function NativeStationSymbols({ library, data, selected, screenReader=false, onSelect, onExpand, onTapHandled }: {
   library: Library; data: GeoJSON.FeatureCollection; selected?:GeoJSON.Feature<GeoJSON.Point>; screenReader?:boolean; onSelect?: (id:string)=>void;
   onExpand?: (center:[number,number],zoom:number)=>void;
+  onTapHandled?: () => void;
 }) {
   const {Images, Layer, GeoJSONSource} = library;
   const source = useRef<GeoJSONSourceRef>(null);
   const generation = useRef(0);
   useEffect(() => () => { generation.current++; },[onExpand,data]);
+  const selectedCollection = useMemo<GeoJSON.FeatureCollection>(
+    () => (selected ? { type: 'FeatureCollection', features: [selected] } : emptySelection),
+    [selected],
+  );
   if (!data.features.length && !selected) return null;
   function press(e: NativeSyntheticEvent<PressEventWithFeatures>) {
     const hit = stationHit(e.nativeEvent.features[0]);
     if (!hit) return;
     e.stopPropagation();
+    onTapHandled?.();
     const request = ++generation.current;
     if (hit.kind === 'station') { onSelect?.(hit.id); return; }
     const sourceAtTap = source.current;
@@ -64,8 +71,11 @@ export const NativeStationSymbols = memo(function NativeStationSymbols({ library
         layout={{'text-field':['to-string',['get','point_count_abbreviated']],'text-font':['Noto Sans Regular'],'text-size':13,'text-allow-overlap':true,'text-ignore-placement':true}}
         paint={{'text-color':colors.surface}}/>
     </GeoJSONSource>}
-    {selected && <GeoJSONSource id="loba-selected-station" data={selected} hitbox={hitbox} onPress={onSelect ? press : undefined}>
-      <Layer id="loba-selected-station-sign" type="symbol" layout={{'icon-image':['get','sprite'],'icon-size':['*',0.8,['get','iconScale']],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
+    {(onSelect || selected) && <GeoJSONSource id="loba-selected-station" data={selectedCollection} hitbox={hitbox} onPress={onSelect ? press : undefined}>
+      <Layer id="loba-selected-station-halo" type="circle"
+        paint={{'circle-radius':22,'circle-color':colors.locationHalo,'circle-stroke-width':2,'circle-stroke-color':colors.brandGreen,'circle-pitch-scale':'viewport'}}/>
+      <Layer id="loba-selected-station-sign" type="symbol"
+        layout={{'icon-image':['get','sprite'],'icon-size':['*',0.8,['get','iconScale']],'icon-allow-overlap':true,'icon-ignore-placement':true}}/>
     </GeoJSONSource>}
   </>;
 });

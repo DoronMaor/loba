@@ -1,13 +1,15 @@
 import { typeSize, typeWeight } from '@/theme/typography';
-import { colors } from '@/theme/index';
+import { colors, radii } from '@/theme/index';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import type { HomeStopPreview } from '@/features/home/api/home-transit';
 import { StationSign } from '@/components/transit/station-sign';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
+import { GhostList } from '@/components/ui/ghost-loader';
+import { Icon } from '@/components/icons/icon';
 
 import { atlasCopy as t } from '@/i18n/interface-locale';
-const sourceLabel = {sample: ['Sample departures','יציאות לדוגמה'], scheduled: ['Scheduled only','לוח זמנים בלבד'], realtime: ['Live departures','יציאות בזמן אמת']} as const;
+const sourceLabel = {sample: ['Departures','יציאות'], scheduled: ['Scheduled only','לוח זמנים בלבד'], realtime: ['Live departures','יציאות בזמן אמת']} as const;
 
 export function StopPreview({ stop, onOpen, onDismiss }: {
   stop: HomeStopPreview;
@@ -22,11 +24,15 @@ export function StopPreview({ stop, onOpen, onDismiss }: {
           <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>{stop.name}</Text>
           <Text style={styles.meta}>{t('Stop #','תחנה מס׳ ')}{stop.number} · {t(sourceLabel[stop.source][0],sourceLabel[stop.source][1])}</Text>
         </View>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t(`View stop: ${stop.name}`, `הצגת תחנה: ${stop.name}`)} onPress={onOpen} style={styles.open}>
-          <Text style={styles.openText}>{t('View stop','הצגת תחנה')}</Text>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t(`View stop: ${stop.name}`, `הצגת תחנה: ${stop.name}`)} onPress={onOpen} style={styles.openTarget}>
+          <View style={styles.openPill}>
+            <Text style={styles.openText}>{t('View stop','הצגת תחנה')}</Text>
+          </View>
         </FeedbackPressable>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close station preview','סגירת תצוגת התחנה')} onPress={onDismiss} style={styles.open}>
-          <Text style={styles.openText}>×</Text>
+        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close station preview','סגירת תצוגת התחנה')} onPress={onDismiss} style={styles.closeTarget}>
+          <View style={styles.closeCircle}>
+            <Icon name="close" size={16} color={colors.ink} />
+          </View>
         </FeedbackPressable>
       </View>
       {!!stop.servingLines?.length && <Text style={styles.meta}>{t('Lines: ','קווים: ')}{stop.servingLines.map(line=>line.id).join(' · ')}</Text>}
@@ -36,7 +42,13 @@ export function StopPreview({ stop, onOpen, onDismiss }: {
           <Text style={styles.destination}>{departure.destination}</Text>
           <Text style={styles.minutes}>{departure.minutes} {t('min','דק׳')}</Text>
         </View>
-      )) : <Text accessibilityLiveRegion="polite" style={styles.meta}>{stop.boardState==='loading'?t('Loading departures…','היציאות בטעינה…'):stop.boardState==='unavailable'?t('Departures unavailable','נתוני היציאות אינם זמינים'):t('No upcoming departures','אין יציאות קרובות')}</Text>}
+      )) : stop.boardState === 'loading' ? (
+        <GhostList count={2} leading trailing accessibilityLabel={t('Loading departures…','היציאות בטעינה…')} />
+      ) : (
+        <Text accessibilityLiveRegion="polite" style={styles.meta}>
+          {stop.boardState==='unavailable'?t('Departures unavailable','נתוני היציאות אינם זמינים'):t('No upcoming departures','אין יציאות קרובות')}
+        </Text>
+      )}
     </View>
   );
 }
@@ -44,8 +56,8 @@ export function StopPreview({ stop, onOpen, onDismiss }: {
 const styles = StyleSheet.create({
   card: {
     alignSelf: 'center', width: '92%', maxWidth: 430,
-    padding: 12, gap: 5, borderRadius: 19, borderWidth: 1, borderColor: colors.surfaceMuted,
-    backgroundColor: colors.surface, boxShadow: `0px 8px 24px ${colors.shadow}`,
+    padding: 12, gap: 5, borderRadius: 19, borderWidth: 1, borderColor: colors.glassBorder,
+    backgroundColor: colors.glassSurface, boxShadow: `0px 8px 24px ${colors.shadow}`,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nameBlock: { flex: 1, gap: 2 },
@@ -55,6 +67,9 @@ const styles = StyleSheet.create({
   line: { minWidth: 31, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.surfaceMuted, fontWeight: typeWeight.extrabold, fontSize: typeSize.hint },
   destination: { flex: 1, color: colors.inkMuted, fontSize: typeSize.label },
   minutes: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.label },
-  open: { justifyContent: 'center', alignItems: 'center', minHeight: 48, minWidth: 48, paddingHorizontal: 6 },
+  openTarget: { justifyContent: 'center', alignItems: 'center', minHeight: 44 },
+  openPill: { justifyContent: 'center', alignItems: 'center', backgroundColor: colors.atlasSoft, borderRadius: radii.pill, paddingHorizontal: 14, minHeight: 36 },
   openText: { color: colors.ink, fontWeight: typeWeight.extrabold, fontSize: typeSize.label },
+  closeTarget: { justifyContent: 'center', alignItems: 'center', width: 44, height: 44 },
+  closeCircle: { justifyContent: 'center', alignItems: 'center', width: 36, height: 36, borderRadius: radii.pill, backgroundColor: colors.surfaceMuted },
 });

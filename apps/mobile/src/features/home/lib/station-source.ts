@@ -18,11 +18,13 @@ export function createStationPartition() {
       if (!validPoint(stop.coordinates)) continue;
       // Journey/boarding/endpoints/vehicles never disappear inside a cluster.
       if (stop.guidance || stop.busLine) markers.push(stop);
-      else if (stop.id === selected) chosen=stop;
-      else stations.push(stop);
+      else {
+        stations.push(stop);
+        if (stop.id === selected) chosen = stop;
+      }
     }
     // React Native MapLibre serializes its whole source on a prop update. Even
-    // freshly allocated API rows or a moving vehicle must not invalidate it.
+    // freshly allocated API rows, selection taps, or a moving vehicle must not invalidate it.
     if (data.features.length !== stations.length || stations.some((s,i) => {
       const f = data.features[i];
       return f.properties.stationId !== s.id || f.properties.sprite !== 'loba-sign-' + (s.stationMode ?? 'bus')
@@ -37,7 +39,7 @@ export function createStationPartition() {
     if (!chosen) picked=undefined;
     else {
       const {id,stationMode,coordinates}=chosen;
-      const sprite='loba-sign-'+(stationMode??'bus'), iconScale=(stationMode ? 1 : 0.75)*1.15;
+      const sprite='loba-sign-'+(stationMode??'bus'), iconScale=(stationMode ? 1 : 0.75)*1.18;
       if (!picked || picked.properties.stationId!==id || picked.properties.sprite!==sprite || picked.properties.iconScale!==iconScale ||
           picked.geometry.coordinates[0]!==coordinates[0] || picked.geometry.coordinates[1]!==coordinates[1]) {
         picked={type:'Feature',geometry:{type:'Point',coordinates:[...coordinates]},properties:{stationId:id,sprite,iconScale}};

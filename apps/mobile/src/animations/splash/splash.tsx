@@ -22,6 +22,8 @@ export function Splash({ width, height, top, onFinish }: {
 
   const reducedMotion = useReducedMotion();
 
+  const [morphing, setMorphing] = useState(false);
+
   useEffect(() => {
     if (!artworkReady || reducedMotion === null) return;
     SplashScreen.hide();
@@ -29,12 +31,16 @@ export function Splash({ width, height, top, onFinish }: {
       onFinish();
       return;
     }
+    const timer = setTimeout(() => setMorphing(true), splashTiming.holdMs);
     progress.value = withDelay(splashTiming.holdMs, withTiming(1, {
       duration: splashTiming.morphMs, easing: Easing.inOut(Easing.cubic),
     }, (finished) => {
       if (finished) scheduleOnRN(onFinish);
     }));
-    return () => cancelAnimation(progress);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimation(progress);
+    };
   }, [artworkReady, onFinish, progress, reducedMotion]);
 
   const frames = useMemo(() => {
@@ -61,7 +67,7 @@ export function Splash({ width, height, top, onFinish }: {
   }));
 
   return (
-    <View pointerEvents="auto" style={styles.overlay} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View pointerEvents={morphing ? 'none' : 'auto'} style={styles.overlay} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[styles.shape, shapeStyle]}>
         <Animated.View style={logoStyle}>
           <Wordmark size={29} onReady={markArtworkReady} />

@@ -77,10 +77,10 @@ const stops: Stop[] = [
 
 // Keep these illustrative Home pins separate from catalog stations and real services.
 const homeRailStops: Stop[] = [
-  { id: 'sample-home-train', name: 'Sample train station', coordinates: [34.8018, 31.8978], mode: 'train',
-    detail: 'Sample map', number: '99001', minutes: 0, lineIds: [] },
-  { id: 'sample-home-light-rail', name: 'Sample light rail station', coordinates: [34.8208, 31.8883], mode: 'lightRail',
-    detail: 'Sample map', number: '99002', minutes: 0, lineIds: [] },
+  { id: 'sample-home-train', name: 'Train station', coordinates: [34.8018, 31.8978], mode: 'train',
+    detail: 'Map', number: '99001', minutes: 0, lineIds: [] },
+  { id: 'sample-home-light-rail', name: 'Light rail station', coordinates: [34.8208, 31.8883], mode: 'lightRail',
+    detail: 'Map', number: '99002', minutes: 0, lineIds: [] },
 ];
 
 // Catalog rail fixtures have scheduled departures, not vehicle predictions.

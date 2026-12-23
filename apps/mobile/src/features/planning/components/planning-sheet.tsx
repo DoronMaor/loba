@@ -6,7 +6,7 @@ import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { restingSheetHeight, type PlanningSheetProps } from '../lib/planning-sheet-props';
 
-export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
+export function PlanningSheet({ open = true, handleOnlyDrag = false, contentPanning, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
   const { top } = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const backAction = useRef<(() => boolean) | null>(null);
@@ -21,7 +21,7 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dis
     return true;
   }, [dismiss, expanded, handleOnlyDrag]);
   const renderBackdrop = useCallback((props: BottomSheetBackdropProps) => (
-    <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.07} accessible={false}>
+    <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.22} accessible={false}>
       <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={dismissLabel} />
     </BottomSheetBackdrop>
   ), [dismiss, dismissLabel]);
@@ -53,7 +53,7 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, height, dis
         enablePanDownToClose
         // Changing this prop remounts BottomSheetContent's entire child tree.
         // Keep drag on the handle in New Ride; content owns its taps and map pans.
-        enableContentPanningGesture={!handleOnlyDrag}
+        enableContentPanningGesture={contentPanning ?? !handleOnlyDrag}
         backdropComponent={renderBackdrop}
         backgroundStyle={styles.background}
         // Release Home as soon as a New Ride dismissal starts so a tap can reopen it.

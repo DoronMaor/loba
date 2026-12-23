@@ -65,3 +65,11 @@ test('a zero-margin transfer is visible and spoken, never endorsed as Recommende
   expect(screen.getByRole('button',{name:/Bus 51.*Light rail R1.*No spare transfer time/})).toBeVisible();
   expect(screen.queryByText('Recommended')).toBeNull();
 });
+
+test('a recommended route without warnings shows the Recommended badge pill', async () => {
+  const { routes } = await listPreviewRoutes('azrieli', { pickupMinutes: 0, dropoff: false });
+  const direct = { ...routes.find((r) => r.name === 'Direct')!, recommended: true };
+  await render(<RouteOption route={direct} onSelect={jest.fn()} />);
+  expect(screen.getByText('Recommended')).toBeVisible();
+  expect(screen.getByRole('button', { name: /Bus 51.*Recommended/ })).toBeVisible();
+});

@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, type ReactNode } from 'react';
+import { Children, createContext, memo, useContext, type ReactNode } from 'react';
 import { StyleSheet, Text as NativeText, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 import { faceFor, hasHebrew, splitHebrewRuns, typography, typeWeight } from '@/theme/typography';
 
@@ -36,6 +36,6 @@ export function useAppText(children: ReactNode, style?: StyleProp<TextStyle>) {
 
 export type AppTextProps = TextProps & { variant?: keyof typeof typography };
 
-export function AppText({ children, style, variant, ...props }: AppTextProps) {
+export const AppText = memo(function AppText({ children, style, variant, ...props }: AppTextProps) {
   return <NativeText {...props} {...useAppText(children, variant ? [typography[variant], style] : style)} />;
-}
+});

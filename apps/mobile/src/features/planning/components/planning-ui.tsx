@@ -89,7 +89,7 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
 }
 
 const styles = StyleSheet.create({
-  iconTarget: { width: rideChipTouchSize, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'flex-start', paddingTop: rideChipTopInset },
+  iconTarget: { width: 32, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'flex-start', paddingTop: rideChipTopInset },
   iconSurface: { width: rideChipHeight, height: rideChipHeight, borderRadius: rideChipHeight / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
   pickerChoices: { flexDirection: 'row', gap: 10 },

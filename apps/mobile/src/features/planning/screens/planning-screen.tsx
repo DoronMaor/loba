@@ -5,7 +5,7 @@ import { useInputTypeface } from '@/components/ui/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { type SavedPlaces, type SavedPlaceSlot } from '@/services/places/saved-place-store';
 import { SelectionOption } from '@/components/ui/selection-option';
-import { atlas, colors, radii, spacing, typography } from '@/theme/index';
+import { atlas, buttons, colors, radii, spacing, typography } from '@/theme/index';
 import { AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { TimeForm } from '../components/trip-time-picker';
 import { fieldLabel, savedLabel, scheduleLabel } from '../lib/planning-labels';
@@ -19,11 +19,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmSelection } from '@/components/ui/selection-feedback';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
-import Animated from 'react-native-reanimated';
+import { GhostList } from '@/components/ui/ghost-loader';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useMorph } from '@/animations/use-morph';
+import { springConfig, useMorph } from '@/animations/use-morph';
+import { useReducedMotion } from '@/animations/motion-preferences';
 
 import { runWhileForeground } from '@/lib/lifecycle/foreground-work';
 import { placesClient } from '@/services/places/places-client';
@@ -46,9 +48,9 @@ type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
 
 
-export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onExpandedChange, backActionRef }: {
+export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onExpandedChange, backActionRef, onClose }: {
   picker?: { field: 'origin' | 'destination'; selectedId?: string; otherEndpoint?: EndpointIdentity; onChoose: (place: Place) => void; onBack: () => void };
-  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean> } = {}) {
+  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean>; onClose?: () => void } = {}) {
   const { top, bottom } = useSafeAreaInsets();
   const [schedule,setSchedule] = useState<TripTime>();
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
@@ -66,15 +68,16 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
     }).catch(() => {});
   }, [nativeSheet, sheetVisible]);
   useEffect(focusNewRideHeading, [focusNewRideHeading]);
-  const submitting = useRef(false);
-  const [openingResults, setOpeningResults] = useState(false);
+  const lastSubmitAt = useRef(0);
   const [openFailed, setOpenFailed] = useState(false);
-  useFocusEffect(useCallback(() => { submitting.current = false; setOpeningResults(false); }, []));
-  const [saving, setSaving] = useState(false);
+  const saveToken = useRef(0);
+  const lastSaveTap = useRef<{ slot: SavedPlaceSlot; id: string; at: number } | undefined>(undefined);
+  useEffect(() => () => { saveToken.current += 1; }, []);
   const [saveFailed, setSaveFailed] = useState(false);
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
-    if (saving) return true;
+    saveToken.current += 1;
+    setSaveFailed(false);
     Keyboard.dismiss();
     if (mode === 'search' && setup) {
       setSetup(undefined);
@@ -89,7 +92,7 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
     }
     setMode(mode === 'map' ? 'search' : 'form');
     return true;
-  }, [mode, picker, saving, setup]);
+  }, [mode, picker, setup]);
   useImperativeHandle(backActionRef, () => stepBack, [stepBack]);
   useFocusEffect(useCallback(() => {
     if (inSheet) return;
@@ -143,6 +146,12 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   const [pickup, setPickup] = useState(false);
   const [dropoff, setDropoff] = useState(false);
   const [minutes, setMinutes] = useState(15);
+  const reducedMotion = useReducedMotion();
+  const swapTurns = useRef(0);
+  const swapRotation = useSharedValue(0);
+  const swapIconStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${swapRotation.value}deg` }],
+  }));
   const morph = useMorph();
 
   const searchResults = useQuery({
@@ -159,6 +168,7 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   }, [mode, onExpandedChange]);
 
   function search(nextField: typeof field) {
+    saveToken.current += 1;
     setField(nextField);
     setSetup(undefined);
     setQuery('');
@@ -187,12 +197,33 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
     setMode('form');
   }
 
+  function swapEndpoints() {
+    if (!destination) return;
+    confirmSelection();
+    if (reducedMotion === false) {
+      swapTurns.current += 1;
+      swapRotation.value = withSpring(swapTurns.current * 180, springConfig);
+    } else {
+      swapTurns.current = 0;
+      swapRotation.value = 0;
+    }
+    const originName = origin.id === 'current-location' ? t(origin.name, 'המיקום הנוכחי') : origin.name;
+    const destinationName = destination.id === 'current-location' ? t(destination.name, 'המיקום הנוכחי') : destination.name;
+    setEndpoints(previous => ({
+      origin: previous.destination,
+      destination: previous.origin,
+    }));
+    AccessibilityInfo.announceForAccessibility(t(`Swapped. From ${destinationName}. To ${originName}.`, `המוצא והיעד הוחלפו. מוצא: ${destinationName}. יעד: ${originName}.`));
+  }
+
   function shortcut(slot: SavedPlaceSlot, target: typeof field) {
     const place = saved?.[slot];
     if (place) choose(place, target, slot);
   }
 
   function beginSetup(slot: SavedPlaceSlot, target = field) {
+    saveToken.current += 1;
+    lastSaveTap.current = undefined;
     setSessionOnly(undefined);
     setSaveFailed(false);
     setConflictingChoice(false);
@@ -204,24 +235,30 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   }
 
   async function chooseResult(place: Place) {
-    if (saving) return;
-    if (setupSlot) {
-      setSaving(true);
-      setSaveFailed(false);
-      setSessionOnly(undefined);
-      let value;
-      try { value = await placesClient.setSavedPlace(setupSlot, place.id); }
-      catch { setSaveFailed(true); return; }
-      finally { setSaving(false); }
-      if (!value) { setSaveFailed(true); return; }
-      client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous => ({ ...previous, [setupSlot]: value.place }));
-      if (!value.persisted) { setSessionOnly(value.place); return; }
-      setSessionOnly(undefined);
-      setSetup(undefined);
-      choose(value.place, field, setupSlot);
+    if (!setupSlot) {
+      saveToken.current += 1;
+      choose(place);
       return;
     }
-    choose(place);
+    const now = Date.now();
+    if (lastSaveTap.current?.slot === setupSlot && lastSaveTap.current?.id === place.id && now - lastSaveTap.current.at < 300) return;
+    lastSaveTap.current = { slot: setupSlot, id: place.id, at: now };
+    const token = ++saveToken.current;
+    setSaveFailed(false);
+    setSessionOnly(undefined);
+    let value;
+    try { value = await placesClient.setSavedPlace(setupSlot, place.id); }
+    catch {
+      if (saveToken.current === token) { lastSaveTap.current = undefined; setSaveFailed(true); }
+      return;
+    }
+    if (saveToken.current !== token) return;
+    if (!value) { lastSaveTap.current = undefined; setSaveFailed(true); return; }
+    client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous => ({ ...previous, [setupSlot]: value.place }));
+    if (!value.persisted) { lastSaveTap.current = undefined; setSessionOnly(value.place); return; }
+    setSessionOnly(undefined);
+    setSetup(undefined);
+    choose(value.place, field, setupSlot);
   }
 
 
@@ -261,11 +298,17 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
       {mode === 'form' && !inSheet && <View pointerEvents="none" style={StyleSheet.absoluteFill}><RouteMapPreview center={locationStatus==='denied' ? israelCenter : deviceFix ?? cameraHint ?? israelCenter} zoom={locationStatus==='denied' ? 6 : deviceFix ? (locationStatus === 'approximate' ? 11 : 14) : cameraHint ? 12 : 6} /></View>}
       {mode === 'form' && !inSheet && <PlanningTop><BrandBadge /></PlanningTop>}
       {mode !== 'form' && (
-        <View style={[styles.pickerTop, { paddingTop: (nativeSheet ? 0 : top) + 4 }]}>
+        <View style={[styles.pickerTop, searchMode && styles.pickerTopCompact, { paddingTop: (nativeSheet ? 0 : top) + (searchMode ? 0 : 4) }]}>
           <BackButton floating={false} onPress={stepBack} />
           <View style={styles.resultBody}>
-            <AtlasHeading compact eyebrow={from ? t('Field notes / From','אטלס / מוצא') : t('Field notes / To','אטלס / יעד')}
-              title={setupLabel ? t(`Set ${setupLabel}`, `הגדרת ${setupLabel}`) : from ? t('Starting point','נקודת מוצא') : t('Destination','יעד')} />
+            {searchMode ? (
+              <Text accessibilityRole="header" numberOfLines={1} style={styles.navTitle}>
+                {setupLabel ? t(`Set ${setupLabel}`, `הגדרת ${setupLabel}`) : from ? t('Starting point','נקודת מוצא') : t('Destination','יעד')}
+              </Text>
+            ) : (
+              <AtlasHeading compact eyebrow={from ? t('Field notes / From','אטלס / מוצא') : t('Field notes / To','אטלס / יעד')}
+                title={setupLabel ? t(`Set ${setupLabel}`, `הגדרת ${setupLabel}`) : from ? t('Starting point','נקודת מוצא') : t('Destination','יעד')} />
+            )}
           </View>
         </View>
       )}
@@ -289,10 +332,11 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
         {sessionOnly && setupSlot && <View style={styles.saveNotice}>
           <Text accessibilityRole="alert">{t(`${savedLabel(setupSlot)} is saved for this session only.`,`${savedLabel(setupSlot)} נשמר לשימוש זמני בלבד.`)}</Text>
           <View style={styles.noticeActions}>
-            <FeedbackPressable accessibilityRole="button" disabled={saving} onPress={() => void chooseResult(sessionOnly)}>
+            <FeedbackPressable accessibilityRole="button" onPress={() => void chooseResult(sessionOnly)}>
               <Text>{t('Retry save','ניסיון שמירה נוסף')}</Text>
             </FeedbackPressable>
-            <FeedbackPressable accessibilityRole="button" disabled={saving} onPress={() => {
+            <FeedbackPressable accessibilityRole="button" onPress={() => {
+              saveToken.current += 1;
               const slot = setupSlot;
               setSetup(undefined); setSessionOnly(undefined); choose(sessionOnly, field, slot);
             }}><Text>{t('Use for now','שימוש זמני')}</Text></FeedbackPressable>
@@ -315,15 +359,24 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
             />
             {query.length > 0 && (
               <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Clear search','ניקוי החיפוש')} onPress={() => { setQuery(''); setFilter('All'); }} style={styles.clearSearch}>
-                <Text style={styles.close}>×</Text>
+                <View style={styles.clearSearchBadge}>
+                  <Icon name="close" size={15} color={colors.inkMuted} />
+                </View>
               </FeedbackPressable>
             )}
           </View>
         )}
         <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
           {mode === 'form' ? <>
-            <View ref={heading} onLayout={focusNewRideHeading} accessible accessibilityRole="header" accessibilityLabel={t('New ride','נסיעה חדשה')} style={styles.row}>
-              <AtlasHeading eyebrow={t('Field notes / New ride','אטלס / נסיעה חדשה')} title={t('Where to?', 'לאן נוסעים?')} />
+            <View style={styles.row}>
+              <View ref={heading} onLayout={focusNewRideHeading} accessible accessibilityRole="header" accessibilityLabel={t('New ride','נסיעה חדשה')} style={styles.headingWrap}>
+                <AtlasHeading title={t('Where to?', 'לאן נוסעים?')} />
+              </View>
+              {inSheet && onClose && (
+                <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close','סגירה')} onPress={onClose} style={styles.closeButton}>
+                  <Icon name="close" size={18} color={atlas.ink} />
+                </FeedbackPressable>
+              )}
             </View>
             <View style={styles.endpointLedger}>
               <Animated.View layout={morph.layout} testID="new-ride-origin-group" style={styles.endpointGroup}>
@@ -344,7 +397,22 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
                   </PrivateRideControl>
                 </View>
               </Animated.View>
-              <Animated.View layout={morph.layout} testID="new-ride-destination-group" style={[styles.endpointGroup, styles.endpointDivider]}>
+              <View style={styles.swapRow}>
+                <View pointerEvents="none" style={styles.swapRule} />
+                <FeedbackPressable
+                  testID="new-ride-swap"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Swap starting point and destination', 'החלפה בין מוצא ליעד')}
+                  disabled={!destination}
+                  onPress={swapEndpoints}
+                  style={[styles.swapButton, !destination && styles.swapButtonDisabled]}
+                >
+                  <Animated.View style={reducedMotion === false ? swapIconStyle : undefined}>
+                    <Icon name="swap" size={20} color={destination ? colors.ink : atlas.muted} />
+                  </Animated.View>
+                </FeedbackPressable>
+              </View>
+              <Animated.View layout={morph.layout} testID="new-ride-destination-group" style={styles.endpointGroup}>
                 <FeedbackPressable testID="new-ride-destination" style={styles.field} accessibilityRole="button" onPress={() => search('destination')}>
                   <View style={styles.rail}><Icon name="pin" size={21} color={colors.accent} /></View>
                   <View style={styles.fieldBody}>
@@ -364,20 +432,23 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
               <FeedbackPressable accessibilityRole="button" accessibilityLabel={scheduleLabel(schedule)} accessibilityHint={t('Change departure or arrival time','שינוי זמן יציאה או הגעה')} style={styles.schedulePill} onPress={()=>setMode('time')}>
                 <Icon name="calendar" size={17} color={atlas.muted}/>
                 <Text style={styles.scheduleText}>{scheduleLabel(schedule)}</Text>
-                <Text accessible={false} importantForAccessibility="no" style={styles.scheduleArrow}>▾</Text>
+                <Icon name="chevronDown" size={14} color={atlas.muted}/>
               </FeedbackPressable>
               {openFailed && <Text accessibilityRole="alert" style={styles.muted}>{t('Couldn’t open routes. Try again.','לא ניתן לפתוח מסלולים. נסו שוב.')}</Text>}
               {sameEndpoint && <Text accessibilityLiveRegion="polite" style={styles.label}>{t('Choose a different starting point or destination.','בחרו מוצא או יעד אחרים.')}</Text>}
               <PlanningButton
-                label={openingResults ? t('Finding routes…','בחיפוש מסלולים…') : t('Find routes','חיפוש מסלולים')} busy={openingResults}
+                label={t('Find routes','חיפוש מסלולים')}
                 showNavigationMark
-                disabled={!destination || sameEndpoint || openingResults}
+                disabled={!destination || sameEndpoint}
                 onPress={() => {
-                  if (!destination || sameEndpoint || submitting.current) return;
-                  submitting.current = true; setOpeningResults(true); setOpenFailed(false);
+                  if (!destination || sameEndpoint) return;
+                  const now = Date.now();
+                  if (now - lastSubmitAt.current < 300) return;
+                  lastSubmitAt.current = now;
+                  setOpenFailed(false);
                   try {
                   router.push({ pathname: '/plan/results', params: { ...(schedule ? {timeMode:schedule.mode,timeAt:String(schedule.at)} : {}), ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
-                  } catch { submitting.current = false; setOpeningResults(false); setOpenFailed(true); }
+                  } catch { lastSubmitAt.current = 0; setOpenFailed(true); }
                 }}
               />
             </Animated.View>
@@ -412,11 +483,11 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
             <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.sectionTitle}>
               {loading ? t('Searching…','בחיפוש…') : error ? t('Search unavailable','החיפוש אינו זמין') : hasQuery ? t(`${matching.length} matching ${matching.length === 1 ? 'place' : 'places'}`,`תוצאות מתאימות: ${matching.length}`) : t('Suggested places','מקומות מוצעים')}
             </Text>
-            {loading ? <ActivityIndicator color={colors.ink} /> : null}
+            {loading ? <GhostList count={4} leading /> : null}
             {error ? <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Retry place search','ניסיון נוסף לחיפוש מקום')} onPress={() => void searchResults.refetch()} style={styles.action}><Text style={styles.value}>{t('Retry search','חיפוש מחדש')}</Text></FeedbackPressable> : null}
             {!loading && !error && !matching.length ? <Text style={styles.muted}>{t('Try another search or choose on the map.','נסו חיפוש אחר או בחרו במפה.')}</Text> : null}
             {!loading && !error && matching.map((place) => (
-              <FeedbackPressable key={place.id} accessibilityRole="button" disabled={saving} onPress={() => void chooseResult(place)} style={styles.result}>
+              <FeedbackPressable key={place.id} accessibilityRole="button" onPress={() => void chooseResult(place)} style={styles.result}>
                 <View style={styles.marker}>
                   <Icon name={place.mode ?? 'pin'} size={21} color={colors.inkMuted} />
                 </View>
@@ -431,7 +502,7 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
             <Text style={styles.label}>{from ? t('STARTING POINT','נקודת מוצא') : t('DESTINATION','יעד')}</Text>
             <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.heading}>{settled?.place?.name ?? t('Move the map under the crosshair','הזיזו את המפה מתחת לכוונת')}</Text>
             <Text accessibilityLiveRegion="polite" style={styles.muted}>{settled ? settled.place ? settled.place.detail : t('No address found. Move the pin or search by name.','לא נמצאה כתובת. הזיזו את הסמן או חפשו לפי שם.') : mapPoint ? t('Finding address…','בחיפוש כתובת…') : t('Waiting for the map…','בהמתנה למפה…')}</Text>
-            <PlanningButton label={setupLabel ? t(`Save ${setupLabel}`,`שמירת ${setupLabel}`) : t(`Set ${fieldName}`,`בחירת ${fieldName}`)} disabled={!settled?.place || saving}
+            <PlanningButton label={setupLabel ? t(`Save ${setupLabel}`,`שמירת ${setupLabel}`) : t(`Set ${fieldName}`,`בחירת ${fieldName}`)} disabled={!settled?.place}
               onPress={() => { if (settled?.place) void chooseResult(settled.place); }} />
             <View style={styles.mapSecondary}>
               {settled && !settled.place && <FeedbackPressable accessibilityRole="button" style={styles.mapLink} onPress={() => { setAddressLookup(undefined); setAttempt(n => n+1); }}><Text style={styles.mapLinkText}>{t('Retry address lookup','ניסיון נוסף לאיתור הכתובת')}</Text></FeedbackPressable>}
@@ -448,6 +519,8 @@ const styles = StyleSheet.create({
   saveNotice: { gap: 8, padding: 12 },
   noticeActions: { flexDirection: 'row', gap: 20 },
   pickerTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: atlas.gutter, gap: 8, paddingBottom: 10, backgroundColor:atlas.paper },
+  pickerTopCompact: { paddingBottom: spacing.xs, minHeight: 44 },
+  navTitle: { fontSize: typeSize.sectionTitle, fontWeight: typeWeight.bold, color: atlas.ink },
   direction: { fontSize: typeSize.hint, fontWeight: typeWeight.extrabold, letterSpacing: 1.3, color: colors.inkMuted },
   title: { fontSize: typeSize.compactDisplay, fontWeight: typeWeight.extrabold, color: colors.ink },
   sectionTitle: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: colors.ink, paddingTop: 8 },
@@ -457,7 +530,7 @@ const styles = StyleSheet.create({
   sheet: { marginTop: 'auto', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: atlas.paper, paddingTop: 10 },
   fillSheet: { paddingTop: 0, flex: 1, marginTop: 0, minHeight: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   standaloneForm: { maxHeight: '75%' },
-  searchSheet: { paddingTop: 6 },
+  searchSheet: { paddingTop: 2 },
   searchContent: { paddingTop: 7 },
   crosshairLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   crosshair: { width: 28, height: 28, borderRadius: 14, borderWidth: 3, borderColor: colors.ink, backgroundColor: colors.surface, alignItems:'center',justifyContent:'center' },
@@ -471,25 +544,29 @@ const styles = StyleSheet.create({
   content: { gap: spacing.md, paddingTop: spacing.sm, paddingHorizontal: atlas.gutter },
   endpointLedger: { backgroundColor: atlas.paper, borderTopWidth: 1, borderBottomWidth: 1, borderColor: atlas.rule },
   endpointGroup: { gap: 4, paddingVertical: spacing.xs },
-  endpointDivider: { borderTopWidth: 1, borderColor: atlas.rule },
+  swapRow: { height: 0, justifyContent: 'center', zIndex: 2 },
+  swapRule: { height: 1, backgroundColor: atlas.rule, marginEnd: 52 },
+  swapButton: { ...buttons.secondary, position: 'absolute', end: 0, width: 44, height: 44, borderRadius: radii.pill, backgroundColor: atlas.soft, borderWidth: 1, borderColor: atlas.rule },
+  swapButtonDisabled: { opacity: 0.45 },
   rail: { width: 22, alignItems: 'center', justifyContent: 'center', paddingTop: 2 },
   originDot: { width: 13, height: 13, borderRadius: radii.pill, borderWidth: 3, borderColor: colors.inkMuted },
-  field: { flexDirection: 'row', alignItems: 'center', minHeight: atlas.touch, paddingVertical: spacing.xs, gap: spacing.sm },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: atlas.touch, paddingVertical: spacing.xs, paddingEnd: 48, gap: spacing.sm },
   fieldBody: { flex: 1, gap: 2, minWidth: 0 },
-  shortcutIndent: { paddingStart: 32 },
+  shortcutIndent: { paddingStart: 28, paddingEnd: 48 },
   actionsFrame: { gap: spacing.md },
   schedulePill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: atlas.soft },
   scheduleText: { ...typography.body, fontSize: typeSize.description, color: atlas.ink, flexShrink: 1 },
-  scheduleArrow: { fontSize: typeSize.cardTitle, color: atlas.muted },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  headingWrap: { flex: 1, minWidth: 0 },
+  closeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: atlas.soft, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: typeSize.display, fontWeight: typeWeight.extrabold, color: colors.ink },
-  close: { fontSize: typeSize.heroSmall, color: colors.ink },
   label: { ...typography.atlasKicker, color: atlas.muted },
   value: { ...typography.atlasFact, flexShrink: 1, color: atlas.ink },
   placeholder: { color: atlas.muted, fontWeight: typeWeight.medium },
   input: { flex: 1, minHeight: 45, color: colors.ink, fontSize: typeSize.cardTitle },
   searchField: { marginHorizontal: atlas.gutter, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: atlas.radius, borderWidth: 1, borderColor: atlas.rule, backgroundColor: colors.surface },
-  clearSearch: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  clearSearch: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  clearSearchBadge: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
   muted: { fontSize: typeSize.label, color: colors.inkSubtle },
   chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: atlas.soft },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

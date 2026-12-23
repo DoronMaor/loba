@@ -95,7 +95,7 @@ export function RouteItinerary({ origin, destination, route }: {
         <JourneyMapPreview route={route} origin={origin} destination={destination} />
       </View>
       <View style={styles.card}>
-        <AtlasHeading eyebrow={t('Field notes / Itinerary','אטלס / פירוט המסלול')} title={destination} detail={transitDay(route.departure)} />
+        <AtlasHeading title={destination} detail={transitDay(route.departure)} />
         <View style={styles.summary}>
           <Text style={styles.duration}>{t(`${route.minutes} min`, `${route.minutes} דק׳`)}</Text>
           <Text style={styles.arrival}>{t('Arrive ','הגעה ')}{overnight ? transitDay(route.arrival) + t(' at ',' בשעה ') : ''}{route.arrivalAt}</Text>
@@ -114,7 +114,7 @@ export function RouteItinerary({ origin, destination, route }: {
             })()}</View>)}
           <Stop endpoint="end" action={overnight ? t('Arrive · ','הגעה · ') + transitDay(route.arrival) : t('Arrive','הגעה')} name={destination} time={route.arrivalAt} />
         </View>
-        {first && <Text style={styles.delay}>{t(`If you miss the first ${mode}, the sample estimate adds ${route.missedBusDelayMinutes} min.`,`אם תחמיצו את הנסיעה הראשונה, האומדן לדוגמה מתאר תוספת של ${route.missedBusDelayMinutes} דק׳.`)}</Text>}
+        {first && <Text style={styles.delay}>{t(`If you miss the first ${mode}, the estimate adds ${route.missedBusDelayMinutes} min.`,`אם תחמיצו את הנסיעה הראשונה, האומדן מתאר תוספת של ${route.missedBusDelayMinutes} דק׳.`)}</Text>}
       </View>
     </>
   );

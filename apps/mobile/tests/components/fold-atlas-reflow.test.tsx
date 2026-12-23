@@ -30,6 +30,6 @@ test.each([
   const stopValue = screen.getByText(stop);
   expect(flowBetween(stopLabel, stopValue)).toBe(expected);
   expect(stopValue.props.numberOfLines).toBeUndefined();
-  expect(flowBetween(screen.getByText('ARRIVE'), screen.getByText('Sample fare'))).toBe(expected);
+  expect(flowBetween(screen.getByText('ARRIVE'), screen.getByText('Est. fare'))).toBe(expected);
   expect(screen.getByRole('button', {name: /Bus 51.*Light rail R1.*No spare transfer time/})).toBeVisible();
 });

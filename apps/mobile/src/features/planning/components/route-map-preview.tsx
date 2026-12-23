@@ -63,8 +63,8 @@ function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep
   const [overview, setOverview] = useState(true);
   const browse = useCallback((index: number) => { setSelected(index); setOverview(false); }, []);
   const [recenterKey, setRecenterKey] = useState(0);
-  const top = insets.top + 18;
-  const bottom = insets.bottom + 32;
+  const top = insets.top + 68;
+  const bottom = Math.max(insets.bottom + 16, 24);
   const available = height - top - bottom - 60;
   const map = useMemo(() => journeyMap(steps, selected, origin, undefined, 'scheduled', width,
     available - cardHeight, overview ? undefined : selected), [steps, origin, width, available, cardHeight, selected, overview]);
@@ -77,15 +77,15 @@ function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep
       <View style={[styles.banner, { top, maxHeight: available, left: insets.left + 15, right: insets.right + 15 }]}>
         <JourneyPlan preview steps={steps} currentStepIndex={0} onBrowse={browse} onHeight={setCardHeight} />
       </View>
-      <View pointerEvents="box-none" style={[styles.actions, { bottom, left: insets.left + 15, right: insets.right + 15 }]}>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close route map','סגירת מפת המסלול')} onPress={close} style={styles.circle}>
-          <Icon name="close" size={24} />
-        </FeedbackPressable>
-        <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Show whole route','הצגת המסלול המלא')}
-          onPress={() => { setOverview(true); setRecenterKey((key) => key + 1); }} style={styles.circle}>
-          <Icon name="locate" size={26} />
-        </FeedbackPressable>
-      </View>
+      <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close route map','סגירת מפת המסלול')} onPress={close}
+        style={[styles.circle, styles.closeButton, { top: insets.top + 12 }]}>
+        <Icon name="close" size={22} color={colors.ink} />
+      </FeedbackPressable>
+      <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Show whole route','הצגת המסלול המלא')}
+        onPress={() => { setOverview(true); setRecenterKey((key) => key + 1); }}
+        style={[styles.circle, styles.recenterButton, { bottom }]}>
+        <Icon name="locate" size={26} color={colors.ink} />
+      </FeedbackPressable>
     </View>
   );
 }
@@ -94,9 +94,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mapBg },
   expand: { position: 'absolute', top: 10, end: 10 },
   banner: { position: 'absolute', alignSelf: 'center', maxWidth: 480, marginHorizontal: 'auto' },
-  actions: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  closeButton: { position: 'absolute', end: 16 },
+  recenterButton: { position: 'absolute', end: 16 },
   circle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface, boxShadow: `0px 4px 14px ${colors.shadow}` },
+    backgroundColor: colors.glassSurface, borderWidth: 1, borderColor: colors.glassBorder, boxShadow: `0px 4px 14px ${colors.shadow}` },
 });
 
 export function RouteMapPreview({center = routeMapCenter, zoom = routeMapZoom}: {center?: [number,number]; zoom?: number} = {}) {

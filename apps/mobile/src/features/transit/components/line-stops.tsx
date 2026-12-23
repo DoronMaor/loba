@@ -1,3 +1,4 @@
+import { Icon } from '@/components/icons/icon';
 import { stopIndexById } from '../lib/stop-index';
 import { atlasCopy as t } from '@/components/ui/fold-atlas';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -91,7 +92,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
             ...(timetable ? { timetable: line.id } : {}) } });
         }
         return (
-          <Animated.View key={stop.id} layout={morph.layout} style={[styles.row, inRide && {backgroundColor: color + '0D'}]}>
+          <Animated.View key={stop.id} layout={morph.layout} style={[styles.row, inRide && styles.inRide]}>
             <View style={styles.track}>
               {index > 0 && <View style={[styles.before, { backgroundColor: !highlight || index > highlight.board && index <= highlight.exit ? color : colors.border }]} />}
               {index < stops.length - 1 && <View style={[styles.after, { backgroundColor: !highlight || index >= highlight.board && index < highlight.exit ? color : colors.border }]} />}
@@ -106,11 +107,11 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
                     <Text style={styles.name}>{stop.name}</Text>
                     <Text style={[styles.caption, current && styles.green]}>{detail}</Text>
                   </View>
-                  {!expanded && <Text style={styles.caption}>⌄</Text>}
+                  {!expanded && <Icon name="chevronDown" size={16} color={colors.inkMuted} />}
                 </FeedbackPressable>
                 {expanded && (!!stationId || !!onTimetable) && <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Options for ','אפשרויות עבור ') + stop.name}
                   accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={styles.more}>
-                  <Text style={styles.name}>•••</Text>
+                  <Icon name="ellipsis" size={18} color={colors.inkMuted} />
                 </FeedbackPressable>}
               </View>
               {expanded && <Animated.View entering={morph.entering}>
@@ -134,6 +135,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
 
 const styles = StyleSheet.create({
   list: { backgroundColor: atlas.paper },
+  inRide: { backgroundColor: colors.atlasSoft },
   endpoint: { width: 14, height: 14, borderRadius: 3, marginTop: 22 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   track: { alignSelf: 'stretch', width: 14, alignItems: 'center' },

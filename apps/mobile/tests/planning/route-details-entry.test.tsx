@@ -2,6 +2,8 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import {RouteDetailsScreen} from '@/features/planning/screens/route-details-screen';
 import {getPreviewRoute,readCachedPreviewRoute} from '@/services/planning/planning';
 
+jest.mock('react-native-reanimated', () => require('../helpers/motion-mock'));
+
 let mockParams:Record<string,string|string[]> = {};
 jest.mock('expo-router',()=>({useLocalSearchParams:()=>mockParams}));
 jest.mock('@/services/planning/planning',()=>({getPreviewRoute:jest.fn(),readCachedPreviewRoute:jest.fn()}));
@@ -19,6 +21,7 @@ test('changing links never exposes the previous quote; ambiguous or missing IDs 
   expect(await screen.findByText('Start A')).toBeVisible();
   mockParams={destinationId:'d',routeId:'B'};
   await view.rerender(<RouteDetailsScreen/>);
+  expect(screen.getByLabelText('Loading route')).toBeVisible();
   expect(screen.queryByText(/^Start /)).toBeNull();
   mockParams={destinationId:'d',routeId:['B','C']};
   await view.rerender(<RouteDetailsScreen/>);

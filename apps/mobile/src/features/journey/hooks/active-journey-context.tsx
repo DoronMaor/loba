@@ -78,7 +78,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   const [disruptionIndex, setDisruptionIndex] = useState(0);
   const [acknowledgedUpdate, setAcknowledgedUpdate] = useState<string>();
   const [feedStatus, setFeedStatus] = useState<JourneyFeedStatus>('scheduled');
-  const [autoSimulate, setAutoSimulate] = useState(true);
+  const [autoSimulate, setAutoSimulate] = useState(false);
   const completedRef = useRef(false);
   const stepCursor = useRef(cursor);
 
@@ -110,6 +110,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
       setDisruptionIndex(0);
       setAcknowledgedUpdate(undefined);
       setFeedStatus(result.source === 'simulated' ? 'simulated' : 'live');
+      setAutoSimulate(false);
       setMode('zen');
       setStatus('active');
       return true;
@@ -193,9 +194,10 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   }, [journey, completeNow]);
 
   useEffect(() => {
-    if (!autoSimulate || status !== 'active' || !journey) return;
+    if (status !== 'active' || !journey) return;
     if (!session.current) return;
     const { id, source } = session.current;
+    if (source === 'simulated' && !autoSimulate) return;
     const subscribe = () => journeySessions.subscribe(id, advanceStep);
     return source === 'simulated' ? runWhileForeground(subscribe) : subscribe();
   }, [autoSimulate, status, journey, advanceStep]);

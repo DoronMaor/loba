@@ -76,7 +76,7 @@ function TimeSlider({ minutes, onChange }: { minutes: number; onChange: (minutes
       >
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Slider value={minutes} onValueChange={onChange} minimumValue={min} maximumValue={max}
-            step={step} thumbSize={18} trackHeight={4}
+            step={step} thumbSize={24} trackHeight={4}
             style={{height: rideChipTouchSize}} thumbStyle={styles.knob} thumbTintColor={colors.surface}
             minimumTrackTintColor={colors.dark} maximumTrackTintColor={colors.controlBorder} />
         </View>
@@ -87,7 +87,7 @@ function TimeSlider({ minutes, onChange }: { minutes: number; onChange: (minutes
 
 const styles = StyleSheet.create({
   group: { gap: 0 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   clip: { overflow: 'hidden' },
   revealBody: { flexShrink: 0, width: '100%', paddingBottom: spacing.xs },
   sliderArea: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, borderRadius: atlas.radius, backgroundColor: atlas.soft },
@@ -95,5 +95,5 @@ const styles = StyleSheet.create({
   caption: { ...typography.description, flexShrink: 1 },
   value: { ...typography.body, fontVariant: ['tabular-nums'] },
   touchTrack: { paddingHorizontal: spacing.xs },
-  knob: { borderWidth: 2, borderColor: colors.dark },
+  knob: { borderWidth: 2, borderColor: colors.dark, boxShadow: `0px 2px 6px ${colors.shadowLight}` },
 });

@@ -1,8 +1,9 @@
 import { useReducedMotion } from '@/animations/motion-preferences';
+import { springConfig } from '@/animations/use-morph';
 import { colors } from '@/theme';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { FeedbackPressable } from './feedback-pressable';
 
 type Props = Omit<PressableProps, 'children' | 'style' | 'accessibilityState'> & {
@@ -23,7 +24,7 @@ export function SelectionOption({ selected, disabled, style, surfaceStyle, surfa
     previous.current = selected;
     if (newlySelected && !disabled && reducedMotion === false) {
       scale.value = 0.94;
-      scale.value = withTiming(1, { duration: 150, easing: Easing.out(Easing.cubic) });
+      scale.value = withSpring(1, springConfig);
     } else {
       scale.value = 1;
     }

@@ -62,6 +62,8 @@ test('native New Ride keeps both endpoint pickers mounted across sheet expansion
   }
   await press('Find routes');
   expect(router.push).toHaveBeenCalledWith(expect.objectContaining({pathname:'/plan/results'}));
+  await press('Close');
+  expect(screen.getByRole('header', { name: 'New ride' })).toBeVisible();
 });
 
 test('native snap notifications stay in sync without remounting New Ride', async () => {
@@ -110,17 +112,18 @@ test('Find routes transitions immediately, requests one real quote and does not 
     expect(screen.getByLabelText('Finding routes')).toBeVisible();
     expect(quote).toHaveBeenCalledTimes(1);
     await act(async () => { complete(); });
-    expect(screen.getByRole('button',{name:/^Bus 51.*Light rail R1.*Sample fare/})).toBeVisible();
+    expect(screen.getByRole('button',{name:/^Bus 51.*Light rail R1.*Est. fare/})).toBeVisible();
     expect(quote).toHaveBeenCalledTimes(1);
   } finally { quote.mockRestore(); jest.mocked(router.push).mockReset(); }
 });
 
 let mockLive: [number, number] | undefined;
+let mockActiveJourney: Record<string, unknown> = { status: 'idle' };
 jest.mock('@/features/home/hooks/use-device-location',()=>({
   useDeviceLocation:()=>mockLive, useLocationStatus:()=>({status:'locating',cameraHint:undefined,retry:()=>{}}),
   useLocationIntent:()=>()=>{},
 }));
-jest.mock('@/features/journey/hooks/active-journey-context',()=>({ useActiveJourney:()=>({status:'idle'}) }));
+jest.mock('@/features/journey/hooks/active-journey-context',()=>({ useActiveJourney:()=>mockActiveJourney }));
 jest.mock('@/animations/splash/splash',()=>({Splash:({onFinish}:{onFinish:()=>void})=>{require('react').useEffect(onFinish,[onFinish]);return null;}}));
 jest.mock('@/features/home/components/home-map',()=>({HomeMap:(props:any)=>require('react').createElement(require('react-native').View,{testID:'rendered-home-frame',...props})}));
 
@@ -156,4 +159,34 @@ test('native Find routes and Back retain the same Home map surface while GPS and
     expect(screen.getByTestId('new-ride-destination')).toHaveTextContent(/Rehovot Mall/);
     await view.unmount();
   } finally {appState.currentState=originalState; mockLive=undefined; jest.mocked(router.push).mockReset(); jest.mocked(router.back).mockReset();}
+});
+
+test('starting a ride unmounts NewRideSheet so Where to? cannot stay stuck on Home', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  try {
+    mockActiveJourney = { status: 'idle' };
+    const view = await render(<QueryClientProvider client={client}><HomeScreen /></QueryClientProvider>);
+    await fireEvent.press(screen.getByTestId('home-new-ride'));
+    expect(screen.getByText('Where to?')).toBeVisible();
+    mockActiveJourney = {
+      status: 'active',
+      currentStepIndex: 0,
+      disruptionIndex: 0,
+      remainingMinutes: 10,
+      routeLine: '51',
+      feedStatus: 'live',
+      source: 'simulated',
+      journey: { trip: { origin: [34.78, 32.08] }, steps: [], scenario: { disruptions: [] } },
+      endJourney: jest.fn(),
+      setMode: jest.fn(),
+    };
+    await view.rerender(<QueryClientProvider client={client}><HomeScreen /></QueryClientProvider>);
+    expect(screen.queryByText('Where to?', { includeHiddenElements: true })).toBeNull();
+    mockActiveJourney = { status: 'idle' };
+    await view.rerender(<QueryClientProvider client={client}><HomeScreen /></QueryClientProvider>);
+    expect(screen.queryByText('Where to?', { includeHiddenElements: true })).toBeNull();
+    await view.unmount();
+  } finally {
+    mockActiveJourney = { status: 'idle' };
+  }
 });

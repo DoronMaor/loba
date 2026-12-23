@@ -1,9 +1,10 @@
 import { privateRideRequest } from '@/entities/private-ride-params';
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
-import { atlas, colors, spacing, typography } from '@/theme/index';
+import { GhostMapDetail } from '@/components/ui/ghost-loader';
+import { atlas, spacing, typography } from '@/theme/index';
 import { getPreviewRoute, readCachedPreviewRoute } from '@/services/planning/planning';
 import { Screen } from '@/components/ui/screen';
 import { AtlasAction, atlasCopy as t } from '@/components/ui/fold-atlas';
@@ -51,7 +52,7 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
   return (
     <Screen
       variant="page"
-      header={preview ? <Text style={[styles.muted,{flexShrink:1}]}>{t('Sample itinerary · Simulated times','מסלול לדוגמה · זמנים בהדמיה')}</Text> : undefined}
+      header={preview ? <Text style={[styles.muted,{flexShrink:1}]}>{t('Simulated times','זמנים בהדמיה')}</Text> : undefined}
       backFallback="/plan"
       contentStyle={styles.content}
       footer={preview ? (
@@ -65,7 +66,7 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
         }} />
       ) : undefined}
     >
-      {loading && <ActivityIndicator color={colors.ink} />}
+      {loading && <GhostMapDetail accessibilityLabel={t('Loading route','המסלול בטעינה')} />}
       {!loading && !preview && (failed ? <>
         <Text accessibilityRole="alert" style={styles.muted}>{t('Could not load this itinerary.', 'לא ניתן לטעון את פרטי המסלול.')}</Text>
         <AtlasAction secondary label={t('Try again', 'נסו שוב')} onPress={() => retry(n => n + 1)} />

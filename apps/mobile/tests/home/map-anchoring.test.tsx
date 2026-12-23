@@ -52,7 +52,8 @@ test('location, selected station, route dots and vehicle use map-native projecti
     v=await render(ui(fix));
     await act(()=>mockMap.onDidFinishLoadingMap?.({} as never));
     const selected=mockSources.get('loba-selected-station')!;
-    expect(selected.data).toMatchObject({geometry:{coordinates:stops[0].coordinates},properties:{stationId:'a',iconScale:1.15}});
+    const selectedFeature=(selected.data as GeoJSON.FeatureCollection).features[0];
+    expect(selectedFeature).toMatchObject({geometry:{coordinates:stops[0].coordinates},properties:{stationId:'a',iconScale:1.18}});
     const pos=mockSources.get('loba-current-location')!;
     expect(pos.animatedProps).toBeUndefined();
     expect(JSON.parse(pos.data as string)).toEqual({type:'Point',coordinates:fix});
@@ -69,7 +70,7 @@ test('location, selected station, route dots and vehicle use map-native projecti
     expect(mockProjected).not.toHaveBeenCalled();
     expect(mockCamera).not.toHaveBeenCalled();
     const stopPropagation=jest.fn();
-    await act(()=>selected.onPress?.({nativeEvent:{features:[selected.data]},stopPropagation}));
+    await act(()=>selected.onPress?.({nativeEvent:{features:[selectedFeature]},stopPropagation}));
     expect(stopPropagation).toHaveBeenCalledTimes(1);expect(select).toHaveBeenCalledWith('a');
     expect(explore).toHaveBeenCalledTimes(4);
     // Actual fixes arrive independently of map gestures.

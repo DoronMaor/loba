@@ -21,8 +21,8 @@ const catalog: readonly Place[] = [
 const places = catalog.map(place => ({...place, coordinates: rehovotStopCoords[place.name]}));
 // Legacy sample journey IDs are not available in the place picker.
 const sampleDestinations: readonly Place[] = [
-  { id: 'home', name: 'Home', detail: 'Sample destination' },
-  { id: 'work', name: 'Work', detail: 'Sample destination' },
+  { id: 'home', name: 'Home', detail: 'Destination' },
+  { id: 'work', name: 'Work', detail: 'Destination' },
 ];
 const savedPlaces = createSavedPlaceStore(places, savedPlaceStorage);
 

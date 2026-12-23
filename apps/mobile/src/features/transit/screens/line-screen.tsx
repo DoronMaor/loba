@@ -1,5 +1,8 @@
 import { stopIndexById } from '../lib/stop-index';
 import { AtlasAction, AtlasHeading, AtlasNote, AtlasRule, atlasCopy as t } from '@/components/ui/fold-atlas';
+import { BackButton } from '@/components/ui/back-button';
+import { GhostMapDetail } from '@/components/ui/ghost-loader';
+import { playHaptic } from '@/components/ui/selection-feedback';
 import { useFavorite } from '@/features/profile/hooks/use-rider-profile';
 import { typeSize } from '@/theme/typography';
 import { ServiceBadge } from '@/components/transit/service-badge';
@@ -8,6 +11,7 @@ import { SelectionOption } from '@/components/ui/selection-option';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from '@/components/ui/app-text';
 import Animated from 'react-native-reanimated';
 import { type LineParams } from '@/services/planning/planning';
@@ -39,13 +43,20 @@ export function LineScreen() {
   const [reverse, setReverse] = useState(initialDirection === 'reverse');
   const [saved, toggleFavorite] = useFavorite('line', id);
   const [selectedStopId, setSelectedStopId] = useState<string>();
+  const { top } = useSafeAreaInsets();
   const morph = useMorph();
   const direction = reverse ? 'reverse' : 'forward';
   const query = useQuery({ queryKey: ['transit','line-service',id,routeId,legId,pickup,departure,direction],
     queryFn: () => getLineService({id, routeId, legId, pickup, departure}, direction) });
   const service = query.data;
   const line = service?.line;
-  if (query.isPending) return <Screen backFallback="/search" title={t('Loading line…','הקו בטעינה…')}>{null}</Screen>;
+  if (query.isPending) {
+    return (
+      <Screen backFallback="/search" showBack>
+        <GhostMapDetail accessibilityLabel={t('Loading line…','הקו בטעינה…')} />
+      </Screen>
+    );
+  }
   if (query.isError && !service) return (
     <Screen backFallback="/search" title={t('Could not load line','טעינת הקו נכשלה')}>
       <AtlasAction secondary label={t('Retry loading line','טעינה מחדש של הקו')} onPress={() => { void query.refetch(); }} />
@@ -68,10 +79,13 @@ export function LineScreen() {
   const destination = line.to;
 
   return (
-    <Screen variant="floating" backFallback="/search" contentStyle={styles.content}>
-      <Animated.View layout={morph.layout} style={[styles.map, expanded && styles.mapExpanded]}>
+    <Screen variant="floating" showBack={false} backFallback="/search" contentStyle={[styles.content, styles.screenTop]}>
+      <Animated.View layout={morph.layout} style={[styles.map, { height: (expanded ? 290 : 156) + top }]}>
         <LineMap expanded={expanded} line={line} highlight={highlight} selectedId={focusedStop} />
-        <FavoriteMapButton kind="line" favorite={saved} onPress={toggleFavorite} style={styles.favorite} />
+        <View pointerEvents="box-none" style={[styles.mapHeader, { top: top + 8 }]}>
+          <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
+          <FavoriteMapButton kind="line" favorite={saved} onPress={toggleFavorite} />
+        </View>
         <ExpandMapButton expanded={expanded} onPress={() => setExpanded(!expanded)} />
       </Animated.View>
       <View style={styles.headingRow}>
@@ -81,11 +95,11 @@ export function LineScreen() {
           <Text style={styles.muted}>{`${t('From','מ־')} ${line.from} · ${line.operator ? line.operator + ' · ' : ''} ${modeName(line.mode)} · ${stops.length} ${t('stops','תחנות')}`}</Text>
         </View>
         <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Reverse direction','החלפת כיוון')} accessibilityHint={t('Show the line toward ','הצגת הקו לכיוון ') + line.from} style={styles.direction}
-          onPress={() => { setReverse(!reverse); setSelectedStopId(undefined); }}>
+          onPress={() => { playHaptic('selection'); setReverse(!reverse); setSelectedStopId(undefined); }}>
           <Icon name="swap" size={20} />
         </FeedbackPressable>
       </View>
-      <AtlasNote>{t('Sample service · Simulated times','שירות לדוגמה · הזמנים בהדמיה')}</AtlasNote>
+      <AtlasNote>{t('Simulated times','הזמנים בהדמיה')}</AtlasNote>
       {service?.missingContext && <Text style={styles.muted}>{t('Your planned ride is unavailable. Showing the line.','הנסיעה שתוכננה אינה זמינה. הקו המלא מוצג.')}</Text>}
         <TransitTabs labels={tabs} value={tab} select={setTab} />
         {tab === 'Stops' && <View>
@@ -126,9 +140,10 @@ export function LineScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: atlas.gutter, backgroundColor: atlas.paper, gap: atlas.rowGap },
+  screenTop: { paddingTop: 0 },
   map: { height: 156, marginHorizontal: -atlas.gutter, borderRadius: 0, overflow: 'hidden', backgroundColor: colors.mapBg, justifyContent: 'flex-end', alignItems: 'flex-end', padding: spacing.xs },
-  mapExpanded: { height: 290 },
-  favorite: { position: 'absolute', top: spacing.xs, end: spacing.xs },
+  mapHeader: { position: 'absolute', start: 0, end: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
+  mapButton: { ...buttons.iconCircle, width: 48, height: 48, borderRadius: radii.pill, backgroundColor: colors.glassSurface, borderWidth: 1, borderColor: colors.glassBorder, paddingEnd: 0, boxShadow: `0px 4px 12px ${colors.shadowLight}` },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
   title: typography.sectionTitle,
   muted: { ...typography.description, fontSize: typeSize.label, flexShrink: 1 },

@@ -28,39 +28,42 @@ test('1,200 static stations cost one source, zero station views and zero source 
   expect(partition(updated).data.features[0].geometry.coordinates).toEqual([35,32]);
 });
 
-test('selected station, boarding point, destination and current vehicle stay out of clusters; chosen station stays in its own native source', () => {
+test('selecting a station keeps the main station source immutable so other markers never flash or re-cluster', () => {
   const partition = createStationPartition();
   const target:MapStop = {...station(0),id:'target',guidance:{icon:'pin',label:'Board',color:'currentColor'}};
   const end:MapStop={...target,id:'destination'};
   const invalid:MapStop={...station(2),coordinates:[NaN,32]};
   const markers = [station(1),station(2),end,target,vehicle(34.8),invalid];
+  const unselected = partition(markers);
   const selected = partition(markers,'1');
-  expect(selected.data.features.map(f=>f.properties.stationId)).toEqual(['2']);
+  expect(selected.data).toBe(unselected.data);
+  expect(selected.data.features.map(f=>f.properties.stationId)).toEqual(['1','2']);
   expect(selected.markers.map(m=>m.id)).toEqual(['destination','target','vehicle']);
   expect(selected.selected?.geometry.coordinates).toEqual(station(1).coordinates);
-  expect(selected.selected?.properties.iconScale).toBe(1.15);
+  expect(selected.selected?.properties.iconScale).toBe(1.18);
   expect(partition([...markers],'1').selected).toBe(selected.selected);
 });
 
-test('MapLibre station source batches one layer, suppresses map tap, and opens clusters at expansion zoom', async () => {
+test('MapLibre station source batches stations, keeps selected overlay mounted, suppresses map tap, and opens clusters at expansion zoom', async () => {
   const rows=Array.from({length:1200},(_,i)=>station(i));
   const data=createStationPartition()(rows).data;
-  const select=jest.fn(), expand=jest.fn(), getZoom=jest.fn().mockResolvedValue(11);
+  const select=jest.fn(), expand=jest.fn(), tapHandled=jest.fn(), getZoom=jest.fn().mockResolvedValue(11);
   const source=jest.fn(({ref,children,...p})=>{useImperativeHandle(ref,()=>({getClusterExpansionZoom:getZoom})); return <View>{children}</View>;});
   const layer=jest.fn(()=>null);
   const lib={GeoJSONSource:source,Images:()=>null,Layer:layer} as unknown as typeof import('@maplibre/maplibre-react-native');
-  await render(<NativeStationSymbols library={lib} data={data} onSelect={select} onExpand={expand}/>);
-  const props=source.mock.calls.at(-1)![0];
-  expect(source).toHaveBeenCalledTimes(1);
-  expect(props.cluster).toBe(true); expect(props.clusterMaxZoom).toBe(STATION_CLUSTER_MAX_ZOOM);
-  expect(props.hitbox).toEqual({top:24,right:24,bottom:24,left:24});
-  expect(layer).toHaveBeenCalledTimes(3); // station signs, cluster, and cluster count
+  await render(<NativeStationSymbols library={lib} data={data} onSelect={select} onExpand={expand} onTapHandled={tapHandled}/>);
+  const stationsProps=source.mock.calls.find(([p])=>p.id==='loba-stations')![0];
+  expect(source).toHaveBeenCalledTimes(2); // permanent loba-stations + permanent loba-selected-station
+  expect(stationsProps.cluster).toBe(true); expect(stationsProps.clusterMaxZoom).toBe(STATION_CLUSTER_MAX_ZOOM);
+  expect(stationsProps.hitbox).toEqual({top:24,right:24,bottom:24,left:24});
+  expect(layer).toHaveBeenCalledTimes(5); // station signs, cluster, cluster count, selected halo, selected sign
   const stopPropagation=jest.fn();
-  const hit=(properties:object)=>props.onPress({nativeEvent:{features:[{geometry:{type:'Point',coordinates:[34.8,32]},properties}]},stopPropagation});
+  const hit=(properties:object)=>stationsProps.onPress({nativeEvent:{features:[{geometry:{type:'Point',coordinates:[34.8,32]},properties}]},stopPropagation});
   await act(()=>hit({stationId:'1'}));
   expect(select).toHaveBeenCalledWith('1');
   await act(async()=>{hit({cluster:true,cluster_id:17});});
-  expect(stopPropagation).toHaveBeenCalledTimes(2); expect(select).toHaveBeenCalledTimes(1);
+  expect(stopPropagation).toHaveBeenCalledTimes(2); expect(tapHandled).toHaveBeenCalledTimes(2);
+  expect(select).toHaveBeenCalledTimes(1);
   expect(expand).toHaveBeenCalledWith([34.8,32],11);
 });
 

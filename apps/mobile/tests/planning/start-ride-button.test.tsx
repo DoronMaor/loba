@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { playHaptic } from '../../src/components/ui/selection-feedback';
 import { StartRideButton } from '../../src/features/planning/components/start-ride-button';
 
+jest.mock('react-native-reanimated', () => require('../helpers/motion-mock'));
+
 const mockStart = jest.fn();
 const mockState = jest.fn();
 const mockDispatch = jest.fn();
@@ -28,7 +30,7 @@ test('one press starts the selected ride and prevents duplicate requests', async
   expect(mockStart).toHaveBeenCalledTimes(1);
   expect(router.replace).not.toHaveBeenCalled();
   await act(async () => { finish(true); });
-  expect(router.replace).toHaveBeenCalledWith('/journey');
+  expect(router.replace).toHaveBeenCalledWith('/');
 });
 
 test('a failed start announces the error and allows a retry', async () => {
@@ -39,16 +41,16 @@ test('a failed start announces the error and allows a retry', async () => {
   expect(router.replace).not.toHaveBeenCalled();
   await fireEvent.press(button());
   expect(mockStart).toHaveBeenCalledTimes(2);
-  expect(router.replace).toHaveBeenCalledWith('/journey');
+  expect(router.replace).toHaveBeenCalledWith('/');
 });
 
 test('committing a quoted ride replaces its entire planning tail without rebuilding the actual caller', async () => {
   mockStart.mockResolvedValue(true);
   const home = { name:'index', key:'existing-home-map', params:{ retained:true } };
-  const metadata = {key:'stack-key',routeNames:['index','plan','plan/results','plan/details','journey'],routeKeySeq:5,stale:false};
+  const metadata = {key:'stack-key',routeNames:['index','plan','plan/results','plan/details'],routeKeySeq:4,stale:false};
   mockState.mockReturnValue({...metadata,index:3, routes:[home,{name:'plan'},{name:'plan/results'},{name:'plan/details'}]});
   await render(<StartRideButton params={params}/>);
   await fireEvent.press(button());
-  expect(mockDispatch).toHaveBeenCalledWith({type:'RESET',payload:{...metadata,index:1,routes:[home,{name:'journey'}]}});
+  expect(mockDispatch).toHaveBeenCalledWith({type:'RESET',payload:{...metadata,index:0,routes:[home]}});
   expect(router.replace).not.toHaveBeenCalled();
 });
