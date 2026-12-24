@@ -26,7 +26,7 @@ import { type TransportMode } from '@/services/transit/transport-mode';
 import { Icon } from '@/components/icons/icon';
 import { NewRideSheet } from '@/features/planning/components/new-ride-sheet';
 import { israelCenter, israelZoom } from '../lib/initial-camera';
-import { HomeNavigation, NavigationHighlight, RideNavigation, useNavigationWidths } from '../components/map-navigation';
+import { HomeNavigation, NavigationHighlight, RideDetailsChevron, RideNavigation, useNavigationWidths } from '../components/map-navigation';
 import { HomeMap } from '../components/home-map';
 import { openFreeMapCenter, openFreeMapZoom } from '../lib/open-free-map-config';
 import { StopPreview } from '../components/stop-preview';
@@ -206,6 +206,8 @@ export function HomeScreen() {
     if (!hasActiveRide || alert) setPreview(undefined);
   }, [hasActiveRide, arrival, closeRideSheet, alert]);
 
+  const rideDetailsLabel = t('Ride details', 'פרטי נסיעה');
+  const backToRideLabel = t('Back to ride', 'חזרה לנסיעה');
   const isSimulatedRide = hasActiveRide && activeJourney.source !== 'server';
 
   function recenter() {
@@ -460,13 +462,13 @@ export function HomeScreen() {
             </FeedbackPressable>
             <FeedbackPressable testID={hasActiveRide ? 'home-active-ride' : 'home-new-ride'} accessibilityRole="button"
               accessibilityState={hasActiveRide ? {expanded: !destination && rideDetailsOpen} : undefined}
-              accessibilityLabel={hasActiveRide ? t('Ride details','פרטי נסיעה') : arrival ? t(`Arrived at ${arrival.destination}. New ride`,`הגעה אל ${arrival.destination}. נסיעה חדשה`) : undefined}
+              accessibilityLabel={hasActiveRide ? (destination ? backToRideLabel : rideDetailsLabel) : arrival ? t(`Arrived at ${arrival.destination}. New ride`,`הגעה אל ${arrival.destination}. נסיעה חדשה`) : undefined}
               accessibilityLiveRegion="polite"
               onPress={event => {
               if (hasActiveRide) {
                 playHaptic('selection');
                 setSimToolsOpen(false);
-                setRideDetailsOpen(open => destination ? true : !open);
+                setRideDetailsOpen(open => !destination && !open);
               }
               if (destination) router.dismissTo('/');
               if (destination || hasActiveRide) return;
@@ -481,11 +483,9 @@ export function HomeScreen() {
               <Icon name={arrival ? 'check' : activeStep && journey ? (alert ? (alert.rerouteLine ? 'swap' : 'bus') : rideIcon(activeStep)) : 'plus'}
                 size={21} strokeWidth={2.1} color={colors.ink} />
               <SystemText maxFontSizeMultiplier={1.25} style={styles.primaryLabel}>
-                {arrival ? message('arrived') : hasActiveRide ? t('Ride details','פרטי נסיעה') : message('newRide')}
+                {arrival ? message('arrived') : hasActiveRide ? (destination ? backToRideLabel : rideDetailsLabel) : message('newRide')}
               </SystemText>
-              {hasActiveRide && <View style={!destination && rideDetailsOpen && styles.openChevron}>
-                <Icon name="chevronDown" size={14} color={colors.ink} />
-              </View>}
+              {hasActiveRide && <RideDetailsChevron visible={!destination} expanded={!destination && rideDetailsOpen} />}
               {hasActiveRide && journey && (
                 <View pointerEvents="none" style={styles.rideProgress}>
                   <View style={[styles.rideProgressFill, {
@@ -537,7 +537,6 @@ const styles = StyleSheet.create({
   secondary: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, minWidth: 28, minHeight: 24 },
   primary: { flex: 1.5, minWidth: 44, minHeight: 54, paddingHorizontal: 8, borderRadius: 28, backgroundColor: colors.brandGreen,
     flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  openChevron: { transform: [{ rotate: '180deg' }] },
   rideProgress: { position: 'absolute', bottom: 6, start: 16, end: 16, height: 2, borderRadius: 1, backgroundColor: colors.glassBorder },
   rideProgressFill: { height: 2, borderRadius: 1, backgroundColor: colors.ink },
   primaryLabel: { flexShrink: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.ink },

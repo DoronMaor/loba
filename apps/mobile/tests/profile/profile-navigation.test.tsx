@@ -229,6 +229,9 @@ test('Search keeps the active ride bar and returns to the ride from its center a
     expect(screen.getByRole('button', {name: 'Search', selected: true})).toBeVisible();
     await fireEvent.press(screen.getByTestId('home-active-ride'));
     expect(router.dismissTo).toHaveBeenLastCalledWith('/');
+    mockPath = '/';
+    await app.rerender(tree());
+    expect(screen.queryByTestId('ride-details-toolbar')).toBeNull();
     await app.unmount();
   } finally {
     mockPath = '/';

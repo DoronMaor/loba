@@ -1,7 +1,7 @@
 import { message, useLanguage } from '@/i18n/interface-locale';
 import { router, usePathname } from 'expo-router';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import Animated, { Easing, FadeInUp, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, FadeInUp, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { springConfig } from '@/animations/use-morph';
 import type { ReactNode } from 'react';
@@ -154,6 +154,22 @@ export function NavigationHighlight({active, sideWidth, primaryWidth}: {
   </View>;
 }
 
+export function RideDetailsChevron({ visible, expanded }: { visible: boolean; expanded: boolean }) {
+  const reduced = useReducedMotion();
+  const opacity = useSharedValue(visible ? 1 : 0);
+  useEffect(() => {
+    const target = visible ? 1 : 0;
+    opacity.value = reduced === false ? withTiming(target, { duration: 220 }) : target;
+  }, [opacity, reduced, visible]);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  return <Animated.View pointerEvents="none" style={fade}>
+    <View style={expanded && styles.openChevron}>
+      <Icon name="chevronDown" size={14} color={colors.ink} />
+    </View>
+  </Animated.View>;
+}
+
 function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationProps) {
   useLanguage();
   const insets = useSafeAreaInsets();
@@ -188,6 +204,7 @@ export function MapDestination({ children }: {children: ReactNode}) {
 }
 
 const styles = StyleSheet.create({
+  openChevron: { transform: [{ rotate: '180deg' }] },
   destination: {flex: 1, backgroundColor: colors.bg},
   bar: {direction: 'ltr', position: 'absolute', alignSelf: 'center', borderWidth: barBorder, borderRadius: 34,
     padding: barPadding, gap: buttonGap, flexDirection: 'row', alignItems: 'center', zIndex: 10, boxShadow: `0px 5px 18px ${colors.shadow}`},
