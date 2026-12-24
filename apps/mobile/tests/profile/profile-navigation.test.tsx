@@ -108,7 +108,7 @@ test('privacy stays disabled until initial load and does not report failed opt-i
   read.mockRestore(); write.mockRestore();
 });
 
-test('active ride details and simulation controls open separately on Home', async () => {
+test('active ride shows timing and opens the itinerary from the bottom bar', async () => {
   const { getJourneyPreview } = require('../../src/services/journey/journey');
   const journey = await getJourneyPreview('home', 'recommended');
   mockRide = { status: 'active', source: 'simulated', journey, currentStepIndex: 0,
@@ -119,13 +119,12 @@ test('active ride details and simulation controls open separately on Home', asyn
     expect(screen.getByTestId('journey-itinerary')).toBeVisible();
     await fireEvent.press(screen.getByTestId('ride-itinerary-backdrop'));
     expect(screen.queryByTestId('journey-itinerary')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', {name: 'Ride details'}));
     expect(screen.getByTestId('ride-details-toolbar')).toBeVisible();
     expect(screen.getByText('Planned arrival')).toBeVisible();
     expect(screen.queryByTestId('ride-sim-controls')).toBeNull();
     await fireEvent.press(screen.getByRole('button', {name: 'Simulation controls'}));
     expect(screen.getByTestId('ride-sim-controls')).toBeVisible();
-    expect(screen.queryByTestId('ride-details-toolbar')).toBeNull();
+    expect(screen.queryByTestId('journey-itinerary')).toBeNull();
   } finally {
     mockRide = { status: 'idle' };
   }
@@ -235,7 +234,7 @@ test('Search keeps the active ride bar and returns to the ride from its center a
     expect(router.dismissTo).toHaveBeenLastCalledWith('/');
     mockPath = '/';
     await app.rerender(tree());
-    expect(screen.queryByTestId('ride-details-toolbar')).toBeNull();
+    expect(screen.queryByTestId('journey-itinerary')).toBeNull();
     await app.unmount();
   } finally {
     mockPath = '/';

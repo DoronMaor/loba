@@ -5,7 +5,7 @@ import { isRail, transportColors } from '@/services/transit/transport-mode';
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, FadeOutDown, LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { springConfig, useMorph } from '@/animations/use-morph';
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { atlas, colors, radii, spacing, typography } from '@/theme/index';
@@ -20,14 +20,17 @@ import { rideIcon } from '../lib/ride-guidance';
 const itineraryTravel = LinearTransition.duration(220).easing(Easing.out(Easing.cubic));
 const revealItinerary = FadeInDown.duration(220).easing(Easing.out(Easing.cubic))
   .withInitialValues({ opacity: 1, transform: [{ translateY: -24 }] });
+const revealAbove = FadeInUp.duration(300).easing(Easing.out(Easing.cubic))
+  .withInitialValues({ opacity: 0, transform: [{ translateY: 28 }] });
+const retractBelow = FadeOutDown.duration(200).easing(Easing.inOut(Easing.cubic));
 const hideItinerary = FadeOut.duration(160);
 const highlightStep = FadeIn.duration(150).easing(Easing.out(Easing.cubic)).withInitialValues({ opacity: 0.65 });
 
-export function JourneyPlan({ steps, currentStepIndex, preview = false, collapseKey, onExpandedChange, returnKey, recenterKey, onBrowse, remainingMinutes, scheduledArrival, acknowledgedUpdate, onHeight, busLine }: {
+export function JourneyPlan({ steps, currentStepIndex, preview = false, expanded: controlledExpanded, onExpandedChange, returnKey, recenterKey, onBrowse, remainingMinutes, scheduledArrival, acknowledgedUpdate, onHeight, busLine }: {
   steps: JourneyStep[];
   currentStepIndex: number;
   preview?: boolean;
-  collapseKey?: number;
+  expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   recenterKey?: number;
   returnKey?: number;
@@ -38,10 +41,9 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, collapse
   onHeight?: (height: number) => void;
   busLine?: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  useLayoutEffect(() => setExpanded(false), [collapseKey]);
-  useLayoutEffect(() => { onExpandedChange?.(expanded); }, [expanded, onExpandedChange]);
-
+  const [inlineExpanded, setInlineExpanded] = useState(false);
+  const expanded = controlledExpanded ?? inlineExpanded;
+  const setExpanded = onExpandedChange ?? setInlineExpanded;
   const [pageWidth, setPageWidth] = useState(0);
   const [index, setIndex] = useState(currentStepIndex);
   const visibleIndex = useRef(currentStepIndex);
@@ -53,13 +55,14 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, collapse
   const viewportHeight = useRef(0);
   const rowCenters = useRef<number[]>([]);
   const itineraryOffset = useRef<{ index: number; y: number } | undefined>(undefined);
+  const itineraryFocusIndex = controlledExpanded === undefined ? index : currentStepIndex;
   const centerSelection = useCallback(() => {
-    const center = rowCenters.current[index];
+    const center = rowCenters.current[itineraryFocusIndex];
     if (center === undefined || !viewportHeight.current) return;
-    const saved = itineraryOffset.current;
-    const y = saved?.index === index ? saved.y : Math.max(0, center - viewportHeight.current / 2);
+    const saved = controlledExpanded === undefined ? itineraryOffset.current : undefined;
+    const y = saved?.index === itineraryFocusIndex ? saved.y : Math.max(0, center - viewportHeight.current / 2);
     itinerary.current?.scrollTo({ y, animated: false });
-  }, [index]);
+  }, [controlledExpanded, itineraryFocusIndex]);
 
   useLayoutEffect(() => {
     if (expanded) centerSelection();
@@ -145,15 +148,15 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, collapse
           onLayout={({ nativeEvent }) => {
             const { y, height } = nativeEvent.layout;
             rowCenters.current[entryIndex] = y + height / 2;
-            if (entryIndex === index) centerSelection();
+            if (entryIndex === itineraryFocusIndex) centerSelection();
           }}
-          accessibilityState={{ selected: entryIndex === index }}
+          accessibilityState={{ selected: entryIndex === itineraryFocusIndex }}
           onPress={() => {
             if (entryIndex === index) onBrowse?.(entryIndex);
             else showPage(entryIndex);
             setExpanded(false);
           }}
-          style={[styles.itineraryRow, entryIndex === index && styles.itinerarySelected]}
+          style={[styles.itineraryRow, entryIndex === itineraryFocusIndex && styles.itinerarySelected]}
         >
           <View style={styles.track}>
             {entryIndex > 0 && <View style={[styles.before, connector(steps[entryIndex - 1], entry)]} />}
@@ -170,9 +173,15 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, collapse
     </ScrollView>
   );
 
+  const itineraryPanel = expanded && <Animated.View style={[styles.itinerary, !preview && styles.compactItinerary, controlledExpanded !== undefined && styles.floatingItinerary]}
+          entering={morph.entering ? (controlledExpanded === undefined ? revealItinerary : revealAbove) : undefined} exiting={morph.exiting ? (controlledExpanded === undefined ? hideItinerary : retractBelow) : undefined}>
+          {renderItinerary()}
+        </Animated.View>;
+
   if (!step) return null;
   return (
     <View style={styles.plan}>
+      {controlledExpanded !== undefined && itineraryPanel}
       <View testID="journey-step-panel" style={styles.panel}
         onLayout={({ nativeEvent }) => onHeight?.(nativeEvent.layout.height)}>
         <View testID="journey-pager-viewport" style={styles.viewport}
@@ -246,17 +255,14 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, collapse
           </FeedbackPressable>
         </View>
       </View>
-      <Animated.View style={styles.disclosurePanel} layout={reduceMotion === false ? itineraryTravel : undefined}>
-        {expanded && <Animated.View style={[styles.itinerary, !preview && styles.compactItinerary]}
-          entering={morph.entering ? revealItinerary : undefined} exiting={morph.exiting ? hideItinerary : undefined}>
-          {renderItinerary()}
-        </Animated.View>}
+      {controlledExpanded === undefined && <Animated.View style={styles.disclosurePanel} layout={reduceMotion === false ? itineraryTravel : undefined}>
+        {itineraryPanel}
         <Animated.View layout={reduceMotion === false ? itineraryTravel : undefined}>
           <FeedbackPressable
             accessibilityRole="button" accessibilityState={{ expanded }}
             accessibilityLabel={disclosureLabel}
             accessibilityHint={expanded ? t('Collapses the itinerary', 'כיווץ המסלול') : t('Expands the itinerary', 'הרחבת המסלול')}
-            onPress={() => setExpanded(value => !value)}
+            onPress={() => setExpanded(!expanded)}
             style={styles.disclosure}
           >
             <View pointerEvents="none" style={styles.disclosureFill} />
@@ -265,7 +271,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, collapse
             </Animated.View>
           </FeedbackPressable>
         </Animated.View>
-      </Animated.View>
+      </Animated.View>}
     </View>
   );
 
@@ -312,6 +318,8 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.35 },
   itinerary: { flexShrink: 1, backgroundColor: atlas.paper },
   compactItinerary: { maxHeight: 190 },
+  floatingItinerary: { borderRadius: radii.lg, borderWidth: 1, borderColor: atlas.rule,
+    overflow: 'hidden', marginBottom: spacing.xs, boxShadow: `0px 8px 24px ${colors.shadow}` },
   itineraryContent: { padding: spacing.sm },
   itineraryHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm, margin: spacing.xs },
   itineraryHeading: { ...typography.cardTitle },

@@ -15,6 +15,7 @@ export const FadeIn = transition();
 export const FadeInUp = transition();
 export const FadeInDown = transition();
 export const FadeOut = transition();
+export const FadeOutDown = transition();
 export const LinearTransition = transition();
 export const useSharedValue = (value: number) => ({ value });
 export const useAnimatedStyle = (style: () => object) => style();

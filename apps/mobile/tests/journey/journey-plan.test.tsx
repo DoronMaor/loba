@@ -140,3 +140,24 @@ test('the last live step still offers the itinerary disclosure', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Itinerary', expanded: false }));
   expect(screen.getByRole('header', { name: 'Itinerary' })).toBeVisible();
 });
+
+test('the bottom itinerary centers the live step after browsing another step', async () => {
+  const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+  const plan = (expanded: boolean) => <JourneyPlan steps={steps} currentStepIndex={2} expanded={expanded} />;
+  const { rerender } = await render(plan(false));
+  const layout = (id: string, height: number, y = 0) => fireEvent(screen.getByTestId(id), 'layout', {
+    nativeEvent: { layout: { width: 360, height, y } },
+  });
+  await layout('journey-pager-viewport', 83);
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo');
+  try {
+    await rerender(plan(true));
+    await layout('journey-itinerary', 180);
+    await layout('journey-row-3', 60, 280);
+    await layout('journey-row-2', 60, 200);
+    expect(scroll).toHaveBeenLastCalledWith({ y: 140, animated: false });
+  } finally {
+    scroll.mockRestore();
+  }
+});
