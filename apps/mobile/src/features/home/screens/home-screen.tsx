@@ -391,11 +391,13 @@ export function HomeScreen() {
           </View>
         )}
         {!selectedStop && (
-          <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { direction: 'ltr', end: 16 + insets.right, bottom: hasActiveRide ? mapBottom - 38 : bottom + (bottomBarHeight || 68) + 18 }]}>
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? message('backToCurrentStep') : hasActiveRide ? message('showWholeRoute') : location ? message('centerOnYourLocation') : locationStatus === 'denied' ? message('enableLocation') : message('centerMap')} accessibilityHint={!location && !hasActiveRide ? (locationStatus === 'denied' ? message('manageLocationAccessForLoba') : message('tryGettingYourCurrentLocationAgain')) : undefined} onPress={recenter} style={[styles.round, glass, browsing && styles.follow]}>
-              <Icon name="locate" size={22} color={browsing ? colors.white : labelColor} />
-            </FeedbackPressable>
-          </Animated.View>
+          <View pointerEvents="box-none" style={styles.fixedMapControls}>
+            <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.recenter, { end: 16 + insets.right, bottom: hasActiveRide ? mapBottom - 38 : bottom + (bottomBarHeight || 68) + 18 }]}>
+              <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? message('backToCurrentStep') : hasActiveRide ? message('showWholeRoute') : location ? message('centerOnYourLocation') : locationStatus === 'denied' ? message('enableLocation') : message('centerMap')} accessibilityHint={!location && !hasActiveRide ? (locationStatus === 'denied' ? message('manageLocationAccessForLoba') : message('tryGettingYourCurrentLocationAgain')) : undefined} onPress={recenter} style={[styles.round, glass, browsing && styles.follow]}>
+                <Icon name="locate" size={22} color={browsing ? colors.white : labelColor} />
+              </FeedbackPressable>
+            </Animated.View>
+          </View>
         )}
         {selectedStop && bottomBarHeight > 0 && (
           <StopPreview
@@ -492,6 +494,7 @@ const styles = StyleSheet.create({
   warningDot: { backgroundColor: colors.warning },
   feedText: { flexShrink: 1, fontSize: typeSize.hint, fontWeight: typeWeight.semibold, color: colors.ink },
   follow: { backgroundColor: colors.ink },
+  fixedMapControls: { ...StyleSheet.absoluteFill, direction: 'ltr' },
   recenter: { position: 'absolute' },
   bottomBar: { direction: 'ltr', position: 'absolute', alignSelf: 'center', width: '100%', borderWidth: 1, borderRadius: 34, padding: 5, gap: 4,
     flexDirection: 'row', alignItems: 'center', boxShadow: `0px 5px 18px ${colors.shadow}` },
