@@ -18,8 +18,8 @@ jest.mock('@gorhom/bottom-sheet', () => {
   // Native BottomSheetContent switches React element type on this prop; React
   // consequently unmounts the entire planner when the gesture policy changes.
   const Drag = ({children}: any) => R.createElement(RN.View, null, children);
-  return {__esModule:true, default: ({children, index, enableContentPanningGesture, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture = true, topInset, handleStyle}: any) =>
-    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture, topInset, handleStyle}, children)),
+  return {__esModule:true, default: ({children, index, enableContentPanningGesture, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture = true, topInset, handleComponent: Handle}: any) =>
+    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture, topInset}, Handle && R.createElement(Handle), children)),
     BottomSheetScrollView: RN.ScrollView, BottomSheetTextInput: RN.TextInput,
     BottomSheetBackdrop: RN.View, useBottomSheetTimingConfigs: () => ({})};
 });
@@ -72,7 +72,12 @@ test('native snap notifications stay in sync without remounting New Ride', async
   await render(<QueryClientProvider client={client}><NewRideSheet height={850} onDismiss={onDismiss} /></QueryClientProvider>);
   const sheet = (index:number) => screen.getByTestId('sheet-'+index);
   expect(sheet(0).props.topInset).toBe(32);
-  expect(sheet(0).props.handleStyle.minHeight).toBeGreaterThanOrEqual(44);
+  const grabber = screen.getByRole('button', {name: 'Expand sheet'});
+  expect(grabber).toHaveStyle({minHeight: 48});
+  await fireEvent.press(grabber);
+  expect(sheet(1)).toBeVisible();
+  await fireEvent(screen.getByRole('button', {name: 'Make sheet smaller'}), 'accessibilityAction', {nativeEvent: {actionName: 'decrement'}});
+  expect(sheet(0)).toBeVisible();
   expect(sheet(0).props.enableHandlePanningGesture).toBe(true);
   expect(sheet(0).props.enablePanDownToClose).toBe(true);
   const toggle = () => screen.getByRole('switch',{name:'Private ride from transit'});

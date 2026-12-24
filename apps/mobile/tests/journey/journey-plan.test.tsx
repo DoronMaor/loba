@@ -33,7 +33,11 @@ test('swiping previews a step and the banner expands into a selectable itinerary
   await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
   await fireEvent(screen.getByTestId('journey-pager'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 360, y: 0 } } });
   expect(onBrowse).toHaveBeenLastCalledWith(1);
-  await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
+  const disclosure = screen.getByRole('button', { name: 'Itinerary', expanded: false });
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  expect(onBrowse).toHaveBeenLastCalledWith(2);
+  expect(screen.getByRole('button', { name: 'Itinerary' })).toBeVisible();
+  await fireEvent.press(disclosure);
   expect(screen.getByRole('header', {name: 'Itinerary'})).toBeVisible();
   await fireEvent.press(screen.getByText('Now'));
   expect(onBrowse).toHaveBeenLastCalledWith(0);
@@ -70,7 +74,7 @@ test('the itinerary centers the preview using measured row and viewport heights'
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo');
   try {
-    await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Itinerary' }));
     await layout('journey-row-3', 80, 240);
     await layout('journey-itinerary', 300);
     expect(scroll).toHaveBeenCalledWith({ y: 130, animated: false });
@@ -88,7 +92,7 @@ test('recenter keeps the expanded itinerary and measured banner mounted', async 
   const { rerender } = await render(plan(0));
   await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Itinerary' }));
   const list = screen.getByTestId('journey-itinerary');
   await rerender(plan(1));
   expect(screen.getByTestId('journey-itinerary')).toBe(list);
@@ -128,4 +132,11 @@ test('Hebrew keeps Previous on the left and Next on the right', async () => {
   } finally {
     setLanguage('en');
   }
+});
+
+test('the last live step still offers the itinerary disclosure', async () => {
+  const { steps } = (await getJourneyPreview('home', 'recommended'))!;
+  await render(<JourneyPlan steps={steps} currentStepIndex={steps.length - 1} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Itinerary', expanded: false }));
+  expect(screen.getByRole('header', { name: 'Itinerary' })).toBeVisible();
 });

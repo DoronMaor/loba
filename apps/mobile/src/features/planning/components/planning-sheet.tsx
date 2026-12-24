@@ -1,3 +1,4 @@
+import { atlasCopy as t } from '@/i18n/interface-locale';
 import { atlas } from '@/theme/index';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,14 +13,23 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, contentPann
   const backAction = useRef<(() => boolean) | null>(null);
   const [expanded, setExpanded] = useState(false);
   const snapPoints = useMemo(() => [restingSheetHeight(height), '100%'], [height]);
+  const renderHandle = useCallback(() => (
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+      accessibilityLabel={expanded ? t('Make sheet smaller', 'הקטנת החלונית') : t('Expand sheet', 'הרחבת החלונית')}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={({ nativeEvent }) => setExpanded(nativeEvent.actionName === 'increment')}
+      onPress={() => setExpanded(value => !value)} style={styles.dragHandle}>
+      <View style={styles.grabber} />
+    </Pressable>
+  ), [expanded]);
   const dismiss = useCallback(() => sheet.current?.close(), []);
   const handleBack = useCallback(() => {
     if (!backAction.current?.()) {
-      if (handleOnlyDrag && expanded) setExpanded(false);
+      if (expanded) setExpanded(false);
       else dismiss();
     }
     return true;
-  }, [dismiss, expanded, handleOnlyDrag]);
+  }, [dismiss, expanded]);
   const renderBackdrop = useCallback((props: BottomSheetBackdropProps) => (
     <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.22} accessible={false}>
       <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={dismissLabel} />
@@ -46,9 +56,9 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, contentPann
         index={open ? (expanded ? 1 : 0) : -1}
         snapPoints={snapPoints}
         // Leave the handle below the Android status bar/cutout at the full snap.
-        topInset={handleOnlyDrag ? top : 0}
-        handleStyle={handleOnlyDrag ? styles.dragHandle : undefined}
-        onChange={handleOnlyDrag ? index => { if (index >= 0) setExpanded(index === 1); } : undefined}
+        topInset={top}
+        handleComponent={renderHandle}
+        onChange={index => { if (index >= 0) setExpanded(index === 1); }}
         enableDynamicSizing={false}
         enablePanDownToClose
         // Changing this prop remounts BottomSheetContent's entire child tree.
@@ -69,7 +79,8 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, contentPann
 }
 
 const styles = StyleSheet.create({
-  dragHandle: { minHeight: 48, justifyContent: 'center' },
+  dragHandle: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  grabber: { width: 32, height: 4, borderRadius: 2, backgroundColor: atlas.muted },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 6 },
   background: { backgroundColor: atlas.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
 });

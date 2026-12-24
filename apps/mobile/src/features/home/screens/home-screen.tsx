@@ -64,6 +64,8 @@ export function HomeScreen() {
   const { newRide } = useLocalSearchParams<{newRide?: string}>();
   const [rideSheetUsed, setRideSheetUsed] = useState(false);
   const [rideSheetOpen, setRideSheetOpen] = useState(false);
+  const [itineraryCollapseKey, setItineraryCollapseKey] = useState(0);
+  const [itineraryExpanded, setItineraryExpanded] = useState(false);
   const [rideDetailsHeight, setRideDetailsHeight] = useState(0);
   const [rideDetailsOpen, setRideDetailsOpen] = useState(false);
   const [simToolsOpen, setSimToolsOpen] = useState(false);
@@ -202,7 +204,7 @@ export function HomeScreen() {
       setSelectedStopId(undefined);
       setFiltersOpen(false);
     }
-    if (!hasActiveRide) { setRideDetailsOpen(false); setExploringRide(false); setSimToolsOpen(false); }
+    if (!hasActiveRide) { setItineraryExpanded(false); setRideDetailsOpen(false); setExploringRide(false); setSimToolsOpen(false); }
     if (!hasActiveRide || alert) setPreview(undefined);
   }, [hasActiveRide, arrival, closeRideSheet, alert]);
 
@@ -309,9 +311,15 @@ export function HomeScreen() {
           </View>
         )}
 
+        {journey && itineraryExpanded && !showSplash && (
+          <Pressable testID="ride-itinerary-backdrop" accessible={false} importantForAccessibility="no"
+            style={styles.itineraryBackdrop} onPress={() => setItineraryCollapseKey(key => key + 1)} />
+        )}
         {journey && guidance && !showSplash && (
           <Animated.View entering={morph.entering} exiting={morph.exiting} style={[styles.activeRideBannerWrap, { top, maxHeight: height - top - mapBottom - 12, start: 16 + startInset, end: 16 + endInset }]}>
             <JourneyPlan
+              collapseKey={itineraryCollapseKey}
+              onExpandedChange={setItineraryExpanded}
               recenterKey={recenterKey}
               steps={journey.steps}
               currentStepIndex={activeJourney.currentStepIndex}
@@ -546,6 +554,7 @@ const styles = StyleSheet.create({
   stopSelected: { backgroundColor: colors.accentSoft, borderRadius: 15, boxShadow: `0px 0px 0px 4px ${colors.halo}` },
   attribution: { position: 'absolute', maxWidth: '95%', flexWrap: 'wrap', flexDirection: 'row', gap: 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.glassSurface, opacity: 0.78 },
   credit: { color: colors.dark, fontSize: typeSize.micro, fontWeight: typeWeight.medium },
+  itineraryBackdrop: { ...StyleSheet.absoluteFill, zIndex: 3 },
   activeRideBannerWrap: { position: 'absolute', zIndex: 4 },
   alertWrap: { ...StyleSheet.absoluteFill, zIndex: 5 },
   rideTools: { position: 'absolute', alignSelf: 'center', width: '92%', maxWidth: 420, zIndex: 6 },

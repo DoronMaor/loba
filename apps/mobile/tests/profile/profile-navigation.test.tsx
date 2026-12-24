@@ -115,6 +115,10 @@ test('active ride details and simulation controls open separately on Home', asyn
     remainingMinutes: 18, feedStatus: 'simulated' };
   try {
     await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+    await fireEvent.press(screen.getByRole('button', {name: 'Itinerary'}));
+    expect(screen.getByTestId('journey-itinerary')).toBeVisible();
+    await fireEvent.press(screen.getByTestId('ride-itinerary-backdrop'));
+    expect(screen.queryByTestId('journey-itinerary')).toBeNull();
     await fireEvent.press(screen.getByRole('button', {name: 'Ride details'}));
     expect(screen.getByTestId('ride-details-toolbar')).toBeVisible();
     expect(screen.getByText('Planned arrival')).toBeVisible();
