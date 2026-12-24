@@ -107,52 +107,56 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
   if (!step) return null;
   return (
     <View style={styles.plan}>
-      <View testID="journey-step-panel" style={styles.panel} onLayout={({ nativeEvent }) => {
-        const width = nativeEvent.layout.width;
-        onHeight?.(nativeEvent.layout.height);
-        if (width !== pageWidth) {
-          setPageWidth(width);
-        }
-      }}>
-        {pageWidth > 0 && (
-          <ScrollView
-            testID="journey-pager"
-            key={pageWidth}
-            ref={pager}
-            horizontal
-            onContentSizeChange={() => pager.current?.scrollTo({ x: visibleIndex.current * pageWidth, animated: false })}
-            pagingEnabled
-            style={styles.pager}
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={({ nativeEvent }) => {
-              const offset = Math.abs(nativeEvent.contentOffset.x);
-              updateIndex(Math.max(0, Math.min(steps.length - 1, Math.round(offset / pageWidth))));
-            }}
-          >
-            {steps.map((entry, entryIndex) => (
-              <FeedbackPressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded }}
-                accessibilityLabel={`${foldStepLabel(entry,busLine)}. ${expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}`}
-                onPress={() => setExpanded(!expanded)} style={[styles.step, { direction: interfaceDirection(), width: pageWidth }]}
-                accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
-                <View style={[styles.badge, { backgroundColor: tone(entry) }]}>
-                  <Icon name={entry.kind === 'transfer' ? 'swap' : rideIcon(entry)} size={18} color={colors.white} />
-                  {entry.line && <Text style={styles.line}>{entry.kind === 'bus' ? busLine ?? entry.line : entry.line}</Text>}
-                </View>
-                <View style={styles.stepCopy}>
-                  <AnimatedAppText
-                    key={!preview && entryIndex === currentStepIndex ? 'active:' + entry.action : 'step'}
-                    entering={!preview && entryIndex === currentStepIndex && morph.entering ? highlightStep : undefined}
-                    style={[styles.stepTitle, entry.action === 'Get off next' && styles.exitTitle]}>
-                    {foldStepLabel(entry, busLine)}
-                  </AnimatedAppText>
-                </View>
-                {entryIndex === currentStepIndex && remainingMinutes !== undefined
-                  ? <Text style={styles.time}>{t(`${remainingMinutes} min planned`, `${remainingMinutes} דק׳ לפי התכנון`)}</Text>
-                  : entry.minutes > 0 && <Text style={styles.time}>{t(`${entry.minutes} min`, `${entry.minutes} דק׳`)}</Text>}
-              </FeedbackPressable>
-            ))}
-          </ScrollView>
-        )}
+      <View testID="journey-step-panel" style={styles.panel}
+        onLayout={({ nativeEvent }) => onHeight?.(nativeEvent.layout.height)}>
+        <View testID="journey-pager-viewport" style={styles.viewport}
+          onLayout={({ nativeEvent }) => setPageWidth(nativeEvent.layout.width)}>
+          {pageWidth > 0 && (
+            <ScrollView
+              testID="journey-pager"
+              key={pageWidth}
+              ref={pager}
+              horizontal
+              onContentSizeChange={() => pager.current?.scrollTo({ x: visibleIndex.current * pageWidth, animated: false })}
+              snapToInterval={pageWidth}
+              decelerationRate="fast"
+              disableIntervalMomentum
+              bounces={false}
+              overScrollMode="never"
+              contentInsetAdjustmentBehavior="never"
+              automaticallyAdjustContentInsets={false}
+              style={styles.pager}
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={({ nativeEvent }) => {
+                const offset = Math.abs(nativeEvent.contentOffset.x);
+                updateIndex(Math.max(0, Math.min(steps.length - 1, Math.round(offset / pageWidth))));
+              }}
+            >
+              {steps.map((entry, entryIndex) => (
+                <FeedbackPressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded }}
+                  accessibilityLabel={`${foldStepLabel(entry,busLine)}. ${expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}`}
+                  onPress={() => setExpanded(!expanded)} style={[styles.step, { direction: interfaceDirection(), width: pageWidth }]}
+                  accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
+                  <View style={[styles.badge, { backgroundColor: tone(entry) }]}>
+                    <Icon name={entry.kind === 'transfer' ? 'swap' : rideIcon(entry)} size={18} color={colors.white} />
+                    {entry.line && <Text style={styles.line}>{entry.kind === 'bus' ? busLine ?? entry.line : entry.line}</Text>}
+                  </View>
+                  <View style={styles.stepCopy}>
+                    <AnimatedAppText
+                      key={!preview && entryIndex === currentStepIndex ? 'active:' + entry.action : 'step'}
+                      entering={!preview && entryIndex === currentStepIndex && morph.entering ? highlightStep : undefined}
+                      style={[styles.stepTitle, entry.action === 'Get off next' && styles.exitTitle]}>
+                      {foldStepLabel(entry, busLine)}
+                    </AnimatedAppText>
+                  </View>
+                  {entryIndex === currentStepIndex && remainingMinutes !== undefined
+                    ? <Text style={styles.time}>{t(`${remainingMinutes} min planned`, `${remainingMinutes} דק׳ לפי התכנון`)}</Text>
+                    : entry.minutes > 0 && <Text style={styles.time}>{t(`${entry.minutes} min`, `${entry.minutes} דק׳`)}</Text>}
+                </FeedbackPressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
         <View style={styles.navigation}>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Previous','הקודם')} disabled={index === 0 || !pageWidth}
             onPress={() => showPage(index - 1)} style={styles.control}>
@@ -252,6 +256,7 @@ function connector(from: JourneyStep, to: JourneyStep) {
 const styles = StyleSheet.create({
   plan: { gap: 6, flexShrink: 1 },
   panel: { backgroundColor: colors.glassSurface, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: atlas.radius, overflow: 'hidden', boxShadow: `0px 5px 16px ${colors.shadow}` },
+  viewport: { alignSelf: 'stretch', direction: 'ltr' },
   pager: { direction: 'ltr', flexGrow: 0 },
   step: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 9, minHeight: atlas.touch, gap: 8 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 7, minHeight: 29 },

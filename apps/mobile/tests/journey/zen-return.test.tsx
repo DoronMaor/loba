@@ -20,34 +20,34 @@ const infoAlert = {
   color: '#d97706',
 };
 
-test('service alert starts as a circular notification, expands on press, and supports collapsing or dismissing', async () => {
+test('service alert starts as a compact update button, expands on press, and supports dismissal from outside or X', async () => {
   const onAcknowledge = jest.fn();
   await render(<FoldRideAlert alert={infoAlert} onAcknowledge={onAcknowledge} />);
-  expect(screen.getByTestId('ride-alert-circle')).toBeVisible();
+  expect(screen.getByTestId('ride-alert-trigger')).toBeVisible();
   expect(screen.queryByTestId('ride-alert-card')).toBeNull();
 
-  await fireEvent.press(screen.getByTestId('ride-alert-circle'));
+  await fireEvent.press(screen.getByTestId('ride-alert-trigger'));
   expect(screen.getByTestId('ride-alert-card')).toBeVisible();
   expect(screen.getByText('Platform change')).toBeVisible();
   expect(screen.getByText('Follow signs to platform 3.')).toBeVisible();
 
-  await fireEvent.press(screen.getByLabelText('Collapse alert'));
-  expect(screen.getByTestId('ride-alert-circle')).toBeVisible();
-  expect(onAcknowledge).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('ride-alert-backdrop'));
+  expect(screen.getByTestId('ride-alert-trigger')).toBeVisible();
+  expect(onAcknowledge).toHaveBeenNthCalledWith(1, false);
 
-  await fireEvent.press(screen.getByTestId('ride-alert-circle'));
-  await fireEvent.press(screen.getByText('Dismiss'));
-  expect(onAcknowledge).toHaveBeenCalledWith(false);
+  await fireEvent.press(screen.getByTestId('ride-alert-trigger'));
+  await fireEvent.press(screen.getByLabelText('Close alert'));
+  expect(onAcknowledge).toHaveBeenNthCalledWith(2, false);
 });
 
 test('expanded reroute alert lets the rider apply the suggested line or keep the original route', async () => {
   const onAcknowledge = jest.fn();
   await render(<FoldRideAlert alert={rerouteAlert} onAcknowledge={onAcknowledge} />);
-  await fireEvent.press(screen.getByTestId('ride-alert-circle'));
+  await fireEvent.press(screen.getByTestId('ride-alert-trigger'));
   await fireEvent.press(screen.getByRole('button', { name: /Use line.*404/ }));
   expect(onAcknowledge).toHaveBeenCalledWith(true);
 
-  await fireEvent.press(screen.getByTestId('ride-alert-circle'));
+  await fireEvent.press(screen.getByTestId('ride-alert-trigger'));
   await fireEvent.press(screen.getByText('Keep original route'));
   expect(onAcknowledge).toHaveBeenCalledWith(false);
 });

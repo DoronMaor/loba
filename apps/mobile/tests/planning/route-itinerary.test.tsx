@@ -58,7 +58,7 @@ test('the preview reuses journey navigation and closes back to the itinerary', a
   await render(<RouteItinerary origin="Home" destination="Work" route={routes[0]} />);
   const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
   await press('Expand route map');
-  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360, height: 83 } } });
+  await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360, height: 83 } } });
   await press('Next');
   expect(screen.getByText(/^Preview · 2\//)).toBeVisible();
   await press('All steps');

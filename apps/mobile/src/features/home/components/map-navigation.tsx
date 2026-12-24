@@ -23,6 +23,8 @@ type NavigationProps = {
 
 type HomeRegistry = {
   get: () => NavigationProps | undefined;
+  getRideBar: () => ((destination?: Destination) => ReactNode) | undefined;
+  setRideBar: (render: ((destination?: Destination) => ReactNode) | undefined) => void;
   set: (value: NavigationProps | undefined) => void;
   subscribe: (listener: () => void) => () => void;
 };
@@ -37,9 +39,17 @@ const barEntrance = FadeInUp.duration(240).easing(Easing.out(Easing.cubic))
 
 function FloatingBarOverlay({ registry }: { registry: HomeRegistry }) {
   const path = usePathname();
-  const [home, setHome] = useState<NavigationProps | undefined>(() => registry.get());
-  useEffect(() => registry.subscribe(() => setHome(registry.get())), [registry]);
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    const update = () => refresh(version => version + 1);
+    const unsubscribe = registry.subscribe(update);
+    update();
+    return unsubscribe;
+  }, [registry]);
+  const home = registry.get();
+  const rideBar = registry.getRideBar();
   const active = path === '/profile' ? 'profile' : path === '/search' ? 'search' : undefined;
+  if (rideBar && (path === '/' || active)) return rideBar(active);
   const visible = active !== undefined || (path === '/' && home !== undefined);
   if (!visible) return null;
   return (
@@ -68,9 +78,12 @@ function FloatingBarOverlay({ registry }: { registry: HomeRegistry }) {
 export function FloatingNavigation({ children }: {children: ReactNode}) {
   const [registry] = useState<HomeRegistry>(() => {
     let current: NavigationProps | undefined;
+    let rideBar: ReturnType<HomeRegistry['getRideBar']>;
     const listeners = new Set<() => void>();
     return {
       get: () => current,
+      getRideBar: () => rideBar,
+      setRideBar: render => { rideBar = render; listeners.forEach(listener => listener()); },
       set: value => { current = value; listeners.forEach(listener => listener()); },
       subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     };
@@ -99,21 +112,36 @@ export function HomeNavigation({visible, ...props}: NavigationProps & {visible: 
   return !registry && visible ? <MapNavigation {...props} /> : null;
 }
 
-function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationProps) {
-  useLanguage();
+export function RideNavigation({ render }: { render: NonNullable<ReturnType<HomeRegistry['getRideBar']>> }) {
+  const registry = useContext(RegisterHomeNavigation);
+  useLayoutEffect(() => {
+    if (!registry) return;
+    registry.setRideBar(render);
+    return () => registry.setRideBar(undefined);
+  }, [registry, render]);
+  return registry ? null : render();
+}
+
+export function useNavigationWidths() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const reduced = useReducedMotion();
-  const position = useSharedValue(active === 'search' ? 1 : active === 'profile' ? 0 : 0.5);
   const barWidth = Math.min(420, width - insets.left - insets.right - 32);
   const buttonsWidth = barWidth - 2 * (barBorder + barPadding + buttonGap);
   const sideWidth = Math.max(minimumButtonWidth, buttonsWidth / 3.5);
   const primaryWidth = Math.max(minimumButtonWidth, buttonsWidth - 2 * sideWidth);
+  return {barWidth, sideWidth, primaryWidth};
+}
+
+export function NavigationHighlight({active, sideWidth, primaryWidth}: {
+  active?: Destination; sideWidth: number; primaryWidth: number;
+}) {
+  const reduced = useReducedMotion();
+  const target = active === 'search' ? 1 : active === 'profile' ? 0 : 0.5;
+  const position = useSharedValue(target);
   const centerDistance = sideWidth / 2 + buttonGap + primaryWidth / 2;
   useEffect(() => {
-    const target = active === 'search' ? 1 : active === 'profile' ? 0 : 0.5;
     position.value = reduced === false ? withSpring(target, springConfig) : target;
-  }, [active, position, reduced]);
+  }, [target, position, reduced]);
   const highlight = useAnimatedStyle(() => {
     const progress = position.value;
     const centerWeight = 1 - Math.abs(progress - 0.5) * 2;
@@ -121,6 +149,16 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
     const offset = (progress - 0.5) * 2 * centerDistance;
     return { width, transform: [{translateX: offset}] };
   });
+  return <View pointerEvents="none" style={styles.highlightTrack}>
+    <Animated.View style={[styles.highlight, highlight]} />
+  </View>;
+}
+
+function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationProps) {
+  useLanguage();
+  const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
+  const {barWidth, sideWidth, primaryWidth} = useNavigationWidths();
   function destinationButton(destination: Destination, label: string) {
     return <FeedbackPressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: active === destination}}
       style={[styles.action, {width: sideWidth}]}
@@ -133,9 +171,7 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
       onLayout={({nativeEvent}) => onHeight?.(nativeEvent.layout.height)}
       style={[styles.bar, styles.light, {bottom: Math.max(insets.bottom + 8, 16),
         width: barWidth}]}>
-      <View pointerEvents="none" style={styles.highlightTrack}>
-        <Animated.View style={[styles.highlight, highlight]} />
-      </View>
+      <NavigationHighlight active={active} sideWidth={sideWidth} primaryWidth={primaryWidth} />
       {destinationButton('profile', message('profile'))}
       <FeedbackPressable testID="home-new-ride" accessibilityRole="button" accessibilityLabel={message('newRide')} onPress={onNewRide} style={[styles.primary, {width: primaryWidth}]}>
         <Icon name="plus" size={21} strokeWidth={2.1} color={colors.ink} />

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { atlas, spacing } from '@/theme';
 import { hasHebrew } from '@/theme/typography';
+import { Icon } from '../icons/icon';
 import { AppText } from './app-text';
 import { FeedbackPressable } from './feedback-pressable';
 
@@ -31,14 +32,14 @@ export function AtlasSheet({ children, style, testID }: {
   return <View testID={testID} style={[styles.sheet, style]}>{children}</View>;
 }
 
-/** A field note, not another card. Warning adds shape as well as color. */
 export function AtlasNote({ children, tone = 'neutral' }: {
   children: ReactNode; tone?: 'neutral' | 'warning';
 }) {
   const warning = tone === 'warning';
   return <View style={warning ? styles.warning : undefined}>
+    {warning && <View style={styles.warningIcon}><Icon name="warning" size={18} color={atlas.warning} /></View>}
     {typeof children === 'string' || typeof children === 'number'
-      ? <AppText variant="atlasBody" style={warning && styles.warningText}>{children}</AppText> : children}
+      ? <AppText variant="atlasBody" style={warning && [styles.warningText, { textAlign: interfaceIsRTL() ? 'right' : 'left' }]}>{children}</AppText> : children}
   </View>;
 }
 
@@ -75,9 +76,9 @@ const styles = StyleSheet.create({
   latinKicker: { textTransform: 'uppercase', letterSpacing: 0.8 },
   sheet: { backgroundColor: atlas.paper, paddingHorizontal: atlas.gutter, paddingVertical: spacing.lg, gap: spacing.md },
   rule: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule },
-  warning: { backgroundColor: atlas.warningSurface, borderStartWidth: 3, borderColor: atlas.warningRule,
-    borderRadius: 4, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  warningText: { color: atlas.warning },
+  warning: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  warningIcon: { flexShrink: 0, marginTop: 2 },
+  warningText: { flex: 1, color: atlas.warning },
   fact: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule, paddingVertical: spacing.sm, gap: spacing.xs },
   row: { flexDirection:'row', alignItems:'baseline', justifyContent:'space-between', gap: spacing.md },
   column: { gap: spacing.xs },

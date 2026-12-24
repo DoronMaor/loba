@@ -6,9 +6,13 @@ import { HomeScreen } from '../../src/features/home/screens/home-screen';
 import { PrivacyScreen, ProfileScreen } from '../../src/features/profile/screens/profile-screen';
 import RideHistory from '../../src/app/rides';
 
+import { FloatingNavigation } from '../../src/features/home/components/map-navigation';
+
+let mockPath = '/';
 const mockRefocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn() },
+  usePathname: () => mockPath,
+  router: { dismissTo: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn() },
   useLocalSearchParams: () => ({}),
   useIsFocused: () => true, useFocusEffect: (fn: () => void | (() => void)) => require('react').useEffect(() => {
     mockRefocus.add(fn); const cleanup = fn();
@@ -103,36 +107,23 @@ test('privacy stays disabled until initial load and does not report failed opt-i
   read.mockRestore(); write.mockRestore();
 });
 
-test('opening Active ride leaves the measured, expanded Home panel intact until returning', async () => {
+test('active ride details and simulation controls open separately on Home', async () => {
   const { getJourneyPreview } = require('../../src/services/journey/journey');
   const journey = await getJourneyPreview('home', 'recommended');
-  const setMode = jest.fn();
-  mockRide = { status: 'active', journey, currentStepIndex: 0, remainingMinutes: 18, feedStatus: 'live', setMode };
+  mockRide = { status: 'active', source: 'simulated', journey, currentStepIndex: 0,
+    remainingMinutes: 18, feedStatus: 'simulated' };
   try {
-    const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
-    await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: {layout: {width: 360, height: 96}} });
-    await fireEvent.press(screen.getByRole('button', {name: 'Next'}));
-    await fireEvent.press(screen.getByRole('button', {name: 'All steps'}));
-    const pager = screen.getByTestId('journey-pager');
-    const itinerary = screen.getByText('All steps');
-    jest.mocked(router.push).mockClear();
-    await fireEvent.press(screen.getByTestId('home-active-ride'));
-    await fireEvent.press(screen.getByTestId('home-active-ride'));
-    expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenLastCalledWith('/journey');
-    expect(setMode).toHaveBeenCalledWith('zen');
-    // Navigation hasn't committed yet. No new layout event or empty-width frame is needed.
-    expect(screen.getByTestId('journey-pager')).toBe(pager);
-    expect(screen.getByText('All steps')).toBe(itinerary);
-    await act(async () => { mockRefocus.forEach(fn => fn()); });
-    expect(screen.getByTestId('journey-pager')).toBe(pager);
-    expect(screen.queryByText('All steps')).toBeNull();
-    expect(screen.getByText('Now · 1/' + journey.steps.length)).toBeVisible();
+    await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+    await fireEvent.press(screen.getByRole('button', {name: 'Ride details'}));
+    expect(screen.getByTestId('ride-details-toolbar')).toBeVisible();
+    expect(screen.getByText('Planned arrival')).toBeVisible();
+    expect(screen.queryByTestId('ride-sim-controls')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', {name: 'Simulation controls'}));
+    expect(screen.getByTestId('ride-sim-controls')).toBeVisible();
+    expect(screen.queryByTestId('ride-details-toolbar')).toBeNull();
+  } finally {
     mockRide = { status: 'idle' };
-    await home.rerender(<HomeScreen />);
-    expect(screen.queryByTestId('journey-step-panel')).toBeNull();
-    await home.unmount();
-  } finally { mockRide = { status: 'idle' }; }
+  }
 });
 
 test('New Ride pauses the retained Home map and closing restores it with the current fix', async () => {
@@ -218,4 +209,28 @@ test('Profile switches both languages without leaving preferences', async () => 
   await fireEvent.press(screen.getByRole('radio', {name: 'English'}));
   expect(screen.getByText('Preferences')).toBeVisible();
   await app.unmount();
+});
+
+test('Search keeps the active ride bar and returns to the ride from its center action', async () => {
+  const { getJourneyPreview } = require('../../src/services/journey/journey');
+  const journey = await getJourneyPreview('home', 'recommended');
+  mockRide = { status: 'active', journey, currentStepIndex: 0, remainingMinutes: 18, feedStatus: 'live' };
+  const tree = () => <FloatingNavigation><HomeScreen /></FloatingNavigation>;
+  try {
+    const app = await render(tree(), {wrapper: ApiQueryProvider});
+    await fireEvent.press(screen.getByRole('button', {name: 'Search'}));
+    expect(router.push).toHaveBeenLastCalledWith('/search');
+    mockPath = '/search';
+    await app.rerender(tree());
+    expect(screen.getByTestId('home-active-ride')).toBeVisible();
+    expect(screen.getByRole('button', {name: 'End ride'})).toBeVisible();
+    expect(screen.queryByTestId('home-new-ride')).toBeNull();
+    expect(screen.getByRole('button', {name: 'Search', selected: true})).toBeVisible();
+    await fireEvent.press(screen.getByTestId('home-active-ride'));
+    expect(router.dismissTo).toHaveBeenLastCalledWith('/');
+    await app.unmount();
+  } finally {
+    mockPath = '/';
+    mockRide = { status: 'idle' };
+  }
 });

@@ -12,7 +12,7 @@ test('the pager starts at the active step, permits browsing, and returns to the 
   const steps = ride!.steps;
   const plan = (index: number, recenterKey = 0) => <JourneyPlan recenterKey={recenterKey} steps={steps} currentStepIndex={index} remainingMinutes={18} />;
   const { rerender } = await render(plan(2));
-  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
   expect(screen.getByText('Now · 3/' + steps.length)).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: 'Previous' }));
   await rerender(plan(3));
@@ -30,7 +30,7 @@ test('swiping previews a step and the banner expands into a selectable itinerary
   const { steps } = (await getJourneyPreview('home', 'recommended'))!;
   const onBrowse = jest.fn();
   await render(<JourneyPlan steps={steps} currentStepIndex={0} onBrowse={onBrowse} />);
-  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
   await fireEvent(screen.getByTestId('journey-pager'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 360, y: 0 } } });
   expect(onBrowse).toHaveBeenLastCalledWith(1);
   await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
@@ -44,7 +44,7 @@ test('Next and Previous ignore old page offsets during a button animation', asyn
   const { steps } = (await getJourneyPreview('home', 'recommended'))!;
   const onBrowse = jest.fn();
   await render(<JourneyPlan steps={steps} currentStepIndex={1} onBrowse={onBrowse} />);
-  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
   const offset = (x: number) => fireEvent(screen.getByTestId('journey-pager'), 'momentumScrollEnd', {
     nativeEvent: { contentOffset: { x, y: 0 } },
   });
@@ -66,6 +66,7 @@ test('the itinerary centers the preview using measured row and viewport heights'
     nativeEvent: { layout: { width: 360, height, y } },
   });
   await layout('journey-step-panel', 83);
+  await layout('journey-pager-viewport', 83);
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo');
   try {
@@ -85,7 +86,7 @@ test('recenter keeps the expanded itinerary and measured banner mounted', async 
   const { steps } = (await getJourneyPreview('home', 'recommended'))!;
   const plan = (key: number) => <JourneyPlan steps={steps} currentStepIndex={1} recenterKey={key} />;
   const { rerender } = await render(plan(0));
-  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
   const list = screen.getByTestId('journey-itinerary');
@@ -99,7 +100,7 @@ test('the exit warning replaces the instruction within the same map card', async
   const { steps } = (await getJourneyPreview('home', 'recommended'))!;
   const index = steps.findIndex(step => step.action === 'Enjoy the ride');
   const { rerender } = await render(<JourneyPlan steps={steps} currentStepIndex={index} />);
-  await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+  await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
   const position = 'Now · ' + (index + 1) + '/' + steps.length;
   expect(screen.getByText(position)).toBeVisible();
   const exiting = steps.map((step, i) => i === index ? exitGuidance(step) : step);
@@ -114,7 +115,7 @@ test('Hebrew keeps Previous on the left and Next on the right', async () => {
     const { steps } = (await getJourneyPreview('home', 'recommended'))!;
     const onBrowse = jest.fn();
     await render(<JourneyPlan steps={steps} currentStepIndex={1} onBrowse={onBrowse} />);
-    await fireEvent(screen.getByTestId('journey-step-panel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
+    await fireEvent(screen.getByTestId('journey-pager-viewport'), 'layout', { nativeEvent: { layout: { width: 360 } } });
     const previous = screen.getByRole('button', { name: 'הקודם' });
     const next = screen.getByRole('button', { name: 'הבא' });
     expect(previous.parent).toHaveStyle({direction: 'ltr', flexDirection: 'row'});
