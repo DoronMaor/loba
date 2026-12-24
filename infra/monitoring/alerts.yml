@@ -1,0 +1,17 @@
+groups:
+  - name: loba-core
+    rules:
+      - alert: LobaAPIDown
+        expr: up{job="loba-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Loba API is unreachable"
+      - alert: LobaPredictionDown
+        expr: up{job="loba-prediction"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loba prediction service is down (routing degrades to schedule/official)"

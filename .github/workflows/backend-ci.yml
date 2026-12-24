@@ -1,0 +1,48 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [feat/backend, main]
+    paths:
+      - 'services/backend/**'
+      - 'services/prediction/**'
+      - 'contracts/openapi/**'
+      - 'compose*.yaml'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'services/backend/**'
+      - 'services/prediction/**'
+      - 'contracts/openapi/**'
+      - 'compose*.yaml'
+      - '.github/workflows/backend-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  go-backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: services/backend/go.sum
+      - run: go mod tidy
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  python-prediction:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/prediction
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run pytest -q

@@ -1,0 +1,4 @@
+agency_id,agency_name,agency_timezone
+dan,Dan,Asia/Jerusalem
+tevel,Tevel Metro,Asia/Jerusalem
+rail,Israel Railways,Asia/Jerusalem

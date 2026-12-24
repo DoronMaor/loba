@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type
+r-51,dan,51,פתח תקווה - תל אביב,3
+r-r1,tevel,R1,הקו האדום,0
+r-re1,rail,RE1,תל אביב סבידור - חיפה (סינתטי),2

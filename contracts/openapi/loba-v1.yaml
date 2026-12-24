@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: Loba Transit API
+  version: 0.1.0
+  description: >
+    Versioned HTTP API for Loba (לא בא). Follows RFC 9457 Problem Details for errors,
+    explicit provenance/freshness metadata, and WGS84 [longitude, latitude] coordinates.
+servers:
+  - url: /api/v1
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, version, time]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  service:
+                    type: string
+                  version:
+                    type: string
+                  time:
+                    type: string
+                    format: date-time
+  /ready:
+    get:
+      summary: Readiness probe
+      operationId: getReady
+      responses:
+        '200':
+          description: Dependencies are ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '503':
+          description: One or more dependencies are degraded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+  /transit/status:
+    get:
+      summary: Transit dataset and live-feed status
+      operationId: getTransitStatus
+      responses:
+        '200':
+          description: Current static dataset and realtime feed status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [staticDataset, realtimeFeeds, checkedAt]
+                properties:
+                  staticDataset:
+                    type: object
+                    required: [status, version]
+                    properties:
+                      status:
+                        type: string
+                        enum: [unloaded, active, stale]
+                      version:
+                        type: [string, 'null']
+                  realtimeFeeds:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        mode:
+                          type: string
+                          enum: [live, simulated]
+                        status:
+                          type: string
+                  checkedAt:
+                    type: string
+                    format: date-time
+components:
+  schemas:
+    ReadinessResponse:
+      type: object
+      required: [status, dependencies]
+      properties:
+        status:
+          type: string
+          enum: [ready, degraded]
+        dependencies:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [ok, unavailable]
+    ProblemDetails:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        requestId:
+          type: string

@@ -1,0 +1,4 @@
+stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type,parent_station
+s-azrieli,20001,עזריאלי / דרך מנחם בגין,32.0741,34.7919,0,
+s-savidor,20002,תל אביב סבידור מרכז,32.0836,34.7982,0,
+s-allenby,20003,אלנבי / יהודה הלוי,32.0642,34.7731,0,

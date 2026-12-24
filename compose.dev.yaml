@@ -1,0 +1,20 @@
+# Local development overrides (bound strictly to 127.0.0.1).
+# Usage: docker compose -f compose.yaml -f compose.dev.yaml up --build
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  nats:
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+
+  prediction:
+    ports:
+      - "127.0.0.1:8090:8090"
