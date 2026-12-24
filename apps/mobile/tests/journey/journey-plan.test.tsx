@@ -34,10 +34,10 @@ test('swiping previews a step and the banner expands into a selectable itinerary
   await fireEvent(screen.getByTestId('journey-pager'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 360, y: 0 } } });
   expect(onBrowse).toHaveBeenLastCalledWith(1);
   await fireEvent.press(screen.getByRole('button', { name: 'All steps' }));
-  expect(screen.getByText('All steps')).toBeVisible();
+  expect(screen.getByRole('header', {name: 'Itinerary'})).toBeVisible();
   await fireEvent.press(screen.getByText('Now'));
   expect(onBrowse).toHaveBeenLastCalledWith(0);
-  expect(screen.queryByText('All steps')).toBeNull();
+  expect(screen.queryByRole('header', {name: 'Itinerary'})).toBeNull();
 });
 
 test('Next and Previous ignore old page offsets during a button animation', async () => {

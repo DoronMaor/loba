@@ -133,9 +133,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
               }}
             >
               {steps.map((entry, entryIndex) => (
-                <FeedbackPressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded }}
-                  accessibilityLabel={`${foldStepLabel(entry,busLine)}. ${expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}`}
-                  onPress={() => setExpanded(!expanded)} style={[styles.step, { direction: interfaceDirection(), width: pageWidth }]}
+                <View key={entry.id} style={[styles.step, { direction: interfaceDirection(), width: pageWidth }]}
                   accessibilityElementsHidden={entryIndex !== index} importantForAccessibility={entryIndex === index ? 'auto' : 'no-hide-descendants'}>
                   <View style={[styles.badge, { backgroundColor: tone(entry) }]}>
                     <Icon name={entry.kind === 'transfer' ? 'swap' : rideIcon(entry)} size={18} color={colors.white} />
@@ -152,7 +150,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
                   {entryIndex === currentStepIndex && remainingMinutes !== undefined
                     ? <Text style={styles.time}>{t(`${remainingMinutes} min planned`, `${remainingMinutes} דק׳ לפי התכנון`)}</Text>
                     : entry.minutes > 0 && <Text style={styles.time}>{t(`${entry.minutes} min`, `${entry.minutes} דק׳`)}</Text>}
-                </FeedbackPressable>
+                </View>
               ))}
             </ScrollView>
           )}
@@ -163,17 +161,21 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
             <Text style={[styles.arrow, index === 0 && styles.disabled]}>{'\u200e‹'}</Text>
           </FeedbackPressable>
           <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? t('Collapse itinerary','כיווץ המסלול') : t('All steps','כל השלבים')}
+            accessibilityHint={t(`Step ${index + 1} of ${steps.length}`, `שלב ${index + 1} מתוך ${steps.length}`)}
             accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.progress}>
-            {steps.map((entry, position) => (
-              <View key={entry.id} style={[styles.segment, position < currentStepIndex && styles.done, position === index && styles.focus]}>
-                {!preview && position === currentStepIndex && (
-                  <Animated.View entering={morph.entering ? highlightStep : undefined} style={styles.activeSegment} />
-                )}
-              </View>
-            ))}
-            <Text accessibilityLiveRegion="polite" style={styles.meta}>
+            <View style={styles.segments} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {steps.map((entry, position) => (
+                <View key={entry.id} style={[styles.segment, position < currentStepIndex && styles.done, position === index && styles.focus]}>
+                  {!preview && position === currentStepIndex && (
+                    <Animated.View entering={morph.entering ? highlightStep : undefined} style={styles.activeSegment} />
+                  )}
+                </View>
+              ))}
+            </View>
+            <Text style={styles.meta}>
               {preview ? t('Preview · ','תצוגה · ') : index === currentStepIndex ? t('Now · ','כעת · ') : index < currentStepIndex ? t('Past · ','קודם · ') : t('Next · ','הבא · ')}{index + 1}/{steps.length}
             </Text>
+            <Text style={styles.controlText}>{expanded ? t('Hide steps', 'הסתרת שלבים') : t('All steps', 'כל השלבים')}</Text>
             <Animated.View accessible={false} style={chevronStyle}>
               <Icon name="chevronDown" size={18} color={atlas.ink} />
             </Animated.View>
@@ -201,7 +203,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, returnKe
           onContentSizeChange={centerSelection}
         >
           <View style={styles.itineraryHeader}>
-            <Text accessibilityRole="header" style={styles.itineraryHeading}>{t('All steps','כל השלבים')}</Text>
+            <Text accessibilityRole="header" style={styles.itineraryHeading}>{t('Itinerary','מסלול הנסיעה')}</Text>
             {scheduledArrival && (
               <Text style={styles.etaText}>{t('Arrival ', 'הגעה ')}{iso(scheduledArrival)}</Text>
             )}
@@ -268,7 +270,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: typeSize.hint, color: atlas.muted, marginStart: 6, fontVariant: ['tabular-nums'] },
   description: { ...typography.description, fontSize: typeSize.label },
   navigation: { direction: 'ltr', flexDirection: 'row', alignItems: 'center' },
-  progress: { flex: 1, minHeight: atlas.touch, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  progress: { flex: 1, flexWrap: 'wrap', minHeight: atlas.touch, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  segments: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', gap: 3 },
   segment: { flex: 1, height: 4, borderRadius: 3, backgroundColor: atlas.rule },
   done: { backgroundColor: atlas.muted },
   focus: { backgroundColor: atlas.ink, height: 6, flex: 1.5 },

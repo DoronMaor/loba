@@ -25,7 +25,7 @@ export function FoldRideAlert({ alert, onAcknowledge, position }: {
 
   function closeAlert() {
     setExpanded(false);
-    onAcknowledge(false);
+    if (!alert.rerouteLine) onAcknowledge(false);
   }
 
   return (
@@ -48,7 +48,7 @@ export function FoldRideAlert({ alert, onAcknowledge, position }: {
               style={[styles.trigger, { direction }]}
             >
               <Icon name="bell" size={22} color={colors.white} />
-              <AppText variant="atlasFact" style={[styles.triggerText, textAlignment]}>{t('View update', 'הצגת עדכון')}</AppText>
+              <AppText variant="atlasFact" style={[styles.triggerText, textAlignment]}>{alert.title}</AppText>
               <Icon name="chevronDown" size={18} color={colors.white} />
             </FeedbackPressable>
           </Animated.View>

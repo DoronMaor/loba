@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -231,6 +232,26 @@ test('Search keeps the active ride bar and returns to the ride from its center a
     await app.unmount();
   } finally {
     mockPath = '/';
+    mockRide = { status: 'idle' };
+  }
+});
+
+test('End ride waits for explicit confirmation', async () => {
+  const { getJourneyPreview } = require('../../src/services/journey/journey');
+  const endJourney = jest.fn();
+  mockRide = { status: 'active', journey: await getJourneyPreview('home', 'recommended'),
+    currentStepIndex: 0, remainingMinutes: 18, feedStatus: 'scheduled', endJourney };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+    await fireEvent.press(screen.getByRole('button', {name: 'End ride'}));
+    const [, , buttons] = alert.mock.calls[0];
+    expect(buttons?.[0]).toMatchObject({text: 'Cancel', style: 'cancel'});
+    expect(endJourney).not.toHaveBeenCalled();
+    buttons?.[1].onPress?.();
+    expect(endJourney).toHaveBeenCalledTimes(1);
+  } finally {
+    alert.mockRestore();
     mockRide = { status: 'idle' };
   }
 });

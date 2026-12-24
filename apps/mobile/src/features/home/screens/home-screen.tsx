@@ -7,7 +7,7 @@ import { playHaptic } from '@/components/ui/selection-feedback';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { restoreMapFocus } from '../lib/restore-map-focus';
-import { AppState, type HostInstance, Linking, Platform, Pressable, StatusBar, StyleSheet, Switch, useWindowDimensions, View, Text as SystemText } from 'react-native';
+import { Alert, AppState, type HostInstance, Linking, Platform, Pressable, StatusBar, StyleSheet, Switch, useWindowDimensions, View, Text as SystemText } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,14 +57,13 @@ const sampleMapPoint = projectMapPoint(openFreeMapCenter);
 export function HomeScreen() {
   useLanguage();
   const { barWidth, sideWidth, primaryWidth } = useNavigationWidths();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const activeJourney = useActiveJourney();
   const [showSplash, setShowSplash] = useState(() => !didPlaySplash && !activeJourney.journey && !activeJourney.arrival);
   const { newRide } = useLocalSearchParams<{newRide?: string}>();
   const [rideSheetUsed, setRideSheetUsed] = useState(false);
   const [rideSheetOpen, setRideSheetOpen] = useState(false);
-  const [confirmEndRide, setConfirmEndRide] = useState(false);
   const [rideDetailsHeight, setRideDetailsHeight] = useState(0);
   const [rideDetailsOpen, setRideDetailsOpen] = useState(false);
   const [simToolsOpen, setSimToolsOpen] = useState(false);
@@ -117,7 +116,6 @@ export function HomeScreen() {
   const [preview, setPreview] = useState<number>();
   const browse = useCallback((index: number) => {
     setExploringRide(false);
-    setConfirmEndRide(false);
     setSimToolsOpen(false);
     setPreview(index);
   }, []);
@@ -149,10 +147,9 @@ export function HomeScreen() {
   function open(action: Action) {
     if (resolvedCenter) navigationCamera.current = {center: resolvedCenter, zoom: resolvedZoom, approximate, location};
     router.push(actions[action]);
-    if (filtersOpen || confirmEndRide || selectedStopId !== undefined) {
+    if (filtersOpen || selectedStopId !== undefined) {
       startTransition(() => {
         setFiltersOpen(false);
-        setConfirmEndRide(false);
         setSelectedStopId(undefined);
       });
     }
@@ -205,7 +202,7 @@ export function HomeScreen() {
       setSelectedStopId(undefined);
       setFiltersOpen(false);
     }
-    if (!hasActiveRide) { setRideDetailsOpen(false); setConfirmEndRide(false); setExploringRide(false); setSimToolsOpen(false); }
+    if (!hasActiveRide) { setRideDetailsOpen(false); setExploringRide(false); setSimToolsOpen(false); }
     if (!hasActiveRide || alert) setPreview(undefined);
   }, [hasActiveRide, arrival, closeRideSheet, alert]);
 
@@ -222,7 +219,6 @@ export function HomeScreen() {
       return;
     }
     setExploredFrom(undefined);
-    setConfirmEndRide(false);
     setPreview(browsing ? activeJourney.currentStepIndex : undefined);
     setRecenterKey((n) => n + 1);
   }
@@ -234,7 +230,6 @@ export function HomeScreen() {
   }, []);
   const handleMapPress = useCallback(() => {
     setFiltersOpen(false);
-    setConfirmEndRide(false);
     setSimToolsOpen(false);
     setRideDetailsOpen(false);
     setSelectedStopId(undefined);
@@ -340,14 +335,15 @@ export function HomeScreen() {
             {rideDetailsOpen && <Animated.View testID="ride-details-toolbar"
               entering={morph.entering} exiting={morph.exiting} style={styles.rideDetails}
               onLayout={({ nativeEvent }) => setRideDetailsHeight(nativeEvent.layout.height)}>
-              <View style={styles.rideMetrics}>
+              <Text variant="atlasDecision" style={styles.metricText}>{journey.scenario.arrival}</Text>
+              <Text variant="atlasBody" style={styles.metricText}>{t('Planned arrival', 'הגעה מתוכננת')}</Text>
+              <View style={[styles.rideMetrics, (fontScale > 1.3 || width < 350) && styles.stackedMetrics]}>
                 {[
-                  [t('Planned arrival', 'הגעה מתוכננת'), journey.scenario.arrival],
-                  [t('Remaining', 'נותרו'), t(`${activeJourney.remainingMinutes} min`, `${activeJourney.remainingMinutes} דק׳`)],
+                  [t('Planned time left', 'זמן מתוכנן שנותר'), t(`${activeJourney.remainingMinutes} min`, `${activeJourney.remainingMinutes} דק׳`)],
                   [t('Planned total', 'סה״כ מתוכנן'), t(`${journey.scenario.journeyTime} min`, `${journey.scenario.journeyTime} דק׳`)],
                 ].map(([label, value]) => <View key={label} style={styles.rideMetric}>
                   <Text variant="atlasFact">{value}</Text>
-                  <Text variant="atlasBody">{label}</Text>
+                  <Text variant="atlasBody" style={styles.metricText}>{label}</Text>
                 </View>)}
               </View>
               <Text variant="atlasBody">{rideMeta}</Text>
@@ -443,26 +439,23 @@ export function HomeScreen() {
             {hasActiveRide && <NavigationHighlight active={destination} sideWidth={sideWidth} primaryWidth={primaryWidth} />}
             <FeedbackPressable
               accessibilityRole="button"
-              accessibilityLabel={hasActiveRide && confirmEndRide ? message('areYouSureEndRide') : undefined}
               onPress={hasActiveRide ? () => {
-                if (!confirmEndRide) {
-                  playHaptic('warning');
-                  setConfirmEndRide(true);
-                  return;
-                }
-                setConfirmEndRide(false);
-                activeJourney.endJourney();
+                playHaptic('warning');
+                Alert.alert(message('endRide'), t('Stop guidance for this ride?', 'להפסיק את ההנחיות לנסיעה הזו?'), [
+                  { text: t('Cancel', 'ביטול'), style: 'cancel' },
+                  { text: message('endRide'), style: 'destructive', onPress: activeJourney.endJourney },
+                ], { cancelable: true });
               } : () => {
                 if (destination === 'search') router.replace('/profile');
                 else if (!destination) open('Profile');
               }}
               style={[styles.action, hasActiveRide && { flex: 0, width: sideWidth }]}
             >
-              <View style={[styles.secondary, hasActiveRide && styles.endRideCircle, hasActiveRide && confirmEndRide && styles.confirmEndCircle]}>
-                <Icon name={hasActiveRide ? 'stop' : 'profile'} size={22} color={hasActiveRide ? confirmEndRide ? colors.surface : colors.danger : labelColor} />
+              <View style={[styles.secondary, hasActiveRide && styles.endRideCircle]}>
+                <Icon name={hasActiveRide ? 'stop' : 'profile'} size={22} color={hasActiveRide ? colors.danger : labelColor} />
               </View>
-              <SystemText maxFontSizeMultiplier={1.25} style={[styles.actionLabel, {color: labelColor}, hasActiveRide && confirmEndRide && styles.confirmEndLabel]}>
-                {hasActiveRide ? confirmEndRide ? message('areYouSure') : message('endRide') : message('profile')}
+              <SystemText maxFontSizeMultiplier={1.25} style={[styles.actionLabel, {color: labelColor}]}>
+                {hasActiveRide ? message('endRide') : message('profile')}
               </SystemText>
             </FeedbackPressable>
             <FeedbackPressable testID={hasActiveRide ? 'home-active-ride' : 'home-new-ride'} accessibilityRole="button"
@@ -472,7 +465,6 @@ export function HomeScreen() {
               onPress={event => {
               if (hasActiveRide) {
                 playHaptic('selection');
-                setConfirmEndRide(false);
                 setSimToolsOpen(false);
                 setRideDetailsOpen(open => destination ? true : !open);
               }
@@ -489,8 +481,11 @@ export function HomeScreen() {
               <Icon name={arrival ? 'check' : activeStep && journey ? (alert ? (alert.rerouteLine ? 'swap' : 'bus') : rideIcon(activeStep)) : 'plus'}
                 size={21} strokeWidth={2.1} color={colors.ink} />
               <SystemText maxFontSizeMultiplier={1.25} style={styles.primaryLabel}>
-                {arrival ? message('arrived') : hasActiveRide ? message('activeRide') : message('newRide')}
+                {arrival ? message('arrived') : hasActiveRide ? t('Ride details','פרטי נסיעה') : message('newRide')}
               </SystemText>
+              {hasActiveRide && <View style={!destination && rideDetailsOpen && styles.openChevron}>
+                <Icon name="chevronDown" size={14} color={colors.ink} />
+              </View>}
               {hasActiveRide && journey && (
                 <View pointerEvents="none" style={styles.rideProgress}>
                   <View style={[styles.rideProgressFill, {
@@ -542,12 +537,11 @@ const styles = StyleSheet.create({
   secondary: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, minWidth: 28, minHeight: 24 },
   primary: { flex: 1.5, minWidth: 44, minHeight: 54, paddingHorizontal: 8, borderRadius: 28, backgroundColor: colors.brandGreen,
     flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  openChevron: { transform: [{ rotate: '180deg' }] },
   rideProgress: { position: 'absolute', bottom: 6, start: 16, end: 16, height: 2, borderRadius: 1, backgroundColor: colors.glassBorder },
   rideProgressFill: { height: 2, borderRadius: 1, backgroundColor: colors.ink },
   primaryLabel: { flexShrink: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.ink },
   endRideCircle: { backgroundColor: colors.dangerSoft },
-  confirmEndCircle: { backgroundColor: colors.danger },
-  confirmEndLabel: { color: colors.danger },
   actionLabel: { textAlign: 'center', fontSize: 12, fontWeight: '600' },
   stop: { position: 'absolute', width: 25, height: 25, marginLeft: -12.5, marginTop: -12.5, justifyContent: 'center', alignItems: 'center' },
   stopSelected: { backgroundColor: colors.accentSoft, borderRadius: 15, boxShadow: `0px 0px 0px 4px ${colors.halo}` },
@@ -559,6 +553,8 @@ const styles = StyleSheet.create({
   rideDetails: { backgroundColor: atlas.paper, borderColor: atlas.rule, borderWidth: 1,
     borderRadius: radii.lg, padding: spacing.sm, gap: spacing.xs, alignItems: 'center' },
   rideMetrics: { flexDirection: 'row', alignSelf: 'stretch', gap: spacing.xs },
+  stackedMetrics: { flexDirection: 'column' },
+  metricText: { textAlign: 'center' },
   rideMetric: { flex: 1, alignItems: 'center', minWidth: 0 },
   simPanel: { position: 'absolute', zIndex: 5, backgroundColor: atlas.paper, borderColor: atlas.rule, borderWidth: 1, borderRadius: radii.lg, padding: spacing.md, gap: spacing.sm, boxShadow: `0px 8px 24px ${colors.shadow}` },
   simHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

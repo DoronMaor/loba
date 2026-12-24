@@ -51,3 +51,15 @@ test('expanded reroute alert lets the rider apply the suggested line or keep the
   await fireEvent.press(screen.getByText('Keep original route'));
   expect(onAcknowledge).toHaveBeenCalledWith(false);
 });
+
+test('closing a reroute alert preserves the pending route decision', async () => {
+  const onAcknowledge = jest.fn();
+  await render(<FoldRideAlert alert={rerouteAlert} onAcknowledge={onAcknowledge} />);
+  await fireEvent.press(screen.getByTestId('ride-alert-trigger'));
+  await fireEvent.press(screen.getByTestId('ride-alert-backdrop'));
+  expect(screen.getByTestId('ride-alert-trigger')).toBeVisible();
+  expect(onAcknowledge).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('ride-alert-trigger'));
+  await fireEvent.press(screen.getByLabelText('Close alert'));
+  expect(onAcknowledge).not.toHaveBeenCalled();
+});
