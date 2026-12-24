@@ -1,3 +1,4 @@
+import { setLanguage } from '@/i18n/interface-locale';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { listPreviewRoutes } from '../../src/services/planning/planning';
@@ -93,4 +94,18 @@ test('Hebrew transit steps explain duration, stop count and line-details action'
     expect(screen.getAllByRole('button',{name:/דקות, .* תחנות. הצגת פרטי הקו/}).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/דק׳ · .* תחנות/).length).toBeGreaterThan(0);
   } finally { locale.mockRestore(); }
+});
+
+test('Hebrew localizes walking and platform transfer labels', async () => {
+  setLanguage('he');
+  try {
+    const { routes } = await listPreviewRoutes('work', { pickupMinutes: 0, dropoff: false });
+    await render(<RouteItinerary origin="Home" destination="Work" route={routes[0]} />);
+    expect(screen.getByRole('header', { name: 'Work' })).toHaveStyle({ textAlign: 'right' });
+    expect(screen.getByText('הליכה · 4 דק׳ · 280 מ׳')).toHaveStyle({ textAlign: 'right' });
+    expect(screen.getByText('מחיר הנסיעה')).toHaveStyle({ textAlign: 'right' });
+    expect(screen.getByLabelText('החלפה · 6 דק׳ · הליכה לרציף')).toBeVisible();
+  } finally {
+    setLanguage('en');
+  }
 });

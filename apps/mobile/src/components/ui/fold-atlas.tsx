@@ -1,6 +1,6 @@
-import { interfaceIsRTL } from '@/i18n/interface-locale';
+import { interfaceDirection, interfaceIsRTL } from '@/i18n/interface-locale';
 import type { ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { atlas, spacing } from '@/theme';
 import { hasHebrew } from '@/theme/typography';
 import { Icon } from '../icons/icon';
@@ -11,14 +11,14 @@ export { atlasCopy, atlasUsesHebrew } from '@/i18n/interface-locale';
 /** Isolate identifiers, times and amounts inside mixed-script sentences. */
 export const isolateTransitValue = (value: string) => value ? '\u2068' + value + '\u2069' : value;
 
-export function AtlasHeading({ eyebrow, title, detail, compact = false }: {
-  eyebrow?: string; title: string; detail?: string; compact?: boolean;
+export function AtlasHeading({ eyebrow, title, detail, compact = false, textAlign }: {
+  eyebrow?: string; title: string; detail?: string; compact?: boolean; textAlign?: 'left' | 'right';
 }) {
   return <View style={styles.heading}>
     {!!eyebrow && <AppText variant="atlasKicker" style={!hasHebrew(eyebrow) && styles.latinKicker}>{eyebrow}</AppText>}
     <AppText accessibilityRole="header" variant={compact ? 'atlasSubhead' : 'atlasDecision'}
-      style={!hasHebrew(title) && styles.latinTitle}>{title}</AppText>
-    {!!detail && <AppText variant="atlasBody">{detail}</AppText>}
+      style={[!hasHebrew(title) && styles.latinTitle, { textAlign }]}>{title}</AppText>
+    {!!detail && <AppText variant="atlasBody" style={{ textAlign }}>{detail}</AppText>}
   </View>;
 }
 
@@ -32,24 +32,29 @@ export function AtlasSheet({ children, style, testID }: {
   return <View testID={testID} style={[styles.sheet, style]}>{children}</View>;
 }
 
+// Android Fabric resolves left and right against the paragraph's Yoga direction.
+export function atlasLeadingTextAlign(): 'left' | 'right' {
+  return interfaceIsRTL() && Platform.OS !== 'android' ? 'right' : 'left';
+}
+
 export function AtlasNote({ children, tone = 'neutral' }: {
   children: ReactNode; tone?: 'neutral' | 'warning';
 }) {
   const warning = tone === 'warning';
-  return <View style={warning ? styles.warning : undefined}>
+  return <View style={warning && [styles.warning, { direction: interfaceDirection() }]}>
     {warning && <View style={styles.warningIcon}><Icon name="warning" size={18} color={atlas.warning} /></View>}
     {typeof children === 'string' || typeof children === 'number'
-      ? <AppText variant="atlasBody" style={warning && [styles.warningText, { textAlign: interfaceIsRTL() ? 'right' : 'left' }]}>{children}</AppText> : children}
+      ? <AppText variant="atlasBody" style={warning && [styles.warningText, { textAlign: atlasLeadingTextAlign() }]}>{children}</AppText> : children}
   </View>;
 }
 
-export function AtlasFact({ label, value, detail }: { label: string; value: string; detail?: string }) {
+export function AtlasFact({ label, value, detail, textAlign }: { label: string; value: string; detail?: string; textAlign?: 'left' | 'right' }) {
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 350 || fontScale > 1.3;
   return <View style={styles.fact}>
     <View style={stack ? styles.column : styles.row}>
-      <AppText variant="atlasBody" style={styles.factLabel}>{label}</AppText>
-      <AppText variant="atlasFact" style={[styles.factValue, !stack && { textAlign: interfaceIsRTL() ? 'left' : 'right' }]}>{value}</AppText>
+      <AppText variant="atlasBody" style={[styles.factLabel, { textAlign }]}>{label}</AppText>
+      <AppText variant="atlasFact" style={[styles.factValue, { textAlign: stack ? textAlign : interfaceIsRTL() ? 'left' : 'right' }]}>{value}</AppText>
     </View>
     {!!detail && <AppText variant="atlasBody">{detail}</AppText>}
   </View>;

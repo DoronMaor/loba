@@ -1,3 +1,5 @@
+import { TimelineStroke } from '@/components/transit/timeline-stroke';
+import { walkingInstruction } from '@/i18n/transport-copy';
 import { interfaceDirection } from '@/i18n/interface-locale';
 import { AnimatedAppText } from '@/components/ui/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -159,13 +161,13 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, expanded
           style={[styles.itineraryRow, entryIndex === itineraryFocusIndex && styles.itinerarySelected]}
         >
           <View style={styles.track}>
-            {entryIndex > 0 && <View style={[styles.before, connector(steps[entryIndex - 1], entry)]} />}
-            {entryIndex < steps.length - 1 && <View style={[styles.after, connector(entry, steps[entryIndex + 1])]} />}
+            {entryIndex > 0 && <TimelineStroke style={styles.before} kind={entry.kind} />}
+            {entryIndex < steps.length - 1 && <TimelineStroke style={styles.after} kind={steps[entryIndex + 1].kind} />}
             <View style={[styles.dot, { borderColor: tone(entry) }, (preview ? entryIndex === index : entryIndex <= currentStepIndex) && { backgroundColor: tone(entry) }]} />
           </View>
           <View style={styles.itineraryCopy}>
             <Text style={[styles.itineraryTitle, entryIndex < currentStepIndex && styles.completed]}>{foldStepLabel(entry, busLine)}</Text>
-            <Text style={styles.description}>{entry.detail}</Text>
+            <Text style={styles.description}>{walkingInstruction(entry.detail)}</Text>
           </View>
           {!preview && entryIndex === currentStepIndex && <Text style={styles.controlText}>{t('Now','כעת')}</Text>}
         </FeedbackPressable>
@@ -279,10 +281,6 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, expanded
 
 function tone(step: JourneyStep) {
   return step.kind === 'bus' || isRail(step.kind) ? transportColors[step.kind] : colors.accent;
-}
-
-function connector(from: JourneyStep, to: JourneyStep) {
-  return { backgroundColor: from.line && from.line === to.line ? tone(from) : colors.borderSoft };
 }
 
 const styles = StyleSheet.create({

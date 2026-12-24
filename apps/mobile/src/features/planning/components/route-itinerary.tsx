@@ -1,19 +1,25 @@
+import { TimelineStroke } from '@/components/transit/timeline-stroke';
+import { walkingInstruction } from '@/i18n/transport-copy';
 import { sameLocalDay } from '@/lib/time/trip-time';
-import { forwardChevron } from '@/i18n/interface-locale';
+import { forwardChevron, interfaceDirection } from '@/i18n/interface-locale';
 import { typeWeight } from '@/theme/typography';
 import { transportColors } from '@/services/transit/transport-mode';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { AppText as Text } from '@/components/ui/app-text';
+import { AppText, type AppTextProps } from '@/components/ui/app-text';
 import type { PreviewRoute, RouteLeg } from '@/services/planning/planning';
 import { getConnectionWindow } from '@/lib/time/connection-window';
-import { AtlasFact, AtlasHeading, AtlasNote, atlasCopy as t } from '@/components/ui/fold-atlas';
+import { AtlasFact, AtlasHeading, AtlasNote, atlasLeadingTextAlign, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { modeName, routeFareLabel, transitDay } from '../lib/planning-labels';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { Icon } from '@/components/icons/icon';
 import { atlas, colors, radii, spacing, typography } from '@/theme/index';
 import { JourneyMapPreview } from './route-map-preview';
+
+function Text({ style, ...props }: AppTextProps) {
+  return <AppText {...props} style={[style, { textAlign: atlasLeadingTextAlign() }]} />;
+}
 
 type Transit = Extract<RouteLeg, { line: string }>;
 
@@ -68,12 +74,13 @@ function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
 
 function Connection({ leg }: { leg: Exclude<RouteLeg, Transit> }) {
   const transfer = leg.kind === 'transfer';
+  const label = walkingInstruction(leg.label);
   return (
-    <View accessible accessibilityLabel={leg.label} style={styles.row}>
-      <View style={styles.track}><View style={styles.line} /></View>
+    <View accessible accessibilityLabel={label} style={styles.row}>
+      <View style={styles.track}><TimelineStroke style={StyleSheet.absoluteFill} kind={leg.kind} /></View>
       <View style={[styles.connection, transfer && styles.transfer]}>
         {leg.kind !== 'private' && <Icon name="walk" size={18} color={transfer ? colors.accent : colors.inkMuted} />}
-        <Text style={[styles.note, transfer && styles.transferText]}>{leg.label}</Text>
+        <Text style={[styles.note, transfer && styles.transferText]}>{label}</Text>
       </View>
     </View>
   );
@@ -84,6 +91,7 @@ export function RouteItinerary({ origin, destination, route }: {
   destination: string;
   route: PreviewRoute;
 }) {
+  const textAlign = atlasLeadingTextAlign();
   const overnight = !sameLocalDay(route.departure, route.arrival);
   const access = route.pickupMinutes + route.walkMinutes;
   const first = route.legs.find(leg => 'line' in leg);
@@ -94,14 +102,14 @@ export function RouteItinerary({ origin, destination, route }: {
       <View style={styles.map}>
         <JourneyMapPreview route={route} origin={origin} destination={destination} />
       </View>
-      <View style={styles.card}>
-        <AtlasHeading title={destination} detail={transitDay(route.departure)} />
+      <View style={[styles.card, { direction: interfaceDirection() }]}>
+        <AtlasHeading textAlign={textAlign} title={destination} detail={transitDay(route.departure)} />
         <View style={styles.summary}>
           <Text style={styles.duration}>{t(`${route.minutes} min`, `${route.minutes} דק׳`)}</Text>
           <Text style={styles.arrival}>{t('Arrive ','הגעה ')}{overnight ? transitDay(route.arrival) + t(' at ',' בשעה ') : ''}{route.arrivalAt}</Text>
         </View>
         {tight && <AtlasNote tone="warning">{t(`Allow ${access} min to reach the stop. The ${mode} leaves ${route.nextBusMinutes} min after you start.`,`נדרשות ${access} דק׳ להגעה לתחנה. זמן היציאה המתוכנן הוא ${route.nextBusMinutes} דק׳ מתחילת המסלול.`)}</AtlasNote>}
-        <AtlasFact label={t('Fare','מחיר הנסיעה')} value={routeFareLabel(route.fare)} />
+        <AtlasFact textAlign={textAlign} label={t('Fare','מחיר הנסיעה')} value={routeFareLabel(route.fare)} />
         <View style={styles.timeline}>
           <Stop endpoint="start" action={t('Leave','יציאה')} name={origin} time={route.departuresAt} />
           {route.legs.map((leg, index) => 'line' in leg

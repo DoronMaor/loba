@@ -21,7 +21,7 @@ test('walks and transfers show the path to the next boarding point', async () =>
   expect(walk.icon).toBe('walk');
   expect(walk.markers.map((m) => m.guidance?.label)).toEqual(['Start', 'Board here']);
   const feature = walk.route!.sources.itinerary.data.features[0];
-  expect(feature.properties.kind).toBe('footpath');
+  expect(feature.properties).toMatchObject({ kind: 'footpath', dotted: true, outlineWidth: 0 });
   expect(feature.geometry.coordinates.at(-1)).toEqual(walk.step.coordinates);
   expect(guidance('transfer').title).toContain('Rehovot Train Station');
   expect(guidance('transfer').detail).toContain('R1');
@@ -65,9 +65,9 @@ test('Home retains the whole route while focusing a preview without a live vehic
   const segments = preview.route.sources.itinerary.data.features;
   expect(segments.some(({ properties }) => properties.muted && properties.kind === 'lightRail')).toBe(true);
   const active = segments.at(-1)!.properties;
-  expect(active).toMatchObject({ muted: false, kind: 'bus', color: colors.bus, width: 13, outlineWidth: 19 });
+  expect(active).toMatchObject({ muted: false, kind: 'bus', color: colors.bus, width: 8, outlineWidth: 10, dotted: false });
   for (const { properties } of segments.filter(({ properties }) => properties.muted)) {
-    expect(properties).toMatchObject({ color: colors.routeMuted, width: 7, outlineWidth: 11 });
+    expect(properties).toMatchObject({ opacity: 0.75, width: properties.dotted ? 3 : 5, outlineWidth: properties.dotted ? 0 : 7 });
   }
   expect(preview.zoom).toBeGreaterThanOrEqual(map(0).zoom);
   expect(preview.markers.some(({ id }) => id === 'vehicle')).toBe(false);

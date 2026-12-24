@@ -5,8 +5,12 @@ import type { PreviewRoute } from '../planning/planning';
 import { transitApi } from './transit';
 
 export const routeColors = {
-  ...transportColors, footpath: colors.accent, private: colors.ink, walk: colors.inkSubtle,
+  ...transportColors, footpath: colors.inkSubtle, private: colors.ink, walk: colors.inkSubtle,
 };
+
+export const walkingThreadWidth = 1.5;
+export const walkingThreadOpacity = 0.56;
+export const walkingDash: [number, number] = [0.1, 2.15];
 
 export const routeMapCenter: [number, number] = [34.8113, 31.8928];
 export const routeMapZoom = 13;
@@ -61,14 +65,14 @@ export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] 
           const coordinates = 'coordinates' in leg ? leg.coordinates : toCoordinates(leg.path);
           if (coordinates.length < 2) return [];
           const muted = 'muted' in leg && leg.muted === true;
-          // MapLibre and the offline SVG consume the same stroke and white casing.
+          const dotted = leg.kind === 'walk' || leg.kind === 'footpath';
+          const width = dotted ? (muted ? 3 : 4) : (muted ? 5 : 8);
           return {
             type: 'Feature' as const,
             properties: {
               kind: leg.kind, muted, ...(busIndex === undefined ? {} : { busIndex }),
-              color: muted ? colors.routeMuted : routeColors[leg.kind],
-              width: muted ? 7 : 13,
-              outlineWidth: muted ? 11 : 19,
+              dotted, color: routeColors[leg.kind], opacity: muted ? 0.75 : 1,
+              width, outlineWidth: dotted ? 0 : width + 2,
             },
             geometry: { type: 'LineString' as const, coordinates },
           };
@@ -80,15 +84,33 @@ export function createRouteMapStyle(geometry: (PreviewRoute['geometry'][number] 
       { id: 'streets', type: 'line', source: 'streets', paint: { 'line-color': colors.surface, 'line-width': 7 } },
       {
         id: 'route-outline', type: 'line', source: 'itinerary',
+        filter: ['==', ['get', 'dotted'], false],
         layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['==', ['get', 'muted'], true], 0, 1] },
         paint: { 'line-width': ['get', 'outlineWidth'], 'line-color': colors.surface },
       },
       {
         id: 'route', type: 'line', source: 'itinerary',
+        filter: ['==', ['get', 'dotted'], false],
         layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['==', ['get', 'muted'], true], 0, 1] },
         paint: {
           'line-width': ['get', 'width'],
           'line-color': ['get', 'color'],
+          'line-opacity': ['get', 'opacity'],
+        },
+      },
+      {
+        id: 'route-walking-thread', type: 'line', source: 'itinerary',
+        filter: ['==', ['get', 'dotted'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-width': walkingThreadWidth, 'line-color': ['get', 'color'], 'line-opacity': walkingThreadOpacity },
+      },
+      {
+        id: 'route-walking', type: 'line', source: 'itinerary',
+        filter: ['==', ['get', 'dotted'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['==', ['get', 'muted'], true], 0, 1] },
+        paint: {
+          'line-width': ['get', 'width'], 'line-color': ['get', 'color'],
+          'line-opacity': ['get', 'opacity'], 'line-dasharray': walkingDash,
         },
       },
     ],

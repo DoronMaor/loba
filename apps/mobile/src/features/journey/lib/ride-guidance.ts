@@ -21,7 +21,7 @@ function between(a: Point, b: Point, fraction: number): Point {
 }
 
 function marker(id: string, coordinates: Point, label: string, name: string, color: string, vehicleIcon?: TransportMode): MapStop {
-  const icon = id === 'start' ? 'walk' : label === 'Transfer' ? 'swap' : label === 'Pickup' ? 'car'
+  const icon = id === 'start' ? 'walk' : label === 'Transfer' ? 'dot' : label === 'Pickup' ? 'car'
     : label === 'Destination' ? 'check' : vehicleIcon ?? 'pin';
   return { id, name, coordinates, guidance: { label, color, icon } };
 }
@@ -49,10 +49,12 @@ function guidanceParts(steps: JourneyStep[], index: number, origin: string, rero
     target = step.kind === 'transfer' ? 'Transfer' : next?.line ? 'Board here' : 'Destination';
     title = 'Walk to ' + step.stopName;
     detail = step.kind === 'transfer' ? `${step.minutes} min transfer to ${next?.line ?? 'the platform'}` : step.detail;
-    if (previous?.kind === 'private' || (start[0] === end[0] && start[1] === end[1])) {
+    if (step.kind !== 'transfer' && (previous?.kind === 'private' || (start[0] === end[0] && start[1] === end[1]))) {
       start = [end[0] - 0.001, end[1] - 0.0014];
     }
-    markers.push(marker('start', start, 'Start', 'Walk start', colors.ink));
+    if (start[0] !== end[0] || start[1] !== end[1]) {
+      markers.push(marker('start', start, 'Start', 'Walk start', colors.ink));
+    }
   } else if (step.kind === 'private') {
     target = 'Pickup';
     title = 'Meet your private ride';
@@ -113,6 +115,7 @@ function journeyRoute(steps: JourneyStep[], points: Point[], origin: string, ind
       cached.segment?.coordinates[i][0] === x && cached.segment.coordinates[i][1] === y))) return cached.route;
   const legs = steps.flatMap((step, i) => {
     const start = points[i], end = points[i + 1];
+    if (i === index && segment && step.action !== 'Wait here') return [];
     if (start[0] === end[0] && start[1] === end[1]) return [];
     const kind = step.kind === 'bus' || isRail(step.kind) || step.kind === 'private' ? step.kind : 'footpath' as const;
     const coordinates = kind === 'footpath' ? [start, [start[0], end[1]] as Point, end] : [start, end];
@@ -139,6 +142,13 @@ export function journeyMap(steps: JourneyStep[], current: number, origin: string
   // Replace a coincident arrival pin instead of stacking two markers.
   const markers = focus.markers.filter(({ coordinates }) =>
     coordinates[0] !== finish.coordinates[0] || coordinates[1] !== finish.coordinates[1]);
+  if (index !== steps.length - 1) {
+    for (const [stepIndex, transfer] of steps.entries()) {
+      if (transfer.kind !== 'transfer' || [finish, ...markers].some(({ coordinates }) =>
+        coordinates[0] === transfer.coordinates[0] && coordinates[1] === transfer.coordinates[1])) continue;
+      markers.push(marker(`transfer-${stepIndex}`, transfer.coordinates, 'Transfer', `Transfer · ${transfer.stopName}`, colors.inkSubtle));
+    }
+  }
   markers.push(finish);
   if (preview !== undefined) return { ...focus, markers, route };
 

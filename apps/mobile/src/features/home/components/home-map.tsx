@@ -65,7 +65,7 @@ export const IllustratedMap = memo(function IllustratedMap() {
   );
 });
 
-import type { createRouteMapStyle } from '@/services/transit/route-map';
+import { walkingDash, walkingThreadOpacity, walkingThreadWidth, type createRouteMapStyle } from '@/services/transit/route-map';
 import type { MapStop, OpenFreeMapProps } from '../lib/open-free-map-config';
 
 export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, anchor, onSelectStop, userLocation, plain = false, transparent = false }:
@@ -91,11 +91,15 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
       {transparent ? null : plain ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]} /> : <IllustratedMap />}
       {(route || stops?.some(stop => stop.guidance)) && size.width > 0 && (
         <Svg pointerEvents="none" width="100%" height="100%">
-          {segments?.map(({ d, outlineWidth }, i) => (
+          {segments?.filter(segment => !segment.dotted).map(({ d, outlineWidth }, i) => (
             <Path key={i} d={d} stroke={colors.surface} strokeWidth={outlineWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
-          {segments?.map(({ d, color, width }, i) => (
-            <Path key={i} d={d} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          {segments?.filter(segment => segment.dotted).map(({ d, color }, i) => (
+            <Path key={i} d={d} stroke={color} strokeWidth={walkingThreadWidth} strokeOpacity={walkingThreadOpacity}
+              strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          ))}
+          {segments?.map(({ d, color, width, dotted, opacity }, i) => (
+            <Path key={i} d={d} stroke={color} strokeWidth={width} strokeOpacity={opacity} strokeDasharray={dotted ? walkingDash.map(unit => unit * width) : undefined} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
           {markerStyles(stops).map(({ stop: entry, diameter, iconSize }) => {
             if (!entry.guidance) return null;

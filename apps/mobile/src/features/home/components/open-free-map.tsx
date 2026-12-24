@@ -39,7 +39,7 @@ function loadMapLibre(): MapLibre | undefined {
 const ItineraryOverlay = memo(function ItineraryOverlay({library, route}: {library: MapLibre; route?: OpenFreeMapProps['route']}) {
   if (!route) return null;
   const {GeoJSONSource,Layer} = library;
-  return <GeoJSONSource id="itinerary" data={route.sources.itinerary.data as GeoJSON.FeatureCollection}>
+  return <GeoJSONSource id="itinerary" tolerance={0.125} data={route.sources.itinerary.data as GeoJSON.FeatureCollection}>
     {route.layers.map(layer => layer.type === 'line' && layer.source === 'itinerary' ? <Layer key={layer.id} {...layer}/> : null)}
   </GeoJSONSource>;
 });
