@@ -15,15 +15,13 @@ For Android, start a virtual device in Android Studio or connect a phone with US
 
 ### Run on an Android phone over USB
 
-From `apps/mobile`, confirm the device is listed, reverse the Metro port, and start the development server:
+With the Loba debug app installed, mobile dependencies present, and local backend images available, connect the phone and enable USB debugging. Run this from the repository root:
 
 ```powershell
-Set-Location D:\Doron\loba\apps\mobile
-$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb devices
-& $adb reverse tcp:8081 tcp:8081
-npx.cmd expo start --localhost --port 8081
+& .\apps\mobile\scripts\run-android-usb.ps1
 ```
+
+The script starts the backend from existing images, forwards Metro and the Go API over USB, and starts Metro. Use `-Serial` with the device ID from `adb devices` when multiple phones are connected. It automatically restarts a Metro listener from this checkout on port 8081 and leaves other listeners running.
 
 Open loba on the phone to load the JavaScript bundle. For a first install or after changing native dependencies, set the Android SDK/JDK and build/install over USB:
 

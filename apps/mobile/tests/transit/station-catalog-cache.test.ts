@@ -1,6 +1,5 @@
-import {createStationCatalog,catalogTTL,sampleCatalogKey,type RegionCatalog} from '@/services/transit/station-catalog-cache';
+import {createStationCatalog,catalogTTL,type RegionCatalog} from '@/services/transit/station-catalog-cache';
 import {stationCatalog,transitApi} from '@/services/transit/transit';
-import {homeTransit} from '@/features/home/api/home-transit';
 import {transitReader} from '@/services/transit/transit-reader';
 import {stationCacheStorage} from '@/services/transit/station-cache-storage';
 const fixture:RegionCatalog={
@@ -30,17 +29,16 @@ test.each(['garbage','{}',JSON.stringify({version:1,key:'region',fetched:1,data:
  const cache=createStationCatalog('region',{read:async()=>raw,write:async()=>{}},provider,()=>10);
  expect((await cache.load()).byStop.get('central')?.name).toBe('Terminal');expect(provider).toHaveBeenCalledTimes(1);
 });
-test('Home, station and full line use hydrated identities; live board is queried separately',async()=>{
- const read=jest.spyOn(stationCacheStorage,'read').mockResolvedValue(JSON.stringify({version:1,key:sampleCatalogKey,fetched:Date.now(),data:fixture}));
+test('station and full line use hydrated identities; the board is queried separately',async()=>{
+ const read=jest.spyOn(stationCacheStorage,'read').mockResolvedValue(JSON.stringify({version:1,key:'mot-israel-gtfs-v3',fetched:Date.now(),data:fixture}));
  const write=jest.spyOn(stationCacheStorage,'write').mockResolvedValue();
  const live=jest.spyOn(transitApi,'getStationPreview');
  try{
   await stationCatalog.hydrate();
-  expect((await homeTransit.nearby('sample-area')).stations[0].name).toBe('Marker');
   expect(transitApi.getStation('central')?.name).toBe('Terminal');
   expect((await transitReader.getLineDirection('51','forward'))?.stops.map(s=>s.name)).toEqual(['Terminal']);
-  expect((await homeTransit.preview('central'))?.departures.length).toBeGreaterThan(0);
-  await homeTransit.preview('central');expect(live).toHaveBeenCalledTimes(2);
+  expect(transitApi.getStationPreview('central')?.departures.length).toBeGreaterThan(0);
+  expect(live).toHaveBeenCalledTimes(1);
   expect(write).not.toHaveBeenCalled();expect(read).toHaveBeenCalledTimes(1);
  }finally{read.mockRestore();write.mockRestore();live.mockRestore();}
 });

@@ -20,6 +20,7 @@ import { FoldRideAlert } from '@/features/journey/components/fold-ride-alert';
 import { JourneyPlan } from '@/features/journey/components/journey-plan';
 import { journeyMap, rideIcon } from '@/features/journey/lib/ride-guidance';
 import { useHomeTransit } from '../hooks/use-home-transit';
+import { useMapSuspended } from '../hooks/use-map-suspended';
 import { BrandBadge } from '@/components/brand/wordmark';
 import { modeName } from '@/i18n/transport-copy';
 import { type TransportMode } from '@/services/transit/transport-mode';
@@ -28,7 +29,8 @@ import { NewRideSheet } from '@/features/planning/components/new-ride-sheet';
 import { israelCenter, israelZoom } from '../lib/initial-camera';
 import { HomeNavigation, NavigationHighlight, RideDetailsChevron, RideNavigation, useNavigationWidths } from '../components/map-navigation';
 import { HomeMap } from '../components/home-map';
-import { openFreeMapCenter, openFreeMapZoom } from '../lib/open-free-map-config';
+import type { StopBounds } from '@/services/api/backend-client';
+import { useQueryClient } from '@tanstack/react-query';
 import { StopPreview } from '../components/stop-preview';
 import { useDeviceLocation, useLocationIntent, useLocationStatus } from '../hooks/use-device-location';
 import { useActiveJourney } from '@/features/journey/hooks/active-journey-context';
@@ -42,17 +44,6 @@ const actions = {
 type Action = keyof typeof actions;
 
 let didPlaySplash = false;
-
-function projectMapPoint([longitude, latitude]: [number, number]) {
-  const worldSize = 512 * 2 ** openFreeMapZoom;
-  const radians = Math.max(-85, Math.min(85, latitude)) * Math.PI / 180;
-  return {
-    x: longitude * worldSize / 360,
-    y: -Math.asinh(Math.tan(radians)) * worldSize / (2 * Math.PI),
-  };
-}
-
-const sampleMapPoint = projectMapPoint(openFreeMapCenter);
 
 export function HomeScreen() {
   useLanguage();
@@ -82,10 +73,6 @@ export function HomeScreen() {
   }, [journey, location]);
   const { arrival, dismissArrival } = activeJourney;
   useEffect(() => { if (!location) setExploredFrom(undefined); }, [location]);
-  const mapPoint = location && projectMapPoint(location);
-  const sampleOffsetX = mapPoint ? sampleMapPoint.x - mapPoint.x : Infinity;
-  const sampleOffsetY = mapPoint ? sampleMapPoint.y - mapPoint.y : Infinity;
-  const sampleAreaVisible = Math.abs(sampleOffsetX) < width && Math.abs(sampleOffsetY) < height;
   const newRideOpener = useRef<number | HostInstance | null>(null);
   useEffect(() => () => { newRideOpener.current = null; }, []);
   const dismissNewRide = useCallback(() => {
@@ -99,9 +86,6 @@ export function HomeScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [stationMode, setStationMode] = useState<TransportMode>();
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
-  const {nearby, preview: selectedStop, failed, retry} = useHomeTransit(!journey && sampleAreaVisible, selectedStopId);
-  const visibleStations = useMemo(() => nearby?.stations.filter(stop =>
-    !stationMode || (stop.stationMode ?? 'bus') === stationMode), [nearby, stationMode]);
   const finishSplash = useCallback(() => {
     didPlaySplash = true;
     setShowSplash(false);
@@ -162,6 +146,20 @@ export function HomeScreen() {
   const requestPreciseLocation = useLocationIntent(hasActiveRide);
   const focused = useIsFocused();
   const showRideSheet = rideSheetOpen && !hasActiveRide && !arrival;
+  const stationLoadingPaused = useMapSuspended(!focused || showRideSheet);
+  const viewportScope = locationStatus === 'denied' ? 'public' : locationStatus === 'approximate' ? 'approximate' : 'home';
+  const [viewport, setViewport] = useState<{bounds: StopBounds; scope: typeof viewportScope}>();
+  const onViewportSettled = useCallback((bounds: StopBounds) => {
+    setViewport({bounds, scope: viewportScope});
+  }, [viewportScope]);
+  const queryClient = useQueryClient();
+  const {nearby, preview: selectedStop, station, failed, retry} = useHomeTransit(
+    !journey && viewport?.scope === viewportScope ? viewport.bounds : undefined, selectedStopId, !stationLoadingPaused,
+  );
+  const visibleStations = useMemo(() => nearby && [
+    ...nearby.stations.filter(stop => !stationMode || stop.stationMode === stationMode),
+    ...(!stationMode || stationMode === 'bus' ? nearby.clusters : []),
+  ], [nearby, stationMode]);
   const resolvedZoom = guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : approximate ? 11 : undefined);
   // The Home route owns the renderer, not the location subscription. Keep the
   // mounted map through Results even though off-route GPS releases its fix.
@@ -245,11 +243,12 @@ export function HomeScreen() {
         <View style={StyleSheet.absoluteFill}>
           <View style={Platform.OS === 'android' ? StyleSheet.absoluteFill : [styles.map, journey && { top: -68 - Math.max(0, mapBottom - mapTop), bottom: -68 - Math.max(0, mapTop - mapBottom) }]}>
             {cameraCenter ? <HomeMap
-              key={locationStatus === 'denied' ? 'public' : approximate ? 'approximate' : 'home'}
+              key={viewportScope}
               paused={showRideSheet || !focused}
               center={cameraCenter}
               contentInset={Platform.OS === 'android' ? contentInset : undefined}
               onExplore={explore}
+              onViewportSettled={journey ? undefined : onViewportSettled}
               zoom={frozen ? frozen.zoom : resolvedCenter ? resolvedZoom : held?.zoom}
               plainFallback={!guidance}
               cameraMode={guidance ? (exploringRide ? 'explore' : undefined) : exploredFrom ? 'explore' : location ? 'follow' : undefined}
@@ -426,6 +425,7 @@ export function HomeScreen() {
             bottom={bottom + bottomBarHeight + 24}
             onDismiss={() => setSelectedStopId(undefined)}
             onOpen={() => {
+              if (station) queryClient.setQueryData(['transit', 'gtfs-stop', station.id], station);
               router.push({ pathname: '/station/[id]', params: { id: selectedStop.id } });
             }}
           />

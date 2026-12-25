@@ -8,6 +8,111 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /stops:
+    get:
+      summary: List active GTFS stops or map clusters within a bounding box
+      operationId: listStops
+      parameters:
+        - name: bbox
+          in: query
+          description: West, south, east, north in decimal degrees.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of ungrouped stops.
+          schema:
+            type: integer
+            default: 200
+        - name: group
+          in: query
+          description: Return exact stop counts grouped into geographic cells and individual stops for singleton cells or close views.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Stop data. The clusters array is included for grouped requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stops]
+                properties:
+                  stops:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, lat, lon]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        code: { type: string }
+                        lat: { type: number }
+                        lon: { type: number }
+                        parentStation: { type: string }
+                  clusters:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, count, lat, lon]
+                      properties:
+                        id: { type: string }
+                        count: { type: integer, minimum: 2 }
+                        lat: { type: number }
+                        lon: { type: number }
+        '400':
+          description: Invalid bounding box
+        '500':
+          description: Stop query failed
+  /stops/{id}/departures:
+    get:
+      summary: Scheduled departure board for a stop or parent station
+      operationId: getScheduledDepartures
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: date
+          in: query
+          description: Israel GTFS service day. Omit for departures in the next 24 hours.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Up to 60 upcoming departures or 2,000 departures for the selected service day.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, status, departures]
+                properties:
+                  source: { const: scheduled }
+                  status: { enum: [available, unavailable] }
+                  departures:
+                    type: array
+                    items:
+                      type: object
+                      required: [tripId, stopId, stopSequence, routeId, line, destination, mode, departureAt, pickupType]
+                      properties:
+                        tripId: { type: string }
+                        stopId: { type: string }
+                        stopSequence: { type: integer }
+                        routeId: { type: string }
+                        line: { type: string }
+                        destination: { type: string }
+                        mode: { enum: [bus, rail, light_rail, other] }
+                        departureAt: { type: string, format: date-time }
+                        pickupType: { enum: [0, 2, 3] }
+        '400':
+          description: Invalid service date
+        '404':
+          description: Stop absent from the active snapshot
+        '500':
+          description: Schedule query failed
   /health:
     get:
       summary: Liveness probe

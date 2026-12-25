@@ -5,6 +5,7 @@ import { mapStopLabel } from '../lib/open-free-map-config';
 import { NativeStationSymbols, useStationScreenReader } from './native-station-symbols';
 import { createStationPartition } from '../lib/station-source';
 import { markerStyles } from '../lib/marker-styles';
+import { atlasCopy as t } from '@/i18n/interface-locale';
 import { colors } from '@/theme/index';
 import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CameraRef, MapRef, PressEventWithFeatures } from '@maplibre/maplibre-react-native';
@@ -46,15 +47,15 @@ const ItineraryOverlay = memo(function ItineraryOverlay({library, route}: {libra
 
 // Native style layers and bitmap annotations share MapLibre's camera projection.
 // RN Marker views are only semantic targets for TalkBack/VoiceOver, never artwork.
-const ReaderTargets = memo(function ReaderTargets({library, stops, selected, onSelect, location}: {
+const ReaderTargets = memo(function ReaderTargets({library, stops, selected, onSelect, onExpandGroup, location}: {
   library: MapLibre; stops?: OpenFreeMapProps['stops']; selected?:string;
-  onSelect?: (id:string)=>void; location?:MapPoint;
+  onSelect?: (id:string)=>void; onExpandGroup?: (point:MapPoint)=>void; location?:MapPoint;
 }) {
   const {Marker}=library;
   return <>{stops?.filter(s => s.coordinates?.length === 2 && s.coordinates.every(Number.isFinite)).map(stop => {
-    const action = onSelect && (stop.selectable || (!stop.busLine && !stop.guidance)) ? () => onSelect(stop.id) : undefined;
+    const action = stop.clusterCount && onExpandGroup ? () => onExpandGroup(stop.coordinates) : onSelect && (stop.selectable || (!stop.busLine && !stop.guidance)) ? () => onSelect(stop.id) : undefined;
     return <Marker key={stop.id} lngLat={stop.coordinates} onPress={action}>
-      <View accessible accessibilityRole={action ? 'button' : 'image'} accessibilityLabel={mapStopLabel(stop)}
+      <View accessible accessibilityRole={action ? 'button' : 'image'} accessibilityLabel={stop.clusterCount ? t(`${stop.clusterCount} stops. Zoom in`, `${stop.clusterCount} תחנות. התקרבות`) : mapStopLabel(stop)}
         accessibilityState={action ? {selected:selected===stop.id}:undefined} onAccessibilityTap={action}
         style={{width:48,height:48}} />
     </Marker>;
@@ -166,7 +167,7 @@ function NativeMap({
   cameraMode,
   animateCamera,
   recenterKey,
-  onExplore, onPickerCenter,
+  onExplore, onPickerCenter, onViewportSettled,
 }: OpenFreeMapProps & { library: MapLibre; onRetry: () => void }) {
   const { Map, Camera } = library;
   const [status, setStatus] = useState('Loading map…');
@@ -177,6 +178,15 @@ function NativeMap({
   const initialView = useRef({center,zoom}).current;
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
+  const viewportRevision = useRef(0);
+  useEffect(() => {
+    if (!onViewportSettled || status || suspended || failed) return;
+    const revision = ++viewportRevision.current;
+    void map.current?.getBounds().then(bounds => {
+      if (viewportRevision.current === revision) onViewportSettled(bounds);
+    }).catch(() => { /* A subsequent settled event can supply bounds. */ });
+    return () => { viewportRevision.current++; };
+  }, [onViewportSettled, status, suspended, failed]);
   const projectAnchor = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     if (!anchor || status || suspended || failed) return;
@@ -240,6 +250,12 @@ function NativeMap({
     exploreLatest.current?.();
     move({center:point,zoom:level}, reducedMotion === false ? 250 : 0);
   }, [move, reducedMotion]);
+  const expandGroup = useCallback((point: MapPoint) => {
+    const view = map.current;
+    void view?.getZoom().then(level => {
+      if (map.current === view && Number.isFinite(level)) expandCluster(point, Math.min(20, level + 2));
+    }).catch(() => { /* The map may be detached after a tap. */ });
+  }, [expandCluster]);
   useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !suspended, move);
   useEffect(() => {
     const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
@@ -275,7 +291,11 @@ function NativeMap({
           projectAnchor.current?.();
           pickerPoint.current = event.nativeEvent.center;
           if (suspended) { pickerPending.current = true; return; }
-          if (pickerReady.current) onPickerCenter?.(pickerPoint.current);
+          if (pickerReady.current) {
+            onPickerCenter?.(pickerPoint.current);
+            viewportRevision.current++;
+            onViewportSettled?.(event.nativeEvent.bounds);
+          }
         }}
         onLayout={anchor ? () => projectAnchor.current?.() : undefined}
         onDidFinishLoadingMap={() => {
@@ -287,11 +307,13 @@ function NativeMap({
       >
         <Camera ref={camera} initialViewState={initialView} />
         <ItineraryOverlay library={library} route={route} />
-        <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader} onSelect={interactive && !suspended ? onSelectStop : undefined}
-          onExpand={interactive && !suspended ? expandCluster : undefined} onTapHandled={markStationTap} />
+        <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader}
+          grouped={!!onViewportSettled} animateGroups={!!onViewportSettled && reducedMotion === false} onSelect={interactive && !suspended ? onSelectStop : undefined}
+          onExpand={interactive && !suspended ? expandCluster : undefined}
+          onExpandGroup={interactive && !suspended && onViewportSettled ? expandGroup : undefined} onTapHandled={markStationTap} />
         <GuidanceBadges library={library} stops={partition.markers} onSelect={interactive && !suspended ? onSelectStop : undefined}
           onTapHandled={markStationTap}/>
-        {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onSelect={interactive ? onSelectStop : undefined}/>}
+        {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onExpandGroup={interactive && onViewportSettled ? expandGroup : undefined} onSelect={interactive ? onSelectStop : undefined}/>}
         {Array.isArray(userLocation) && userLocation.length === 2 && (
           <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading && !backgrounded} />
         )}

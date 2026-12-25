@@ -1,3 +1,4 @@
+import { useScheduledDepartures } from '../hooks/use-scheduled-departures';
 import { backChevron, forwardChevron } from '@/i18n/interface-locale';
 import { AtlasAction, AtlasHeading, AtlasNote, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { GhostMapDetail } from '@/components/ui/ghost-loader';
@@ -12,7 +13,7 @@ import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
-import {useQuery} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import { stationCatalog, getTransitServiceDay, stationTimetable, transitApi } from '@/services/transit/transit';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
@@ -65,11 +66,19 @@ export function StationScreen() {
   const [showAll, setShowAll] = useState(false);
   const [opposite, setOpposite] = useState(direction === '1');
   const [saved, toggleFavorite] = useFavorite('station', id);
+  const queryClient = useQueryClient();
   const query=useQuery({queryKey:['transit','station-board',id,opposite],
-    queryFn:async()=>{await stationCatalog.load();return transitApi.getStation(id,opposite) ?? null;}});
+    queryFn: async () => {
+      const stop = queryClient.getQueryData<Parameters<typeof transitApi.getStation>[2]>(['transit', 'gtfs-stop', id]);
+      if (!stop) await stationCatalog.load();
+      return transitApi.getStation(id, opposite, stop) ?? null;
+    }});
   const station=query.data ?? undefined;
   const today = getTransitServiceDay();
   const serviceDay = dateAt(today, dayOffset).toISOString().slice(0, 10);
+  const board = useScheduledDepartures(station?.gtfs ? station.id : undefined, tab === 'Timetable' ? serviceDay : undefined);
+  const serverRows = board.data?.status === 'available' ? board.data.departures : [];
+  const clock = new Intl.DateTimeFormat(t('en','he'), {timeZone:'Asia/Jerusalem', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
   const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
     [station, today, serviceDay, line, tab]);
 
@@ -102,15 +111,29 @@ export function StationScreen() {
           <AtlasHeading title={station.name} detail={station.destinations.filter(item => item.lines.some(id => station.lineIds.includes(id))).map(item => item.name).join(' · ')} />
           <View style={styles.headingRow}>
             <Text style={styles.muted}>{modeName(station.mode)} · {station.lineIds.join(' · ')}</Text>
-            <FeedbackPressable accessibilityRole="button" onPress={() => { playHaptic('selection'); setShowAll(false); setOpposite(!opposite); }} style={styles.direction}>
+            {!station.gtfs && <FeedbackPressable accessibilityRole="button" onPress={() => { playHaptic('selection'); setShowAll(false); setOpposite(!opposite); }} style={styles.direction}>
               <Text style={styles.numberText}>{opposite ? t('Original direction','הכיוון המקורי') : t('Other direction','הכיוון הנגדי')} ⇄</Text>
-            </FeedbackPressable>
+            </FeedbackPressable>}
           </View>
           {!station.boardingStopNumber && <Text style={styles.muted}>{t('Boarding point unknown. The map shows the station area.','נקודת העלייה אינה ידועה. המפה מציגה את אזור התחנה.')}</Text>}
-          <AtlasNote>{t('Simulated times','הזמנים בהדמיה')}</AtlasNote>
+          {station.lineIds.length > 0 && <AtlasNote>{t('Simulated times','הזמנים בהדמיה')}</AtlasNote>}
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
-          {tab === 'Arrivals' ? <View style={styles.section}>
+          {station.gtfs ? <View style={styles.section}>
+            <AtlasNote>{t('Scheduled departures','יציאות מתוכננות')}</AtlasNote>
+            {tab === 'Timetable' && <StationDates today={today} value={dayOffset} onSelect={setDayOffset} />}
+            {serverRows.length > 0 ? <Timetable source="scheduled" rows={(showAll ? serverRows : serverRows.slice(0,12)).map(row => ({
+              line: [row.line,row.destination].filter(Boolean).join(' · '),
+              time: clock.format(new Date(row.departureAt)),
+              expected: '',
+              status: 'Scheduled',
+            }))} /> : <Text style={styles.muted}>{board.isPending
+              ? t('Loading departures…','טוען יציאות…')
+              : board.isError || board.data?.status === 'unavailable'
+                ? t('Scheduled departures unavailable.','היציאות המתוכננות אינן זמינות.')
+                : t('No scheduled departures.','אין יציאות מתוכננות.')}</Text>}
+            {serverRows.length > 12 && <AtlasAction secondary label={showAll ? t('Show fewer departures','הצגת פחות יציאות') : t('Show all departures','הצגת כל היציאות')} onPress={() => setShowAll(!showAll)} />}
+          </View> : tab === 'Arrivals' ? <View style={styles.section}>
             {(showAll ? station.arrivals : station.arrivals.slice(0,12)).map((arrival) => (
               <FeedbackPressable key={arrival.line + ':' + arrival.name + ':' + arrival.minutes} accessibilityRole="button" accessibilityLabel={modeName(station.mode) + ' ' + arrival.line + ' ' + arrival.name + ' ' + arrival.via + t(', in ',', בעוד ') + arrival.minutes + t(' minutes. Following departure in ',' דקות. היציאה הבאה בעוד ') + arrival.next + t(' minutes. Simulated times.',' דקות. הזמנים בהדמיה.')} onPress={() => router.push({ pathname: '/lines/[id]', params: { id: arrival.line, ...(opposite && { direction: 'reverse' }) } })} style={styles.arrival}>
                 <View style={[styles.headingRow,narrow && styles.stack]}>

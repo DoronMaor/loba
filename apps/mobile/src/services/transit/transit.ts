@@ -1,8 +1,9 @@
-import {createStationCatalog, sampleCatalogKey} from './station-catalog-cache';
+import {createStationCatalog} from './station-catalog-cache';
 import {stationCacheStorage} from './station-cache-storage';
 import { createCatalogIndex } from './catalog-index';
 import { modeSearchTerms, transportColors, type TransportMode } from '@/services/transit/transport-mode';
 import { colors } from '@/theme/index';
+import { backendClient, type BackendLine, type BackendStop } from '../api/backend-client';
 import { mockApi } from '../demo/mock-api';
 
 const schedule = [
@@ -52,6 +53,7 @@ const lines: Line[] = [
 ];
 
 interface Stop {
+  gtfs?: true;
   coordinates: [number, number];
   id: string;
   name: string;
@@ -62,26 +64,9 @@ interface Stop {
   lineIds: string[];
 }
 
-const stops: Stop[] = [
-  { coordinates: [34.8878, 32.0924], id: 'central', name: 'Central Station', detail: 'Origin terminal', minutes: 0, number: '31840', mode: 'bus', lineIds: ['51', '66', '82'] },
-  { coordinates: [34.8811, 32.0894], id: 'rothschild', name: 'Pinsker / Rothschild', detail: '0.8 km · 3 min', minutes: 2, number: '31842', mode: 'bus', lineIds: ['51', '66', '82'] },
-  { coordinates: [34.8762, 32.0921], id: 'jabotinsky', name: 'Jabotinsky / Rothschild', detail: '1.4 km · 6 min', minutes: 5, number: '31844', mode: 'bus', lineIds: ['51', '66', '164'] },
-  { coordinates: [34.8675, 32.0905], id: 'beilinson', name: 'Beilinson Hospital', detail: '2.1 km · 9 min', minutes: 8, number: '31846', mode: 'bus', lineIds: ['51', '66'] },
-  { coordinates: [34.8491, 32.0914], id: 'geha', name: 'Geha Junction', detail: '3.8 km · 12 min', minutes: 11, number: '31848', mode: 'bus', lineIds: ['51', '82', '25'] },
-  { coordinates: [34.7922, 32.0744], id: 'azrieli', name: 'Azrieli Center', detail: '9.4 km · 30 min', minutes: 21, number: '31850', mode: 'bus', lineIds: ['51', '82', '164'] },
-  { coordinates: [34.798, 32.0836], id: 'savidor-rail', name: 'Tel Aviv Savidor Center', detail: 'Tel Aviv', minutes: 0, number: '3700', mode: 'train', lineIds: ['RE1'] },
-  { coordinates: [34.7932, 32.0736], id: 'hashalom-rail', name: 'Tel Aviv HaShalom', detail: 'Tel Aviv', minutes: 5, number: '4600', mode: 'train', lineIds: ['RE1'] },
-  { coordinates: [34.8487, 32.0911], id: 'geha-light-rail', name: 'Geha Light Rail', detail: 'Bnei Brak', minutes: 0, number: '9120', mode: 'lightRail', lineIds: ['R1'] },
-  { coordinates: [34.7895, 32.0791], id: 'shaul-light-rail', name: 'Sha’ul HaMelekh', detail: 'Tel Aviv', minutes: 10, number: '9210', mode: 'lightRail', lineIds: ['R1'] },
-];
+const stops: Stop[] = [];
 
-// Keep these illustrative Home pins separate from catalog stations and real services.
-const homeRailStops: Stop[] = [
-  { id: 'sample-home-train', name: 'Train station', coordinates: [34.8018, 31.8978], mode: 'train',
-    detail: 'Map', number: '99001', minutes: 0, lineIds: [] },
-  { id: 'sample-home-light-rail', name: 'Light rail station', coordinates: [34.8208, 31.8883], mode: 'lightRail',
-    detail: 'Map', number: '99002', minutes: 0, lineIds: [] },
-];
+const homeRailStops: Stop[] = [];
 
 // Catalog rail fixtures have scheduled departures, not vehicle predictions.
 function sampleRailSchedule(line: string): TransitDeparture[] {
@@ -190,13 +175,63 @@ function sampleMarkers() {
       ...homeRailStops.map(({ id, name, coordinates, mode }) => ({ id, name, coordinates, stationMode: mode })),
     ];
   }
-// This partition contains only the published sample Home markers and their catalog.
-export const stationCatalog=createStationCatalog(sampleCatalogKey,stationCacheStorage,async()=>({
-  markers:sampleMarkers().map(({id,name,coordinates,stationMode})=>({id,name,coordinates:[coordinates[0],coordinates[1]],stationMode})),
-  stations:[...stops,...homeRailStops],
-  lines:lines.map(l=>({id:l.id,from:l.from,to:l.to,color:l.color,mode:l.mode??'bus',operator:l.operator??'Dan',
-    stopIds:stops.filter(s=>s.lineIds.includes(l.id)).map(s=>s.id)})),
-}));
+function mapBackendMode(mode: BackendLine['mode']): TransportMode {
+  if (mode === 'rail') return 'train';
+  if (mode === 'light_rail') return 'lightRail';
+  return 'bus';
+}
+
+export function mapBackendStop(stop: BackendStop): Stop {
+  return {
+    gtfs: true,
+    id: stop.id,
+    name: stop.name || stop.id,
+    detail: stop.code ? `Stop ${stop.code}` : 'Israel GTFS',
+    minutes: 0,
+    number: stop.code || stop.id,
+    mode: 'bus',
+    coordinates: [stop.lon, stop.lat],
+    lineIds: [],
+  };
+}
+
+// Fetches real Israeli GTFS stations and lines from the Loba backend (/api/v1/stops, /api/v1/lines).
+export const stationCatalog = createStationCatalog('mot-israel-gtfs-v3', stationCacheStorage, async () => {
+  const [backendStops, backendLines] = await Promise.all([
+    backendClient.fetchStops([34.2, 29.4, 35.9, 33.4], 40000),
+    backendClient.fetchLines('', 200),
+  ]);
+  const mappedStations = backendStops.map(mapBackendStop);
+  const seenLines = new Set<string>();
+  const mappedLines = backendLines.flatMap((l) => {
+    const id = l.id;
+    if (!id || seenLines.has(id)) return [];
+    seenLines.add(id);
+    const mode = mapBackendMode(l.mode);
+    const parts = (l.longName || '').split(/<->|-/).map((p) => p.trim()).filter(Boolean);
+    const from = parts[0] || l.shortName || id;
+    const to = parts[parts.length - 1] || from;
+    return [{
+      id,
+      from,
+      to,
+      color: mode === 'train' ? transportColors.train : mode === 'lightRail' ? transportColors.lightRail : colors.bus,
+      mode,
+      operator: l.agencyId || 'MOT',
+      stopIds: [] as string[],
+    }];
+  });
+  return {
+    markers: mappedStations.map(({ id, name, coordinates, mode }) => ({
+      id,
+      name,
+      coordinates: [coordinates[0], coordinates[1]] as [number, number],
+      stationMode: mode,
+    })),
+    stations: mappedStations,
+    lines: mappedLines,
+  };
+});
 
 export const transitApi = {
   getHomeStations: sampleMarkers,
@@ -289,9 +324,9 @@ export const transitApi = {
     const rail=!!line.mode && line.mode!=='bus';
     return {...lineResult(line),stops:lineStops,vehicles:rail?[]:vehicles,schedule:rail?sampleRailSchedule(id):schedule};
   },
-  getStation(id: string, opposite = false) {
+  getStation(id: string, opposite = false, stop?: Stop) {
     const cache=stationCatalog.peek();
-    const station = cache ? cache.byStop.get(id) : stops.find((entry) => entry.id === id) ?? homeRailStops.find((entry) => entry.id === id);
+    const station = stop ?? (cache ? cache.byStop.get(id) : stops.find((entry) => entry.id === id) ?? homeRailStops.find((entry) => entry.id === id));
     if (!station) return undefined;
     const stationLines = station.lineIds.flatMap((lineId) => {const line=cache?cache.byLine.get(lineId):linesById.get(lineId);return line?[line]:[];});
     const stationArrivals = station.mode === 'bus'
@@ -299,6 +334,7 @@ export const transitApi = {
       : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, next: 21 }));
     return {
       ...station,
+      gtfs: 'gtfs' in station && station.gtfs === true,
       // The feed has a station identity, but no verified boarding point for the return direction.
       boardingStopNumber: opposite ? null : station.number,
       arrivals: stationArrivals,

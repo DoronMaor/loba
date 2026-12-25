@@ -12,7 +12,7 @@ export type CatalogMarker = {id:string; name:string; coordinates:[number,number]
 export type RegionCatalog = {markers:CatalogMarker[]; stations:CatalogStation[]; lines:CatalogLine[]};
 const text=(s:unknown):s is string => typeof s==='string' && s.length>0 && s.length<=256;
 const mode=(x:unknown)=>x==='bus'||x==='train'||x==='lightRail';
-const list=(x:unknown):x is unknown[]=>Array.isArray(x)&&x.length<=512;
+const list=(x:unknown):x is unknown[]=>Array.isArray(x)&&x.length<=50000;
 const ids=(x:unknown)=>list(x)&&x.every(text);
 function valid(x:unknown):x is RegionCatalog {
   if (!record(x)||!list(x.stations)||!list(x.lines)||!list(x.markers)) return false;
@@ -44,7 +44,7 @@ export function createStationCatalog(key:string, storage:RecordStorage, fetchCat
   function hydrate() {
     return reading ??= (async()=>{
       try {
-        const raw=await storage.read(); if(!raw||raw.length>512_000)return;
+        const raw=await storage.read(); if(!raw||raw.length>15_000_000)return;
         const v:unknown=JSON.parse(raw);
         if(record(v)&&v.version===1&&v.key===key&&typeof v.fetched==='number'&&Number.isFinite(v.fetched)&&
           v.fetched<=now()&&now()-v.fetched<catalogTTL&&valid(v.data))current=build(v.data,v.fetched);
@@ -58,7 +58,7 @@ export function createStationCatalog(key:string, storage:RecordStorage, fetchCat
       if(!valid(data))throw new Error('Station catalog is unavailable');
       const snapshot=build(data,now()); current=snapshot;
       const raw=JSON.stringify({version:1,key,fetched:snapshot.fetched,data});
-      if(raw.length<=512_000)try{await storage.write(raw);}catch{/* Read-only/full storage: session cache still works. */}
+      if(raw.length<=15_000_000)try{await storage.write(raw);}catch{/* Read-only/full storage: session cache still works. */}
       return snapshot;
     })().finally(()=>{loading=undefined;});
   }

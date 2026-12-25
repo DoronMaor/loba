@@ -1,11 +1,18 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
 
 	"github.com/DoronMaor/loba/services/backend/internal/platform/config"
 	"github.com/DoronMaor/loba/services/backend/internal/platform/logging"
+	"github.com/DoronMaor/loba/services/backend/internal/transit"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -15,5 +22,63 @@ func main() {
 		os.Exit(1)
 	}
 	logger := logging.New("loba-ingest", cfg.Environment, cfg.LogLevel)
-	logger.Info("ingest_ready", slog.String("status", "milestone_2_gtfs_pipeline_pending"))
+
+	if cfg.DatabaseURL == "" {
+		logger.Error("missing_database_url")
+		os.Exit(1)
+	}
+
+	gtfsURL := os.Getenv("LOBA_GTFS_URL")
+	if gtfsURL == "" {
+		gtfsURL = transit.DefaultIsraelGTFSURL
+	}
+
+	intervalHours := 24
+	if raw := os.Getenv("LOBA_GTFS_REFRESH_INTERVAL_HOURS"); raw != "" {
+		if h, err := strconv.Atoi(raw); err == nil && h > 0 {
+			intervalHours = h
+		}
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("postgres_connect_failed", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	runOnce := func() {
+		runCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+		defer cancel()
+		res, err := transit.IngestGTFSFromURL(runCtx, pool, gtfsURL, logger)
+		if err != nil {
+			logger.Error("gtfs_ingest_failed", slog.String("error", err.Error()))
+			return
+		}
+		logger.Info("gtfs_ingest_finished",
+			slog.Int64("version_id", res.VersionID),
+			slog.Bool("skipped", res.Skipped),
+			slog.Int("stops", res.Stops),
+			slog.Int("routes", res.Routes),
+		)
+	}
+
+	logger.Info("gtfs_scheduler_started", slog.Int("interval_hours", intervalHours), slog.String("url", gtfsURL))
+	runOnce()
+
+	ticker := time.NewTicker(time.Duration(intervalHours) * time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			logger.Info("gtfs_scheduler_stopped")
+			return
+		case <-ticker.C:
+			runOnce()
+		}
+	}
 }

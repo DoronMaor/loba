@@ -12,6 +12,7 @@ import (
 	"github.com/DoronMaor/loba/services/backend/internal/platform/config"
 	"github.com/DoronMaor/loba/services/backend/internal/platform/httpserver"
 	"github.com/DoronMaor/loba/services/backend/internal/platform/logging"
+	"github.com/DoronMaor/loba/services/backend/internal/transit"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
 	"github.com/redis/go-redis/v9"
@@ -30,6 +31,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var transitStore *transit.Store
 	if cfg.DatabaseURL != "" {
 		pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 		if err != nil {
@@ -38,6 +40,7 @@ func main() {
 		}
 		defer pool.Close()
 		checks["postgres"] = pool.Ping
+		transitStore = transit.NewStore(pool)
 	}
 
 	if cfg.RedisURL != "" {
@@ -71,7 +74,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:         cfg.HTTPAddr,
-		Handler:      httpserver.NewRouter(httpserver.Dependencies{Logger: logger, Version: "0.1.0", Checks: checks}),
+		Handler:      httpserver.NewRouter(httpserver.Dependencies{Logger: logger, Version: "0.1.0", Checks: checks, TransitStore: transitStore}),
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
 	}

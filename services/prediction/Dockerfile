@@ -17,4 +17,4 @@ USER appuser
 
 EXPOSE 8090
 
-CMD ["uv", "run", "--no-dev", "uvicorn", "loba_prediction.app:app", "--host", "0.0.0.0", "--port", "8090"]
+CMD ["/app/.venv/bin/uvicorn", "loba_prediction.app:app", "--host", "0.0.0.0", "--port", "8090"]

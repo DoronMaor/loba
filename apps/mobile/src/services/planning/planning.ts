@@ -1,6 +1,7 @@
 import { rehovotStopCoords } from '../demo/mock-stop-coordinates';
 import { type TransportMode } from '@/services/transit/transport-mode';
 import { clock, currentMinute, minute, type TripTime } from '../../lib/time/trip-time';
+import { backendClient } from '../api/backend-client';
 import { mockApi } from '../demo/mock-api';
 
 export type RouteLeg =
@@ -179,6 +180,11 @@ export interface PlanningClient {
 export const planningClient: PlanningClient = {
   async getLineContext(params) { return resolveLineContext(params); },
   async listPreviewRoutes(destinationId, request) {
+    // Non-blocking backend reachability probe when EXPO_PUBLIC_LOBA_API_URL is configured;
+    // falls back seamlessly to local preview routes when offline.
+    if (process.env.EXPO_PUBLIC_LOBA_API_URL) {
+      void backendClient.getTransitStatus();
+    }
     const trip = await mockApi.planTrip(destinationId, request);
     if ([trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-'))) return { trip, headlineGeometry: [], routes: [] };
     if (!request.originId && request.origin?.trim()) trip.origin = request.origin.trim();

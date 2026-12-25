@@ -14,7 +14,7 @@ function timetableStatus(status: string) {
   return delay ? t(status, 'איחור של ' + delay[1] + ' דק׳') : status;
 }
 
-export function Timetable({ rows }: { rows: readonly TransitDeparture[] }) {
+export function Timetable({ rows, source = 'sample' }: { rows: readonly TransitDeparture[]; source?: 'sample' | 'scheduled' }) {
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / Math.max(1,fontScale) < 380;
   const headings = [message('line'),message('scheduled'),message('expected'),message('status')];
@@ -24,7 +24,7 @@ export function Timetable({ rows }: { rows: readonly TransitDeparture[] }) {
       const expected = row.status === 'Scheduled' ? null : row.expected;
       const status = timetableStatus(row.status);
       return <View key={row.line+':'+row.time+':'+index} accessible
-      accessibilityLabel={[row.line,headings[1]+' '+row.time,expected ? headings[2]+' '+expected : message('noPrediction'),status,message('simulated')].join(', ')}
+      accessibilityLabel={[row.line,headings[1]+' '+row.time,expected ? headings[2]+' '+expected : message('noPrediction'),status,...(source === 'sample' ? [message('simulated')] : [])].join(', ')}
       style={[s.between,s.schedule,stacked && s.stack]}>
       {[row.line,row.time,expected ?? message('noPrediction'),status].map((value,i) => <Text key={i}
         style={[!stacked && s.column,i === 0 || i === 2 ? s.title : s.secondary]}>

@@ -75,8 +75,24 @@ services:
         condition: service_healthy
       prediction:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:${LOBA_API_PORT:-8080}:8080"
+    networks:
+      - loba_internal
+
+  ingest:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    entrypoint: ["/usr/local/bin/loba-ingest"]
+    environment:
+      LOBA_ENV: ${LOBA_ENV:-development}
+      LOBA_LOG_LEVEL: ${LOBA_LOG_LEVEL:-info}
+      LOBA_DATABASE_URL: postgres://${POSTGRES_USER:-loba}:${POSTGRES_PASSWORD:-loba_dev_password}@postgres:5432/${POSTGRES_DB:-loba}?sslmode=disable
+      LOBA_GTFS_URL: ${LOBA_GTFS_URL:-https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip}
+      LOBA_GTFS_REFRESH_INTERVAL_HOURS: ${LOBA_GTFS_REFRESH_INTERVAL_HOURS:-24}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
     networks:
       - loba_internal
 

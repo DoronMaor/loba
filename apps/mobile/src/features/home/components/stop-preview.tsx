@@ -12,7 +12,7 @@ import { GhostBar } from '@/components/ui/ghost-loader';
 import { Icon } from '@/components/icons/icon';
 
 import { atlasCopy as t } from '@/i18n/interface-locale';
-const sourceLabel = {sample: ['Departures','יציאות'], scheduled: ['Scheduled only','לוח זמנים בלבד'], realtime: ['Live departures','יציאות בזמן אמת']} as const;
+const sourceLabel = {static: ['Stop information','פרטי תחנה'], sample: ['Departures','יציאות'], scheduled: ['Scheduled only','לוח זמנים בלבד'], realtime: ['Live departures','יציאות בזמן אמת']} as const;
 
 export function StopPreview({ stop, onOpen, onDismiss, bottom }: {
   stop: HomeStopPreview;

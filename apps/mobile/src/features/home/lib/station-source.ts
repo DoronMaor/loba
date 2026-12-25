@@ -1,7 +1,7 @@
 import { validPoint } from '@/lib/geo/geo-point';
 import type { MapStop } from './open-free-map-config';
 
-type Properties = { stationId: string; sprite: string; iconScale: number };
+type Properties = { stationId: string; sprite: string; iconScale: number; groupCount?: number };
 type Stations = GeoJSON.FeatureCollection<GeoJSON.Point, Properties>;
 export const STATION_CLUSTER_MAX_ZOOM = 10;
 const empty: readonly MapStop[] = [];
@@ -28,12 +28,12 @@ export function createStationPartition() {
     if (data.features.length !== stations.length || stations.some((s,i) => {
       const f = data.features[i];
       return f.properties.stationId !== s.id || f.properties.sprite !== 'loba-sign-' + (s.stationMode ?? 'bus')
-        || f.properties.iconScale !== (s.stationMode ? 1 : 0.75)
+        || f.properties.groupCount !== s.clusterCount || f.properties.iconScale !== (s.stationMode ? 1 : 0.75)
         || f.geometry.coordinates[0] !== s.coordinates[0] || f.geometry.coordinates[1] !== s.coordinates[1];
     })) {
       data = {type:'FeatureCollection', features:stations.map(s => ({
         type:'Feature', geometry:{type:'Point', coordinates:[...s.coordinates]},
-        properties:{stationId:s.id, sprite:'loba-sign-' + (s.stationMode ?? 'bus'), iconScale:s.stationMode ? 1 : 0.75},
+        properties:{stationId:s.id, sprite:'loba-sign-' + (s.stationMode ?? 'bus'), iconScale:s.stationMode ? 1 : 0.75, ...(s.clusterCount ? {groupCount:s.clusterCount} : {})},
       }))};
     }
     if (!chosen) picked=undefined;
@@ -51,6 +51,10 @@ export function createStationPartition() {
 
 export function stationHit(feature?: GeoJSON.Feature) {
   if (!feature || feature.geometry.type !== 'Point') return;
+  if (typeof feature.properties?.groupCount === 'number') {
+    const [lng,lat] = feature.geometry.coordinates;
+    return {kind:'group' as const, center:[lng,lat] as [number,number]};
+  }
   if (feature.properties?.cluster === true && typeof feature.properties.cluster_id === 'number') {
     const [lng,lat] = feature.geometry.coordinates;
     return {kind:'cluster' as const, id:feature.properties.cluster_id, center:[lng,lat] as [number,number]};

@@ -1,34 +1,69 @@
-import {useEffect} from 'react';
-import {runWhileForeground} from '@/lib/lifecycle/foreground-work';
+import { useScheduledDepartures } from '@/features/transit/hooks/use-scheduled-departures';
+import { colors } from '@/theme/index';
+import { useDeferredValue, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { homeTransit } from '@/features/home/api/home-transit';
+import type { StopBounds } from '@/services/api/backend-client';
+import { homeTransit, type HomeStopPreview } from '@/features/home/api/home-transit';
+import { catalogTTL } from '@/services/transit/station-catalog-cache';
 
-export function useHomeTransit(inSampleArea: boolean, selectedId?: string) {
-  const nearby = useQuery({
-    queryKey: ['home-transit', 'nearby', 'sample-area'], enabled: inSampleArea,
-    staleTime:q=>Math.max(0,(q.state.data?.expiresAt ?? 0)-q.state.dataUpdatedAt),
-    queryFn: () => homeTransit.nearby('sample-area'),
+function roundBounds(bounds: StopBounds | undefined): StopBounds | undefined {
+  if (!bounds || bounds.length !== 4 || !bounds.every(Number.isFinite)) return;
+  const [west, south, east, north] = bounds;
+  if (west >= east || south >= north) return;
+  // Reuse queries across small camera moves and send only rounded map bounds.
+  const cellsPerDegree = 50;
+  return [
+    Math.max(-180, Math.floor(west * cellsPerDegree) / cellsPerDegree),
+    Math.max(-90, Math.floor(south * cellsPerDegree) / cellsPerDegree),
+    Math.min(180, Math.ceil(east * cellsPerDegree) / cellsPerDegree),
+    Math.min(90, Math.ceil(north * cellsPerDegree) / cellsPerDegree),
+  ];
+}
+
+export function useHomeTransit(viewport?: StopBounds, selectedId?: string, active = true) {
+  const rounded = roundBounds(viewport);
+  const [west, south, east, north] = rounded ?? [];
+  const [settled, setSettled] = useState<StopBounds>();
+  useEffect(() => {
+    if (west === undefined || south === undefined || east === undefined || north === undefined) {
+      setSettled(undefined);
+      return;
+    }
+    if (!active) return;
+
+    // Coalesce rapid camera settles before replacing the native source.
+    const timer = setTimeout(() => setSettled([west, south, east, north]), 150);
+    return () => clearTimeout(timer);
+  }, [west, south, east, north, active]);
+
+  const bounds = rounded && settled;
+  const query = useQuery({
+    queryKey: ['home-transit', 'nearby', bounds],
+    enabled: active && !!bounds,
+    staleTime: catalogTTL,
+    queryFn: ({signal}) => bounds ? homeTransit.nearby(bounds, signal) : Promise.resolve(null),
   });
-  const expiry=nearby.data?.expiresAt;
-  const refresh=nearby.refetch;
-  useEffect(()=>{
-    if(!inSampleArea || !expiry)return;
-    return runWhileForeground(()=>{
-      const timer=setTimeout(()=>{void refresh();},Math.max(0,expiry-Date.now()));
-      return ()=>clearTimeout(timer);
-    });
-  },[inSampleArea,expiry,refresh]);
-  const eligible=inSampleArea && !!expiry && Date.now()<expiry;
-  const selection = eligible && selectedId && nearby.data?.stations.some(s => s.id === selectedId) ? selectedId : undefined;
-  const preview = useQuery({
-    queryKey: ['home-transit', 'preview', selection], enabled: !!selection,
-    queryFn: () => selection ? homeTransit.preview(selection) : Promise.resolve(null),
-  });
-  const staticPreview=selection ? homeTransit.cachedPreview(selection) : undefined;
-  const selected=staticPreview ? (preview.data && !preview.isError ? {...staticPreview,...preview.data}
-    : {...staticPreview,boardState:preview.isError || preview.data===null ? 'unavailable' as const : 'loading' as const}) : preview.data;
-  // Disabled queries retain cache; never reveal it before a real fix, or during a ride.
-  return { nearby: eligible ? nearby.data : undefined, preview: selection ? selected : undefined,
-    failed: inSampleArea && (nearby.isError || (!!selection && (preview.isError || preview.data === null))),
-    retry: () => selection ? preview.refetch() : nearby.refetch() };
+  const deferred = useDeferredValue(query.data);
+  const nearby = bounds ? deferred ?? undefined : undefined;
+  const station = nearby?.stations.find(stop => stop.id === selectedId);
+  const board = useScheduledDepartures(station?.id, undefined, active);
+  const available = board.data?.status === 'available' && !board.isError;
+  const departures = available ? (board.data?.departures ?? []).slice(0, 3).map(departure => ({
+    id: JSON.stringify([departure.tripId, departure.stopId, departure.stopSequence, departure.departureAt]),
+    line: departure.line,
+    destination: departure.destination,
+    minutes: Math.max(0, Math.ceil((Date.parse(departure.departureAt) - board.dataUpdatedAt) / 60_000)),
+    color: colors.bus,
+  })) : [];
+  const mode = board.data?.departures[0]?.mode;
+  const preview: HomeStopPreview | undefined = station && {
+    source: available ? 'scheduled' : 'static',
+    id: station.id,
+    name: station.name,
+    number: station.number,
+    mode: mode === 'rail' ? 'train' : mode === 'light_rail' ? 'lightRail' : station.mode,
+    boardState: available ? undefined : board.isPending ? 'loading' : 'unavailable',
+    departures,
+  };
+  return { nearby, station, preview, failed: !!bounds && query.isError, retry: query.refetch };
 }

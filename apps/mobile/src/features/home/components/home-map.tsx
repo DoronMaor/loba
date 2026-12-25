@@ -184,6 +184,7 @@ export const HomeMap = memo(function HomeMap({
   animateCamera,
   recenterKey,
   onExplore,
+  onViewportSettled,
 }: {
   paused?: boolean;
   plainFallback?: boolean;
@@ -205,6 +206,7 @@ export const HomeMap = memo(function HomeMap({
   animateCamera?: boolean;
   recenterKey?: number;
   onExplore?: () => void;
+  onViewportSettled?: OpenFreeMapProps['onViewportSettled'];
 }) {
   return (
     <View pointerEvents={interactive ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
@@ -228,6 +230,7 @@ export const HomeMap = memo(function HomeMap({
         animateCamera={animateCamera}
         recenterKey={recenterKey}
         onExplore={onExplore}
+        onViewportSettled={onViewportSettled}
         fallback={<MapFallback plain={plainFallback} userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId} anchor={anchor}
           onSelectStop={interactive ? onSelectStop : undefined} />}
       />

@@ -39,8 +39,16 @@ This document tracks backend implementation milestones, architectural reconcilia
 | Sensitive Data Leakage / Tracking | Logs, traces, private rides | Structured `slog` redaction of coordinates, tokens, destinations, and PII; private rides use TTL-bounded ephemeral state with zero history retention. |
 | Internal Service Exposure | Postgres, Redis, NATS, OTP, Python | Private Docker network only; no public port bindings in production; Tailscale-only admin access. |
 
+The mobile client uses the Go API for backend requests. Prediction stays on the Docker network. Any future rider-facing ETA endpoint belongs in the Go API contract. Production publishes only Caddy's HTTP and HTTPS ports. The development override binds the Go API and local infrastructure tools to loopback.
+
 ## External Blockers (Founder Involvement)
 
 - Restricted Ministry of Transport SIRI credentials and static outbound IP registration.
 - Production VPS provisioning, domain/Cloudflare DNS, managed Supabase project, and Restic off-site backup bucket.
 - APNs/FCM push credentials and legal review of Israeli privacy/data-retention terms.
+
+### Scheduled GTFS refresh and departure boards
+
+The importer refreshes at startup and every `LOBA_GTFS_REFRESH_INTERVAL_HOURS` hours (24 by default). It stores the original compressed Ministry archive in Postgres so optional feed files and unused columns remain available. It streams agencies, stops, routes, trips, timed stop times, weekly service calendars, and calendar exceptions into the versioned tables. The advisory lock serializes imports. A failed import leaves the current dataset active. A matching checksum skips a refresh after its original archive has been retained.
+
+The departure board serves scheduled pickup times by stop or parent station and includes route identity, line, mode, destination, and pickup rules. It applies Israel service days, overnight times, and calendar additions and removals. Live disruptions and closure status require an operational realtime source. Shapes, transfers, and additional feed metadata remain in the original archive until given dedicated read models. Historical datasets and archives are retained, so Postgres storage use grows with each distinct feed.

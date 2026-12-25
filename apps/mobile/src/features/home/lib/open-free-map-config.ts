@@ -1,3 +1,4 @@
+import type { StopBounds } from '@/services/api/backend-client';
 import { transportLabels, type TransportMode } from '@/services/transit/transport-mode';
 import type { ReactNode } from 'react';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
@@ -10,6 +11,7 @@ export type MapStop = {
   coordinates: [number, number];
   busLine?: string;
   stationMode?: TransportMode;
+  clusterCount?: number;
   selectable?: boolean;
   guidance?: { icon: 'walk' | 'swap' | 'car' | 'pin' | 'bus' | 'train' | 'lightRail' | 'check' | 'home' | 'work' | 'flag' | 'dot'; label: string; color: string };
 };
@@ -45,6 +47,7 @@ export type OpenFreeMapProps = {
   onPress?: () => void;
   onPickerCenter?: (point?: [number, number]) => void;
   onExplore?: () => void;
+  onViewportSettled?: (bounds: StopBounds) => void;
   cameraMode?: import('./location-motion').FollowMode;
   animateCamera?: boolean;
   recenterKey?: number;

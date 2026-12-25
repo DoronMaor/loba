@@ -30,3 +30,7 @@ The founder approved consolidating journey browsing on Home in the design discus
 ## 2026-12-23 — App language and fixed controls
 
 The project owner chose Hebrew by default with English available in Profile preferences. A local preference drives Expo Router and view direction independently of phone language. Home controls and journey paging keep stable physical positions for muscle memory. See [Mobile frontend](FRONTEND.md#interface-language).
+
+### 2026-12-25 — Backend API exposure
+
+The project owner confirmed that Go is the single API entry point for the mobile app. Python prediction stays private to the backend network. Caddy is the production ingress, and local Android devices reach the development API through USB port forwarding. [Backend plan](BACKEND_PLAN.md#initial-threat-model-owasp-asvs--api-security-top-10)
