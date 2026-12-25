@@ -34,3 +34,7 @@ The project owner chose Hebrew by default with English available in Profile pref
 ### 2026-12-25 — Backend API exposure
 
 The project owner confirmed that Go is the single API entry point for the mobile app. Python prediction stays private to the backend network. Caddy is the production ingress, and local Android devices reach the development API through USB port forwarding. [Backend plan](BACKEND_PLAN.md#initial-threat-model-owasp-asvs--api-security-top-10)
+
+### 2026-12-25 — Paperclip company governance
+
+The founder approved using the existing localhost Paperclip instance and an exactly five-agent startup team: CEO, CTO, Software Engineer, Product Lead, and QA & Security Engineer. The portable company definition enables only event-driven execution except for one hourly CEO actionable-work check and a daily executive report. The company uses subscription-only AI billing policy, one run per agent, board approval for new hires, coalesced routines, and no API keys in Git. Paperclip in the verified build does not enforce a company-global two-run cap and cannot limit ChatGPT subscription quota; these remain operational safeguards rather than technical guarantees. The founder also approved a narrow seccomp profile so agent sandboxes can start. [Paperclip company](PAPERCLIP_COMPANY.md)
