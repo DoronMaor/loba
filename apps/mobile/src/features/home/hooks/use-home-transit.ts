@@ -1,17 +1,19 @@
 import { useScheduledDepartures } from '@/features/transit/hooks/use-scheduled-departures';
 import { colors } from '@/theme/index';
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { StopBounds } from '@/services/api/backend-client';
-import { homeTransit, type HomeStopPreview } from '@/features/home/api/home-transit';
+import { homeTransit, type HomeRailFilter, type HomeStopPreview } from '@/features/home/api/home-transit';
 import { catalogTTL } from '@/services/transit/station-catalog-cache';
+import { homeStationPrefetchZoom } from '../lib/home-map-tuning';
 
 function roundBounds(bounds: StopBounds | undefined): StopBounds | undefined {
   if (!bounds || bounds.length !== 4 || !bounds.every(Number.isFinite)) return;
   const [west, south, east, north] = bounds;
   if (west >= east || south >= north) return;
   // Reuse queries across small camera moves and send only rounded map bounds.
-  const cellsPerDegree = 50;
+  const span = Math.max(east - west, north - south);
+  const cellsPerDegree = 50 * 2 ** Math.max(0, Math.min(20, Math.ceil(Math.log2(0.08 / span))));
   return [
     Math.max(-180, Math.floor(west * cellsPerDegree) / cellsPerDegree),
     Math.max(-90, Math.floor(south * cellsPerDegree) / cellsPerDegree),
@@ -20,10 +22,25 @@ function roundBounds(bounds: StopBounds | undefined): StopBounds | undefined {
   ];
 }
 
-export function useHomeTransit(viewport?: StopBounds, selectedId?: string, active = true) {
-  const rounded = roundBounds(viewport);
+function canKeepMarkers(previous: StopBounds, next: StopBounds) {
+  const [west, south, east, north] = previous;
+  return west < next[2] && east > next[0] && south < next[3] && north > next[1];
+}
+
+type Nearby = Awaited<ReturnType<typeof homeTransit.nearby>>;
+
+export function useHomeTransit(
+  viewport?: {bounds: StopBounds; zoom: number; scope?: string}, selectedId?: string, active = true, focused = true,
+) {
+  const zoom = viewport?.zoom;
+  const scope = viewport?.scope;
+  const detailed = zoom !== undefined && zoom >= homeStationPrefetchZoom.bus;
+  const railFilter: HomeRailFilter | undefined = detailed ? undefined
+    : zoom !== undefined && zoom >= homeStationPrefetchZoom.lightRail ? 'rail' : 'train';
+  const rounded = zoom !== undefined && zoom >= homeStationPrefetchZoom.train ? roundBounds(viewport?.bounds) : undefined;
   const [west, south, east, north] = rounded ?? [];
-  const [settled, setSettled] = useState<StopBounds>();
+  const [settled, setSettled] = useState<{bounds: StopBounds; scope?: string; railFilter?: HomeRailFilter}>();
+  const [loaded, setLoaded] = useState<{stations: Nearby['stations']; scope?: string; detailBounds?: StopBounds}>({stations: []});
   useEffect(() => {
     if (west === undefined || south === undefined || east === undefined || north === undefined) {
       setSettled(undefined);
@@ -32,19 +49,57 @@ export function useHomeTransit(viewport?: StopBounds, selectedId?: string, activ
     if (!active) return;
 
     // Coalesce rapid camera settles before replacing the native source.
-    const timer = setTimeout(() => setSettled([west, south, east, north]), 150);
+    const timer = setTimeout(() => setSettled({bounds: [west, south, east, north], scope, railFilter}), 150);
     return () => clearTimeout(timer);
-  }, [west, south, east, north, active]);
+  }, [west, south, east, north, active, scope, railFilter]);
 
-  const bounds = rounded && settled;
-  const query = useQuery({
-    queryKey: ['home-transit', 'nearby', bounds],
+  const bounds = rounded && settled?.scope === scope && settled?.railFilter === railFilter ? settled?.bounds : undefined;
+  const queryKey = ['home-transit', 'nearby', bounds, scope, railFilter] as const;
+  const query = useQuery<Nearby | null, Error, Nearby | null, typeof queryKey>({
+    queryKey,
     enabled: active && !!bounds,
     staleTime: catalogTTL,
-    queryFn: ({signal}) => bounds ? homeTransit.nearby(bounds, signal) : Promise.resolve(null),
+    placeholderData: (previous, previousQuery) => {
+      const previousBounds = previousQuery?.queryKey[2];
+      return bounds && previousBounds && previousQuery.queryKey[3] === scope && previousQuery.queryKey[4] === railFilter
+        && canKeepMarkers(previousBounds, bounds) ? previous : undefined;
+    },
+    queryFn: ({signal}) => bounds ? homeTransit.nearby(bounds, signal, railFilter) : Promise.resolve(null),
   });
-  const deferred = useDeferredValue(query.data);
-  const nearby = bounds ? deferred ?? undefined : undefined;
+  const requested = bounds && rounded && canKeepMarkers(bounds, rounded) ? query.data ?? undefined : undefined;
+  const hasViewport = !!viewport;
+  useEffect(() => {
+    if (!hasViewport) return;
+    const fetched = focused && !query.isPlaceholderData ? requested?.stations : undefined;
+    setLoaded(previous => {
+      if (!fetched) return previous.scope === scope ? previous : {scope, stations: []};
+      const stations = new Map(previous.scope === scope ? previous.stations.map(stop => [stop.id, stop]) : []);
+      for (const stop of fetched) stations.set(stop.id, stop);
+      return {scope, stations: Array.from(stations.values()), detailBounds: detailed ? bounds : previous.scope === scope ? previous.detailBounds : undefined};
+    });
+  }, [bounds, detailed, focused, hasViewport, query.isPlaceholderData, requested, scope]);
+  const visibleBounds = viewport?.bounds;
+  useEffect(() => {
+    if (focused || !visibleBounds) return;
+    setLoaded(previous => {
+      if (previous.scope !== scope || !previous.stations.length) return previous;
+      // At overview scales, retain only the last neighborhood within the visible map.
+      const neighborhood = detailed ? visibleBounds : previous.detailBounds ?? visibleBounds;
+      const west = Math.max(visibleBounds[0], neighborhood[0]);
+      const south = Math.max(visibleBounds[1], neighborhood[1]);
+      const east = Math.min(visibleBounds[2], neighborhood[2]);
+      const north = Math.min(visibleBounds[3], neighborhood[3]);
+      const stations = previous.stations.filter(({coordinates: [lon, lat]}) =>
+        lon >= west && lon <= east && lat >= south && lat <= north,
+      );
+      return stations.length === previous.stations.length ? previous : {...previous, stations};
+    });
+  }, [detailed, focused, scope, visibleBounds]);
+  const nearby = useMemo<Nearby | undefined>(() => {
+    if (!hasViewport) return;
+    if (loaded.scope === scope && loaded.stations.length) return {stations: loaded.stations};
+    return requested;
+  }, [hasViewport, loaded, requested, scope]);
   const station = nearby?.stations.find(stop => stop.id === selectedId);
   const board = useScheduledDepartures(station?.id, undefined, active);
   const available = board.data?.status === 'available' && !board.isError;

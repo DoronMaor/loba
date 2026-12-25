@@ -17,12 +17,15 @@ import { type LineParams } from '@/services/planning/planning';
 import { Screen } from '@/components/ui/screen';
 import { Icon } from '@/components/icons/icon';
 import { atlas, colors, radii, spacing, typography, buttons } from '@/theme/index';
-import { LineMap } from '../components/line-map';
+import { MapOrientationButton, useMapOrientation } from '@/features/home/components/map-orientation-button';
+import { LineMap, type LineMapCamera } from '../components/line-map';
 import { LineStops } from '../components/line-stops';
 import { useMorph } from '@/animations/use-morph';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
-import { getLineService } from '@/services/transit/line-service';
-import { useQuery } from '@tanstack/react-query';
+import { getLineService, gtfsLineService } from '@/services/transit/line-service';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { backendClient, getBackendApiBaseUrl, type BackendLine } from '@/services/api/backend-client';
+import { mapBackendStop } from '@/services/transit/transit';
 import { modeName } from '@/i18n/transport-copy';
 import { validPoint } from '@/lib/geo/geo-point';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -90,7 +93,9 @@ function useLineMapLocation() {
 }
 
 export function LineScreen() {
-  const { id, routeId, legId, pickup, departure, direction: initialDirection, vehicle } = useLocalSearchParams<LineParams & { direction?: string; vehicle?: string }>();
+  const { id, routeId, legId, pickup, departure, direction: initialDirection, vehicle, source } = useLocalSearchParams<LineParams & { direction?: string; vehicle?: string; source?: string }>();
+  const isGtfs = source === 'gtfs';
+  const client = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [reverse, setReverse] = useState(initialDirection === 'reverse');
   const [saved, toggleFavorite] = useFavorite('line', id);
@@ -100,10 +105,11 @@ export function LineScreen() {
   const rowOffsets = useRef(new Map<string, number>());
   const listOffset = useRef(0);
   const pendingStopScroll = useRef<string | undefined>(undefined);
-  const [camera, setCamera] = useState({ target: 'route' as 'route' | 'location', key: 0 });
+  const [camera, setCamera] = useState<LineMapCamera>({target: 'route', key: 0});
   const { height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const userLocation = useLineMapLocation();
+  const orientation = useMapOrientation();
   const morph = useMorph();
   const selectMapMarker = useCallback((stopId: string) => {
     if (stopId.startsWith(vehicleMarkerPrefix)) {
@@ -117,13 +123,31 @@ export function LineScreen() {
     const offset = rowOffsets.current.get(stopId);
     if (offset !== undefined) stopScroll.current?.scrollTo({ y: listOffset.current + offset, animated: !!morph.layout });
   }, [morph.layout]);
-  function moveCamera(target: typeof camera.target) {
+  function moveCamera(target: 'route' | 'location') {
     setCamera(previous => ({ target, key: previous.key + 1 }));
   }
   const direction = reverse ? 'reverse' : 'forward';
-  const query = useQuery({ queryKey: ['transit','line-service',id,routeId,legId,pickup,departure,direction],
-    queryFn: () => getLineService({id, routeId, legId, pickup, departure}, direction) });
-  const service = query.data;
+  const plannedQuery = useQuery({ queryKey: ['transit','line-service',id,routeId,legId,pickup,departure,direction],
+    enabled: !isGtfs, queryFn: () => getLineService({id, routeId, legId, pickup, departure}, direction) });
+  const gtfsQuery = useQuery({
+    queryKey: ['transit', 'gtfs-line-detail', getBackendApiBaseUrl(), id],
+    enabled: isGtfs && !!id,
+    queryFn: async ({signal}) => {
+      const cached = client.getQueryData<BackendLine>(['transit', 'gtfs-line', getBackendApiBaseUrl(), id]);
+      const [metadata, directions] = await Promise.all([
+        cached ?? backendClient.fetchLines(id, 1, signal).then(lines => lines.find(line => line.id === id)),
+        backendClient.fetchLineStops(id, signal),
+      ]);
+      return metadata ? {metadata, directions} : null;
+    },
+    staleTime: 5 * 60_000,
+    gcTime: 20 * 60_000,
+  });
+  const query = isGtfs ? gtfsQuery : plannedQuery;
+  const gtfs = gtfsQuery.data;
+  const service = useMemo(() => isGtfs
+    ? gtfs && gtfsLineService(gtfs.metadata, gtfs.directions, direction)
+    : plannedQuery.data, [direction, gtfs, isGtfs, plannedQuery.data]);
   const line = service?.line;
   const vehicleMarkers = useMemo(() => simulatedVehicleMarkers(line), [line]);
   const closeVehicle = useCallback(() => setSelectedVehicleId(undefined), []);
@@ -161,6 +185,7 @@ export function LineScreen() {
         <LineMap line={line} highlight={highlight} selectedId={selectedStopId} onSelectStop={selectMapMarker}
           vehicles={vehicleMarkers} selectedVehicleId={selectedVehicle && vehicleMarkerPrefix + selectedVehicle.id}
           onMapPress={selectedVehicle ? closeVehicle : undefined} userLocation={userLocation} camera={camera}
+          onMapRotated={orientation.onMapRotated} northResetKey={orientation.northResetKey}
           vehicleCallout={selectedVehicle && (
             <View style={styles.vehiclePopup}>
               <View style={styles.popupHeading}>
@@ -177,7 +202,10 @@ export function LineScreen() {
           )} />
         <View pointerEvents="box-none" style={[styles.toolbar, { top: top + spacing.xs }]}>
           <BackButton floating={false} fallbackHref="/search" style={styles.mapButton} />
-          <FavoriteMapButton kind="line" favorite={saved} onPress={toggleFavorite} />
+          {!isGtfs && <FavoriteMapButton kind="line" favorite={saved} onPress={toggleFavorite} />}
+        </View>
+        <View pointerEvents="box-none" style={[styles.compassOverlay, {top: top + spacing.xs + (isGtfs ? 0 : 56)}]}>
+          <MapOrientationButton rotated={orientation.rotated} pointNorth={orientation.pointNorth} />
         </View>
         {!!(line.shape?.length || stops.some(stop => stop.coordinates)) && (
           <View pointerEvents="box-none" style={styles.mapActions}>
@@ -189,12 +217,8 @@ export function LineScreen() {
               onPress={() => moveCamera('route')} style={styles.mapButton}>
               <Icon name="fit" size={20} color={colors.ink} />
             </FeedbackPressable>
-            {userLocation && (
-              <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('My location','המיקום שלי')}
-                onPress={() => moveCamera('location')} style={styles.mapButton}>
-                <Icon name="locate" size={20} color={colors.ink} />
-              </FeedbackPressable>
-            )}
+            <MapOrientationButton rotated={false} pointNorth={orientation.pointNorth}
+              onRecenter={userLocation ? () => moveCamera('location') : undefined} label={t('My location','המיקום שלי')} />
           </View>
         )}
       </Animated.View>
@@ -202,12 +226,12 @@ export function LineScreen() {
         onScrollBeginDrag={() => { pendingStopScroll.current = undefined; }}>
         <View style={styles.lineHeader}>
           <View style={styles.headingRow}>
-            <ServiceBadge mode={line.mode} line={line.id} variant="heading" />
+            <ServiceBadge mode={line.mode} line={gtfs?.metadata.shortName || line.id} variant="heading" />
             <View style={styles.stopName}>
               <AtlasHeading compact eyebrow={t('Toward','לכיוון')} title={destination} />
               <Text style={styles.muted}>{`${t('From','מ־')} ${line.from} · ${line.operator || modeName(line.mode)}`}</Text>
             </View>
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Reverse direction','החלפת כיוון')} accessibilityHint={t('Show the line toward ','הצגת הקו לכיוון ') + line.from} style={styles.direction}
+            {(!isGtfs || (gtfs?.directions.length ?? 0) > 1) && <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Reverse direction','החלפת כיוון')} accessibilityHint={t('Show the line toward ','הצגת הקו לכיוון ') + line.from} style={styles.direction}
               onPress={() => {
                 playHaptic('selection');
                 setReverse(!reverse);
@@ -219,14 +243,26 @@ export function LineScreen() {
                 moveCamera('route');
               }}>
               <Icon name="swap" size={20} />
-            </FeedbackPressable>
+            </FeedbackPressable>}
           </View>
-          <AtlasNote>{service?.passages ? t('Scheduled times','זמנים לפי לוח הזמנים') : t('Simulated times','הזמנים בהדמיה')}</AtlasNote>
+          <AtlasNote>{isGtfs ? t('Published stop sequence','רצף תחנות לפי נתוני השירות') : service?.passages ? t('Scheduled times','זמנים לפי לוח הזמנים') : t('Simulated times','הזמנים בהדמיה')}</AtlasNote>
         </View>
         {service?.missingContext && <Text style={styles.muted}>{t('Your planned ride is unavailable. Showing the line.','הנסיעה שתוכננה אינה זמינה. הקו המלא מוצג.')}</Text>}
         <AtlasRule />
-        <LineStops line={line} stops={stops} highlight={highlight} passages={service?.passages} selectedId={selectedStopId}
-          onSelect={stopId => { pendingStopScroll.current = undefined; setSelectedStopId(stopId); }} reverse={reverse}
+        {isGtfs && !stops.length && <Text style={styles.muted}>{t('No stop sequence in the feed.','לא נמצא רצף תחנות בנתונים.')}</Text>}
+        <LineStops gtfs={isGtfs} onOpenStation={isGtfs && gtfs ? stationId => {
+          const stop = gtfs.directions.flatMap(item => item.stops).find(item => item.id === stationId);
+          if (stop) client.setQueryData(['transit', 'gtfs-stop', stop.id], mapBackendStop({...stop, mode: gtfs.metadata.mode}));
+        } : undefined} line={line} stops={stops} highlight={highlight} passages={service?.passages} selectedId={selectedStopId}
+          onSelect={stopId => {
+            pendingStopScroll.current = undefined;
+            setSelectedStopId(stopId);
+            const center = stops.find(stop => stop.id === stopId)?.coordinates;
+            if (validPoint(center)) {
+              closeVehicle();
+              setCamera(previous => ({target: 'stop', center, key: previous.key + 1}));
+            }
+          }} reverse={reverse}
           onLayout={event => { listOffset.current = event.nativeEvent.layout.y; }}
           onStopLayout={(stopId, y) => {
             rowOffsets.current.set(stopId, y);
@@ -248,6 +284,7 @@ const styles = StyleSheet.create({
   toolbar: { position: 'absolute', start: spacing.md, end: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   map: { overflow: 'hidden', backgroundColor: colors.mapBg },
   mapActions: { position: 'absolute', end: spacing.md, bottom: spacing.lg, gap: spacing.xs },
+  compassOverlay: {position: 'absolute', end: spacing.md},
   vehiclePopup: { paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, gap: 3 },
   popupHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   popupClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

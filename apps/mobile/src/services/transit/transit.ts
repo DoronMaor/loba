@@ -189,7 +189,7 @@ export function mapBackendStop(stop: BackendStop): Stop {
     detail: stop.code ? `Stop ${stop.code}` : 'Israel GTFS',
     minutes: 0,
     number: stop.code || stop.id,
-    mode: 'bus',
+    mode: mapBackendMode(stop.mode ?? 'bus'),
     coordinates: [stop.lon, stop.lat],
     lineIds: [],
   };

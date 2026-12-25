@@ -1,14 +1,36 @@
-import {act,render,waitFor} from '@testing-library/react-native';
+import {act,render} from '@testing-library/react-native';
 import {useImperativeHandle} from 'react';
 import {View} from 'react-native';
+import {createPropertyExpression, latest} from '@maplibre/maplibre-gl-style-spec';
 import type {MapStop} from '@/features/home/lib/open-free-map-config';
-import {createStationPartition, STATION_CLUSTER_MAX_ZOOM} from '@/features/home/lib/station-source';
+import {clusterLoadedStops, createStationPartition, STATION_CLUSTER_MAX_ZOOM} from '@/features/home/lib/station-source';
 import {NativeStationSymbols} from '@/features/home/components/native-station-symbols';
 import {getJourneyPreview} from '@/services/journey/journey';
 import {journeyMap} from '@/features/journey/lib/ride-guidance';
 
 const station = (index:number):MapStop => ({id:String(index),name:'Station '+index,stationMode:'train',coordinates:[34.8+index/100000,32]});
 const vehicle = (x:number):MapStop => ({id:'vehicle', name:'Sample vehicle',busLine:'51',coordinates:[x,32]});
+
+test('Home clusters only cached stops inside the visible area', () => {
+  const bounds = [34, 31, 36, 33] as const;
+  const singleton: MapStop = {id:'rail', name:'Rail', coordinates:[34.5,32.5], stationMode:'train'};
+  const stops: MapStop[] = [
+    {id:'a', name:'A', coordinates:[34.0625,32.0625]},
+    {id:'b', name:'B', coordinates:[34.1875,32.1875]},
+    singleton,
+    {id:'outside', name:'Outside', coordinates:[37,32]},
+    {id:'light-a', name:'Light rail A', stationMode:'lightRail', coordinates:[34.0625,32.0625]},
+    {id:'light-b', name:'Light rail B', stationMode:'lightRail', coordinates:[34.1875,32.1875]},
+    {id:'train-in-cell', name:'Train', stationMode:'train', coordinates:[34.0625,32.0625]},
+  ];
+  expect(clusterLoadedStops([], [...bounds])).toEqual([]);
+  expect(clusterLoadedStops(stops, [...bounds])).toEqual([
+    expect.objectContaining({clusterCount:2, coordinates:[34.125,32.125], stationMode:'bus'}),
+    singleton,
+    expect.objectContaining({clusterCount:2, coordinates:[34.125,32.125], stationMode:'lightRail'}),
+    stops[6],
+  ]);
+});
 
 test('1,200 static stations cost one source, zero station views and zero source replacements over 60 vehicle fixes', () => {
   const partition = createStationPartition();
@@ -49,7 +71,12 @@ test('MapLibre station source batches stations, keeps selected overlay mounted, 
   const data=createStationPartition()(rows).data;
   const select=jest.fn(), expand=jest.fn(), tapHandled=jest.fn(), getZoom=jest.fn().mockResolvedValue(11);
   const source=jest.fn(({ref,children,...p})=>{useImperativeHandle(ref,()=>({getClusterExpansionZoom:getZoom})); return <View>{children}</View>;});
-  const layer=jest.fn(()=>null);
+  const {transformStyle} = require('../../node_modules/@maplibre/maplibre-react-native/lib/commonjs/utils/StyleValue.js');
+  const {mergeStyleProps} = require('../../node_modules/@maplibre/maplibre-react-native/lib/commonjs/utils/convertStyleSpec.js');
+  const layer = jest.fn(({layout, paint}: {layout?: object; paint?: object}) => {
+    transformStyle(mergeStyleProps(paint, layout));
+    return null;
+  });
   const lib={GeoJSONSource:source,Images:()=>null,Layer:layer} as unknown as typeof import('@maplibre/maplibre-react-native');
   await render(<NativeStationSymbols library={lib} data={data} onSelect={select} onExpand={expand} onTapHandled={tapHandled}/>);
   const stationsProps=source.mock.calls.find(([p])=>p.id==='loba-stations')![0];
@@ -67,7 +94,7 @@ test('MapLibre station source batches stations, keeps selected overlay mounted, 
   expect(expand).toHaveBeenCalledWith([34.8,32],11);
 });
 
-test('server clusters keep their exact count, fade in, and open their area', async () => {
+test('server cluster updates stay visible and retain their exact count and tap action', async () => {
   const data = createStationPartition()([
     {id:'group',name:'1830',coordinates:[34.8,32],clusterCount:1830},
   ]).data;
@@ -75,20 +102,42 @@ test('server clusters keep their exact count, fade in, and open their area', asy
   const layer = jest.fn((_props: {id:string; paint?: Record<string,unknown>}) => null);
   const library = {GeoJSONSource:source, Images:()=>null, Layer:layer} as unknown as typeof import('@maplibre/maplibre-react-native');
   const expand = jest.fn();
-  const ui = (animateGroups:boolean) => <NativeStationSymbols library={library} data={data}
-    grouped animateGroups={animateGroups} onExpandGroup={expand}/>;
-  const view = await render(ui(true));
-  const paints = () => layer.mock.calls.filter(([props]) => props.id === 'loba-station-counts').map(([props]) => props.paint);
-  expect(paints()[0]).toMatchObject({'text-opacity':0});
-  await waitFor(() => expect(paints().at(-1)).toMatchObject({'text-opacity':1,'text-opacity-transition':{duration:160}}));
+  const view = await render(<NativeStationSymbols library={library} data={data}
+    grouped onExpandGroup={expand}/>);
+  const counts = () => layer.mock.calls.filter(([props]) => props.id === 'loba-station-counts');
+  expect(counts()[0][0].paint).not.toHaveProperty('text-opacity');
 
   const [props] = source.mock.calls[0] as unknown as [{cluster:boolean; onPress:(event:unknown)=>void}];
   expect(props.cluster).toBe(false);
   expect(data.features[0].properties.groupCount).toBe(1830);
   await act(() => props.onPress({nativeEvent:{features:data.features},stopPropagation:jest.fn()}));
   expect(expand).toHaveBeenCalledWith([34.8,32]);
-  await view.rerender(ui(false));
-  expect(paints().at(-1)).toMatchObject({'text-opacity':1});
+  await view.rerender(<NativeStationSymbols library={library} data={{...data}}
+    grouped onExpandGroup={expand}/>);
+  expect(counts().at(-1)?.[0].paint).not.toHaveProperty('text-opacity');
+});
+
+test('Home keeps train signs larger than light rail and light rail larger than bus', async () => {
+  const data = createStationPartition()([station(1)]).data;
+  const layer = jest.fn((_props: {id:string; layout?: Record<string,unknown>}) => null);
+  const library = {GeoJSONSource:({children}: {children: React.ReactNode}) => <>{children}</>,
+    Images:()=>null, Layer:layer} as unknown as typeof import('@maplibre/maplibre-react-native');
+  await render(<NativeStationSymbols library={library} data={data} grouped/>);
+  const size = layer.mock.calls.find(([props]) => props.id === 'loba-station-signs')?.[0].layout?.['icon-size'];
+  const expression = createPropertyExpression(size, 'icon-size', latest.layout_symbol['icon-size']);
+  if (expression.result !== 'success') throw new Error(JSON.stringify(expression.value));
+  const evaluate = (zoom:number, sprite:string) => expression.value.evaluate({zoom}, {type:1, properties:{sprite, iconScale:1}});
+  expect(evaluate(11, 'loba-sign-train')).toBe(1.04);
+  expect(evaluate(12.5, 'loba-sign-train')).toBeGreaterThan(evaluate(12.5, 'loba-sign-lightRail'));
+  expect(evaluate(12.5, 'loba-sign-lightRail')).toBe(0.95);
+  for (const zoom of [11, 12, 12.5, 13.5, 14.5, 18]) {
+    const bus = evaluate(zoom, 'loba-sign-bus');
+    const lightRail = evaluate(zoom, 'loba-sign-lightRail');
+    const train = evaluate(zoom, 'loba-sign-train');
+    expect(lightRail).toBeGreaterThan(bus);
+    expect(train).toBeGreaterThan(lightRail);
+  }
+  expect(evaluate(11, 'loba-sign-bus')).toBe(0.88);
 });
 
 test('live marker and layout changes reuse the route source, but different focused geometry does not', async () => {

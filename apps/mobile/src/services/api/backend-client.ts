@@ -66,13 +66,7 @@ export interface BackendStop {
   lat: number;
   lon: number;
   parentStation?: string;
-}
-
-export interface BackendStopCluster {
-  id: string;
-  count: number;
-  lat: number;
-  lon: number;
+  mode?: BackendLine['mode'];
 }
 
 export interface ScheduledDeparture {
@@ -117,25 +111,40 @@ export const backendClient = {
     if (!board) throw new Error('Scheduled departures unavailable');
     return board;
   },
-  async fetchStopMap(bounds: StopBounds, signal: AbortSignal) {
-    const params = new URLSearchParams({ bbox: bounds.join(','), group: 'true' });
-    const result = await fetchJson<{stops: BackendStop[]; clusters: BackendStopCluster[]}>(
-      `${getBackendApiBaseUrl()}/stops?${params}`, { signal }, 20000,
-    );
-    if (!Array.isArray(result?.stops) || !Array.isArray(result.clusters)) throw new Error('Stop data unavailable');
-    return result;
-  },
-  async fetchStops(bbox?: StopBounds, limit = 200, requireResponse = false, signal?: AbortSignal): Promise<BackendStop[]> {
+  async fetchStops(
+    bbox?: StopBounds, limit = 200, requireResponse = false, signal?: AbortSignal,
+    options?: {includeMode?: boolean; railFilter?: 'train' | 'rail'},
+  ): Promise<BackendStop[]> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (bbox) params.set('bbox', bbox.join(','));
+    if (options?.includeMode) params.set('includeMode', 'true');
+    if (options?.railFilter === 'train') params.set('trainOnly', 'true');
+    if (options?.railFilter === 'rail') params.set('railOnly', 'true');
     const res = await fetchJson<{ stops: BackendStop[] }>(`${getBackendApiBaseUrl()}/stops?${params.toString()}`, { signal }, 20000);
     if (requireResponse && !res) throw new Error('Stop data unavailable');
     return res?.stops ?? [];
   },
-  async fetchLines(query = '', limit = 100): Promise<BackendLine[]> {
+  async searchStops(query: string, signal: AbortSignal, mode?: 'rail' | 'light_rail'): Promise<BackendStop[]> {
+    const params = new URLSearchParams({q: query, limit: '40'});
+    if (mode) params.set('mode', mode);
+    const response = await fetchJson<{stops: BackendStop[]}>(
+      `${getBackendApiBaseUrl()}/stops/search?${params}`, {signal}, 8000,
+    );
+    if (!Array.isArray(response?.stops)) throw new Error('Station search unavailable');
+    return response.stops;
+  },
+  async fetchLineStops(id: string, signal: AbortSignal) {
+    const result = await fetchJson<{directions: {id: number; stops: BackendStop[]; shape?: [number, number][]}[]}>(
+      `${getBackendApiBaseUrl()}/lines/${encodeURIComponent(id)}/stops`, {signal}, 8000,
+    );
+    if (!Array.isArray(result?.directions)) throw new Error('Line stops unavailable');
+    return result.directions;
+  },
+  async fetchLines(query = '', limit = 100, signal?: AbortSignal): Promise<BackendLine[]> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (query.trim()) params.set('q', query.trim());
-    const res = await fetchJson<{ lines: BackendLine[] }>(`${getBackendApiBaseUrl()}/lines?${params.toString()}`, undefined, 8000);
+    const res = await fetchJson<{ lines: BackendLine[] }>(`${getBackendApiBaseUrl()}/lines?${params.toString()}`, {signal}, 8000);
+    if (signal && !Array.isArray(res?.lines)) throw new Error('Line search unavailable');
     return res?.lines ?? [];
   },
 };

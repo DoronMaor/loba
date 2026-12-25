@@ -47,8 +47,16 @@ The mobile client uses the Go API for backend requests. Prediction stays on the 
 - Production VPS provisioning, domain/Cloudflare DNS, managed Supabase project, and Restic off-site backup bucket.
 - APNs/FCM push credentials and legal review of Israeli privacy/data-retention terms.
 
+### Home station viewport
+
+Grouped stop requests count every GTFS stop in the bounds. Close requests probe up to 97 stops and return all individual stops when there are at most 96. Wider or denser requests aggregate into power-of-two geographic cells. Home uses individual stop requests with the optional service mode. The store caches rail and light rail stop IDs per active GTFS dataset, including associated parent stations, to avoid joining stop times on every camera move. Home uses the same lookup to restrict its wider viewports to rail stops and prioritize rail within the close viewport budget.
+
 ### Scheduled GTFS refresh and departure boards
 
 The importer refreshes at startup and every `LOBA_GTFS_REFRESH_INTERVAL_HOURS` hours (24 by default). It stores the original compressed Ministry archive in Postgres so optional feed files and unused columns remain available. It streams agencies, stops, routes, trips, timed stop times, weekly service calendars, and calendar exceptions into the versioned tables. The advisory lock serializes imports. A failed import leaves the current dataset active. A matching checksum skips a refresh after its original archive has been retained.
 
 The departure board serves scheduled pickup times by stop or parent station and includes route identity, line, mode, destination, and pickup rules. It applies Israel service days, overnight times, and calendar additions and removals. Live disruptions and closure status require an operational realtime source. Shapes, transfers, and additional feed metadata remain in the original archive until given dedicated read models. Historical datasets and archives are retained, so Postgres storage use grows with each distinct feed.
+
+### Transit Search
+
+Search queries the active GTFS dataset by line name or number, and by stop name or code. Line results expose route metadata and one ordered GTFS trip per direction. Line Details receives the published shape for the selected trip when the feed includes it. Live vehicle tracking remains separate. See the [OpenAPI contract](../contracts/openapi/loba-v1.yaml).

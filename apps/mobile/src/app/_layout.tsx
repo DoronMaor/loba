@@ -31,6 +31,10 @@ const Navigation = memo(function Navigation() {
       <Stack.Screen name="plan/results" options={Platform.OS === 'android' ? {
         presentation: 'transparentModal', contentStyle: {backgroundColor: atlas.paper},
       } : {}} />
+      {/* A line can open over Search while Home's native map is still attached. */}
+      <Stack.Screen name="lines/[id]/index" options={Platform.OS === 'android' ? {
+        presentation: 'transparentModal', animation: 'none', contentStyle: {backgroundColor: atlas.paper},
+      } : {}} />
       {(['search', 'profile'] as const).map(name => (
         <Stack.Screen key={name} name={name} options={{
           presentation: 'transparentModal',

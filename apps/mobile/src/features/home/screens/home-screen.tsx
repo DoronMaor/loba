@@ -27,10 +27,17 @@ import { type TransportMode } from '@/services/transit/transport-mode';
 import { Icon } from '@/components/icons/icon';
 import { NewRideSheet } from '@/features/planning/components/new-ride-sheet';
 import { israelCenter, israelZoom } from '../lib/initial-camera';
+import { homeMapDefaults as tuning, homeStationPrefetchZoom } from '../lib/home-map-tuning';
 import { HomeNavigation, NavigationHighlight, RideDetailsChevron, RideNavigation, useNavigationWidths } from '../components/map-navigation';
 import { HomeMap } from '../components/home-map';
+import { MapOrientationButton, useMapOrientation } from '../components/map-orientation-button';
 import type { StopBounds } from '@/services/api/backend-client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { savedPlacesQuery } from '@/services/places/saved-places-query';
+import { savedPlaceSlots } from '@/services/places/saved-place-store';
+import { savedLabel } from '@/features/planning/lib/planning-labels';
+import { validPoint } from '@/lib/geo/geo-point';
+import type { MapStop } from '../lib/open-free-map-config';
 import { StopPreview } from '../components/stop-preview';
 import { useDeviceLocation, useLocationIntent, useLocationStatus } from '../hooks/use-device-location';
 import { useActiveJourney } from '@/features/journey/hooks/active-journey-context';
@@ -46,7 +53,7 @@ type Action = keyof typeof actions;
 let didPlaySplash = false;
 
 export function HomeScreen() {
-  useLanguage();
+  const language = useLanguage();
   const { barWidth, sideWidth, primaryWidth } = useNavigationWidths();
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -55,6 +62,7 @@ export function HomeScreen() {
   const { newRide } = useLocalSearchParams<{newRide?: string}>();
   const [rideSheetUsed, setRideSheetUsed] = useState(false);
   const [rideSheetOpen, setRideSheetOpen] = useState(false);
+  const {data: savedPlaces} = useQuery(savedPlacesQuery);
   const [itineraryExpanded, setItineraryExpanded] = useState(false);
   const [rideDetailsHeight, setRideDetailsHeight] = useState(0);
   const [simToolsOpen, setSimToolsOpen] = useState(false);
@@ -123,8 +131,23 @@ export function HomeScreen() {
 
 
   const approximate = locationStatus === 'approximate';
+  const focused = useIsFocused();
+  const [recenterKey, setRecenterKey] = useState(0);
+  const orientation = useMapOrientation();
+  const viewportScope = locationStatus === 'denied' ? 'public' : approximate ? 'approximate' : 'home';
+  const [viewport, setViewport] = useState<{bounds: StopBounds; zoom: number; center: [number, number]; scope: typeof viewportScope}>();
+  const [preservedScope, setPreservedScope] = useState<typeof viewportScope>();
+  const onViewportSettled = useCallback((bounds: StopBounds, zoom: number, center: [number, number]) => {
+    setViewport({bounds, zoom, center, scope: viewportScope});
+  }, [viewportScope]);
+  const currentViewport = viewport?.scope === viewportScope ? viewport : undefined;
+  useLayoutEffect(() => {
+    if (!focused && !journey && currentViewport) setPreservedScope(currentViewport.scope);
+    else if (preservedScope && preservedScope !== viewportScope) setPreservedScope(undefined);
+  }, [focused, journey, currentViewport, preservedScope, viewportScope]);
+  const retainedViewport = !journey && (preservedScope === viewportScope || (!location && recenterKey > 0)) ? currentViewport : undefined;
   const savedCenter = locationStatus === 'denied' ? null : cameraHint;
-  const resolvedCenter = guidance?.center ?? (location ? exploredFrom ?? location :
+  const resolvedCenter = guidance?.center ?? retainedViewport?.center ?? (location ? exploredFrom ?? location :
     savedCenter === undefined ? undefined : savedCenter ?? israelCenter);
   const overview = !guidance && !location && !savedCenter;
   const rideMeta = feedStatus === 'scheduled' ? message('scheduledOnly') : feedStatus === 'stale' ? message('staleFeed') : activeJourney.source==='server' && feedStatus==='live' ? message('liveServiceFeed') : message('simulatedTracking');
@@ -140,27 +163,38 @@ export function HomeScreen() {
     }
   }
 
-  const [recenterKey, setRecenterKey] = useState(0);
   const morph = useMorph();
   const hasActiveRide = journey !== undefined;
   const requestPreciseLocation = useLocationIntent(hasActiveRide);
-  const focused = useIsFocused();
   const showRideSheet = rideSheetOpen && !hasActiveRide && !arrival;
   const stationLoadingPaused = useMapSuspended(!focused || showRideSheet);
-  const viewportScope = locationStatus === 'denied' ? 'public' : locationStatus === 'approximate' ? 'approximate' : 'home';
-  const [viewport, setViewport] = useState<{bounds: StopBounds; scope: typeof viewportScope}>();
-  const onViewportSettled = useCallback((bounds: StopBounds) => {
-    setViewport({bounds, scope: viewportScope});
-  }, [viewportScope]);
   const queryClient = useQueryClient();
   const {nearby, preview: selectedStop, station, failed, retry} = useHomeTransit(
-    !journey && viewport?.scope === viewportScope ? viewport.bounds : undefined, selectedStopId, !stationLoadingPaused,
+    !journey ? currentViewport : undefined, selectedStopId, !stationLoadingPaused, focused,
   );
-  const visibleStations = useMemo(() => nearby && [
-    ...nearby.stations.filter(stop => !stationMode || stop.stationMode === stationMode),
-    ...(!stationMode || stationMode === 'bus' ? nearby.clusters : []),
-  ], [nearby, stationMode]);
-  const resolvedZoom = guidance?.zoom ?? (overview ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150))) : approximate ? 11 : undefined);
+  const savedPins = useMemo(() => savedPlaceSlots.flatMap((slot): MapStop[] => {
+    const coordinates = savedPlaces?.[slot]?.coordinates;
+    if (!validPoint(coordinates)) return [];
+    const label = savedLabel(slot);
+    return [{id: 'saved-place-' + slot, name: label, coordinates,
+      guidance: {icon: slot, color: colors.dark, label}}];
+  }), [savedPlaces, language]);
+  const visibleStations = useMemo(() => {
+    if (!nearby || !currentViewport) return undefined;
+    const {zoom, bounds: [west, south, east, north]} = currentViewport;
+    return nearby.stations.filter(stop => {
+      const mode = stop.stationMode ?? 'bus';
+      if ((stationMode && mode !== stationMode) || zoom < homeStationPrefetchZoom[mode]) return false;
+      if (mode !== 'bus') return true;
+      const [longitude, latitude] = stop.coordinates;
+      return longitude >= west && longitude <= east && latitude >= south && latitude <= north;
+    });
+  }, [nearby, stationMode, currentViewport]);
+  const homeMarkers = useMemo(() => savedPins.length ? [...(visibleStations ?? []), ...savedPins] : visibleStations,
+    [visibleStations, savedPins]);
+  const resolvedZoom = guidance?.zoom ?? retainedViewport?.zoom ?? (overview
+    ? israelZoom(screenWidth * 0.85, Math.max(height * 0.45, height - 2 * (insets.bottom + 150)))
+    : approximate ? tuning.approximateLocationZoom : location ? tuning.preciseLocationZoom : undefined);
   // The Home route owns the renderer, not the location subscription. Keep the
   // mounted map through Results even though off-route GPS releases its fix.
   const navigationCamera = useRef<{center: [number, number]; zoom?: number; approximate: boolean; location?: [number, number]} | undefined>(undefined);
@@ -173,13 +207,20 @@ export function HomeScreen() {
     }
   }, [locationStatus, approximate, hasActiveRide, showRideSheet, focused, backdrop, resolvedCenter, resolvedZoom]);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', state => { if (state !== 'active') { setBackdrop(undefined); navigationCamera.current = undefined; } });
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') {
+        setBackdrop(undefined);
+        setViewport(undefined);
+        setPreservedScope(undefined);
+        navigationCamera.current = undefined;
+      }
+    });
     return () => sub.remove();
   }, []);
   const held = locationStatus !== 'denied' && !hasActiveRide && (!approximate || backdrop?.approximate) ? backdrop : undefined;
   const frozen = (!focused || !resolvedCenter) && locationStatus !== 'denied' && (!approximate || navigationCamera.current?.approximate)
     ? navigationCamera.current : undefined;
-  const cameraCenter = frozen?.center ?? resolvedCenter ?? held?.center;
+  const cameraCenter = retainedViewport?.center ?? frozen?.center ?? resolvedCenter ?? held?.center;
   const beginRide = useCallback((event?: Parameters<NonNullable<React.ComponentProps<typeof FeedbackPressable>['onPress']>>[0]) => {
     newRideOpener.current = event?.currentTarget ?? null;
     setSelectedStopId(undefined);
@@ -213,7 +254,13 @@ export function HomeScreen() {
     setFiltersOpen(false);
     setExploringRide(false);
     setSimToolsOpen(false);
-    if (!journey) requestPreciseLocation();
+    if (!journey) {
+      requestPreciseLocation();
+      if (locationStatus !== 'denied') {
+        setPreservedScope(undefined);
+        setRecenterKey(n => n + 1);
+      }
+    }
     if (!journey && !location) {
       if (locationStatus === 'denied') void Linking.openSettings().catch(retryLocation);
       else retryLocation();
@@ -221,7 +268,7 @@ export function HomeScreen() {
     }
     setExploredFrom(undefined);
     setPreview(browsing ? activeJourney.currentStepIndex : undefined);
-    setRecenterKey((n) => n + 1);
+    if (journey) setRecenterKey(n => n + 1);
   }
 
   const handleSelectStop = useCallback((id: string) => {
@@ -249,13 +296,15 @@ export function HomeScreen() {
               contentInset={Platform.OS === 'android' ? contentInset : undefined}
               onExplore={explore}
               onViewportSettled={journey ? undefined : onViewportSettled}
-              zoom={frozen ? frozen.zoom : resolvedCenter ? resolvedZoom : held?.zoom}
+              onMapRotated={orientation.onMapRotated}
+              northResetKey={orientation.northResetKey}
+              zoom={retainedViewport?.zoom ?? (frozen ? frozen.zoom : resolvedCenter ? resolvedZoom : held?.zoom)}
               plainFallback={!guidance}
-              cameraMode={guidance ? (exploringRide ? 'explore' : undefined) : exploredFrom ? 'explore' : location ? 'follow' : undefined}
+              cameraMode={guidance ? (exploringRide ? 'explore' : undefined) : retainedViewport || exploredFrom ? 'explore' : location ? 'follow' : undefined}
               animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}
               attribution={false}
-              stops={guidance?.markers ?? visibleStations}
+              stops={guidance?.markers ?? homeMarkers}
               selectedStopId={selectedStopId}
               onSelectStop={hasActiveRide ? undefined : handleSelectStop}
               userLocation={approximate ? undefined : !focused ? frozen?.location : location}
@@ -413,9 +462,10 @@ export function HomeScreen() {
               }}>
               <Icon name="ellipsis" size={22} color={labelColor} />
             </FeedbackPressable>}
-            <FeedbackPressable accessibilityRole="button" accessibilityLabel={browsing ? message('backToCurrentStep') : hasActiveRide ? message('showWholeRoute') : location ? message('centerOnYourLocation') : locationStatus === 'denied' ? message('enableLocation') : message('centerMap')} accessibilityHint={!location && !hasActiveRide ? (locationStatus === 'denied' ? message('manageLocationAccessForLoba') : message('tryGettingYourCurrentLocationAgain')) : undefined} onPress={recenter} style={[styles.round, glass, browsing && styles.follow]}>
-                <Icon name="locate" size={22} color={browsing ? colors.white : labelColor} />
-              </FeedbackPressable>
+              <MapOrientationButton rotated={orientation.rotated} pointNorth={orientation.pointNorth} onRecenter={recenter}
+                label={browsing ? message('backToCurrentStep') : hasActiveRide ? message('showWholeRoute') : location ? message('centerOnYourLocation') : locationStatus === 'denied' ? message('enableLocation') : message('centerMap')}
+                hint={!location && !hasActiveRide ? (locationStatus === 'denied' ? message('manageLocationAccessForLoba') : message('tryGettingYourCurrentLocationAgain')) : undefined}
+                color={browsing ? colors.white : labelColor} style={browsing && styles.follow} />
             </Animated.View>
           </View>
         )}

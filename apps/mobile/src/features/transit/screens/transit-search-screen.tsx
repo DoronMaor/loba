@@ -1,21 +1,22 @@
 import { catalogSearchTerm } from '@/services/transit/catalog-index';
-import { forwardChevron, interfaceIsRTL } from '@/i18n/interface-locale';
+import { forwardChevron } from '@/i18n/interface-locale';
 import { AtlasHeading, AtlasAction, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { useInputTypeface } from '@/components/ui/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
 import { modeName } from '@/i18n/transport-copy';
-import { memo, useCallback, useState } from 'react';
+import { memo, useEffect, useState, useCallback } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import Animated from 'react-native-reanimated';
 import { useMorph } from '@/animations/use-morph';
 import { atlas, colors, radii, typography } from '@/theme/index';
-import { transitApi, type TransitSearchKind, type TransitSearchResult } from '@/services/transit/transit';
+import { mapBackendStop, type TransitSearchKind } from '@/services/transit/transit';
+import { backendClient, getBackendApiBaseUrl, type BackendLine, type BackendStop } from '@/services/api/backend-client';
 import { StationSign } from '@/components/transit/station-sign';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { GhostList } from '@/components/ui/ghost-loader';
@@ -28,27 +29,28 @@ const tabs = [
 ] as const;
 
 
+type TransitSearchResult =
+  | {kind: 'lines'; id: string; line: BackendLine}
+  | {kind: 'stations'; id: string; stop: BackendStop};
+
+const recentResults: Record<TransitSearchKind, TransitSearchResult[]> = {lines: [], stations: []};
 const entryKey = (entry: TransitSearchResult) => entry.id;
 
 const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSearchResult; onOpen: (entry: TransitSearchResult) => void }) {
-  const mode = modeName(entry.mode);
-  const spokenLabel = entry.kind === 'lines'
-    ? [mode + ' ' + entry.id, t('From ', 'מוצא: ') + entry.from, t('To ', 'יעד: ') + entry.to, entry.operator]
-    : [entry.name, mode, t('Stop ', 'תחנה ') + entry.number,
-       ...(entry.lines.length ? [t('Lines ', 'קווים ') + entry.lines.map(line => line.id).join(', ')] : [])];
+  const rawMode = entry.kind === 'lines' ? entry.line.mode : entry.stop.mode;
+  const mode = rawMode === 'rail' ? 'train' : rawMode === 'light_rail' ? 'lightRail' : 'bus';
+  const title = entry.kind === 'lines' ? entry.line.longName || entry.line.shortName || entry.id : entry.stop.name;
+  const number = entry.kind === 'lines' ? entry.line.shortName || entry.id : entry.stop.code || entry.id;
+  const spokenLabel = entry.kind === 'lines' ? [modeName(mode), number, title]
+    : [title, modeName(mode), t('Stop ', 'תחנה ') + number];
   return (
     <FeedbackPressable accessibilityRole="button" accessibilityLabel={spokenLabel.join('. ')} onPress={() => onOpen(entry)} style={styles.card}>
       {entry.kind === 'lines'
-        ? <ServiceBadge decorative mode={entry.mode} line={entry.id} />
-        : <View style={styles.stationIcon}><StationSign mode={entry.mode} size={25} /></View>}
+        ? <ServiceBadge decorative mode={mode} line={number} />
+        : <View style={styles.stationIcon}><StationSign mode={mode} size={25} /></View>}
       <View style={styles.rowContent}>
-        <Text style={styles.rowTitle}>{entry.kind === 'lines' ? entry.from + (interfaceIsRTL() ? ' ← ' : ' → ') + entry.to : entry.name}</Text>
-        <Text style={styles.secondary}>{entry.kind === 'lines' ? entry.operator + ' · ' + modeName(entry.mode) : modeName(entry.mode) + t(' · Stop ',' · תחנה ') + entry.number}</Text>
-        {entry.kind === 'stations' && entry.lines.length > 0 && (
-          <View style={styles.lineChips}>
-            {entry.lines.map((line) => <Text key={line.id} style={[styles.lineChip, { color: line.color }]}>{line.id}</Text>)}
-          </View>
-        )}
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.secondary}>{entry.kind === 'lines' ? modeName(mode) : modeName(mode) + t(' · Stop ',' · תחנה ') + number}</Text>
       </View>
       <Text style={styles.chevron}>{forwardChevron()}</Text>
     </FeedbackPressable>
@@ -56,35 +58,46 @@ const SearchRow = memo(function SearchRow({ entry, onOpen }: { entry: TransitSea
 });
 
 export function TransitSearchScreen() {
+  const [stationMode, setStationMode] = useState<'rail' | 'light_rail'>();
   const [kind, setKind] = useState<TransitSearchKind>('lines');
   const [queries, setQueries] = useState({ lines: '', stations: '' });
-  const [recents, setRecents] = useState<Record<TransitSearchKind, TransitSearchResult[]>>({ lines: [], stations: [] });
+  const [recents, setRecents] = useState(() => ({...recentResults}));
+  const client = useQueryClient();
   const morph = useMorph();
-  useFocusEffect(useCallback(() => {
-    setRecents({
-      lines: transitApi.getRecentSearches('lines'),
-      stations: transitApi.getRecentSearches('stations'),
-    });
-  }, []));
+  useFocusEffect(useCallback(() => setRecents({...recentResults}), []));
 
   const query = queries[kind];
   const inputFace = useInputTypeface(query, styles.input);
   const searchTerm = catalogSearchTerm(query);
-  const hasQuery = searchTerm.length > 0;
+  const railFilter = kind === 'stations' ? stationMode : undefined;
+  const hasQuery = searchTerm.length > 0 || !!railFilter;
+  const [settledTerm, setSettledTerm] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledTerm(searchTerm), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+  const searching = hasQuery && settledTerm === searchTerm;
   const results = useQuery({
-    queryKey: ['transit-search', kind, searchTerm],
-    queryFn: () => transitApi.search(kind, searchTerm),
-    enabled: hasQuery,
+    queryKey: ['transit-search', getBackendApiBaseUrl(), kind, searchTerm, railFilter],
+    queryFn: async ({signal}): Promise<TransitSearchResult[]> => kind === 'lines'
+      ? (await backendClient.fetchLines(searchTerm, 40, signal)).map(line => ({kind, id: line.id, line}))
+      : (await backendClient.searchStops(searchTerm, signal, railFilter)).map(stop => ({kind, id: stop.id, stop})),
+    enabled: searching,
   });
   const entries = hasQuery ? (results.data ?? []) : recents[kind];
-  const placeholder = kind === 'lines' ? t('Line number or destination', 'מספר קו או יעד') : t('Station name, stop number, or line', 'שם תחנה, מספר תחנה או קו');
+  const placeholder = kind === 'lines' ? t('Line number or destination', 'מספר קו או יעד') : t('Station name or stop number', 'שם תחנה או מספר תחנה');
 
   const open = useCallback((entry: TransitSearchResult) => {
-    transitApi.rememberSearch(entry.kind, entry.id);
+    recentResults[entry.kind] = [entry, ...recentResults[entry.kind].filter(item => item.id !== entry.id)].slice(0, 8);
     Keyboard.dismiss();
-    if (entry.kind === 'lines') router.push({ pathname: '/lines/[id]', params: { id: entry.id } });
-    else router.push({ pathname: '/station/[id]', params: { id: entry.id } });
-  }, []);
+    if (entry.kind === 'lines') {
+      client.setQueryData(['transit', 'gtfs-line', getBackendApiBaseUrl(), entry.id], entry.line);
+      router.push({ pathname: '/lines/[id]', params: { id: entry.id, source: 'gtfs' } });
+    } else {
+      client.setQueryData(['transit', 'gtfs-stop', entry.id], mapBackendStop(entry.stop));
+      router.push({ pathname: '/station/[id]', params: { id: entry.id } });
+    }
+  }, [client]);
   const renderEntry = useCallback(({ item }: { item: TransitSearchResult }) => <SearchRow entry={item} onOpen={open} />, [open]);
 
   return (
@@ -97,6 +110,15 @@ export function TransitSearchScreen() {
             </SelectionOption>
           ))}
         </SelectionGroup>
+        {kind === 'stations' && <SelectionGroup value={stationMode ?? 'all'} style={styles.tabs}>
+          {(['all', 'rail', 'light_rail'] as const).map(mode => (
+            <SelectionOption key={mode} optionKey={mode} selected={(stationMode ?? 'all') === mode}
+              onPress={() => setStationMode(mode === 'all' ? undefined : mode)} style={styles.tab}>
+              {color => <Text style={[styles.tabLabel, {color}]}>{mode === 'all' ? t('All','הכול')
+                : modeName(mode === 'rail' ? 'train' : 'lightRail')}</Text>}
+            </SelectionOption>
+          ))}
+        </SelectionGroup>}
         <View style={styles.search}>
           <Icon name="search" size={20} color={colors.inkMuted} />
           <TextInput
@@ -105,6 +127,7 @@ export function TransitSearchScreen() {
             accessibilityLabel={placeholder}
             placeholder={placeholder}
             placeholderTextColor={colors.inkSubtle}
+            maxLength={80}
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
@@ -131,7 +154,7 @@ export function TransitSearchScreen() {
               <GhostList count={4} leading trailing accessibilityLabel={t('Searching…','מחפש…')} />
             ) : <View style={styles.empty}>
               <Text style={styles.secondary}>{hasQuery ? t('No matches found.','לא נמצאו תוצאות.') : kind === 'lines' ? t('No recent lines.','עדיין אין קווים אחרונים.') : t('No recent stations.','עדיין אין תחנות אחרונות.')}</Text>
-              {hasQuery && <AtlasAction secondary
+              {!!searchTerm && <AtlasAction secondary
                 label={kind === 'lines' ? t('Search stations instead','חיפוש בתחנות במקום') : t('Search lines instead','חיפוש בקווים במקום')}
                 onPress={() => { const other = kind === 'lines' ? 'stations' : 'lines'; setQueries(previous => ({ ...previous, [other]: query })); setKind(other); }} />}
             </View>}
@@ -156,8 +179,6 @@ const styles = StyleSheet.create({
   rowContent: { flex: 1, gap: 4 },
   rowTitle: typography.body,
   secondary: typography.hint,
-  lineChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  lineChip: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.surfaceMuted, fontSize: typeSize.eyebrow, fontWeight: typeWeight.extrabold },
   chevron: { color: colors.inkMuted, fontSize: typeSize.title },
   empty: { gap: atlas.rowGap, paddingVertical: 8 },
 });

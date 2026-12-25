@@ -10,7 +10,6 @@
 | Approved in design | Orbital onboarding and optional learning off by default. The design chat reports 18 families including provisional ride completion. | [Design chat](https://chatgpt.com/c/6b218c97-9420-83ed-aa85-a8fd4afa2580) |
 | Proposed | Guest access, passwordless email, and account sync. | [Design chat](https://chatgpt.com/c/6b218c97-9420-83ed-aa85-a8fd4afa2580) |
 | Open | OTP vs Go RAPTOR, hosting, storage sizing, pilot geography, feed rights, freshness and launch targets. | [Architecture](ARCHITECTURE.md) · [Transit data](TRANSIT_DATA.md) |
-| Planned | Organize parallel work and human approvals in Paperclip. Verify runtime access and costs during bootstrap. | [AI team chat](https://chatgpt.com/c/6b22ee86-9498-83eb-8310-0ed9539c44a0) |
 | Open | Integrations, legal publication, retention periods, data transfers, and release order beyond the core trip. | [Partnerships](PARTNERSHIPS.md) · [Legal](LEGAL.md) |
 
 For each new decision, record the date, owner, context, outcome, trade-offs, and source. Link superseded decisions to their replacements.
@@ -35,6 +34,24 @@ The project owner chose Hebrew by default with English available in Profile pref
 
 The project owner confirmed that Go is the single API entry point for the mobile app. Python prediction stays private to the backend network. Caddy is the production ingress, and local Android devices reach the development API through USB port forwarding. [Backend plan](BACKEND_PLAN.md#initial-threat-model-owasp-asvs--api-security-top-10)
 
-### 2026-12-25 — Paperclip company governance
+### 2026-12-25 — Home station marker budget
 
-The founder approved using the existing localhost Paperclip instance and an exactly five-agent startup team: CEO, CTO, Software Engineer, Product Lead, and QA & Security Engineer. The portable company definition enables only event-driven execution except for one hourly CEO actionable-work check and a daily executive report. The company uses subscription-only AI billing policy, one run per agent, board approval for new hires, coalesced routines, and no API keys in Git. Paperclip in the verified build does not enforce a company-global two-run cap and cannot limit ChatGPT subscription quota; these remain operational safeguards rather than technical guarantees. The founder also approved a narrow seccomp profile so agent sandboxes can start. [Paperclip company](PAPERCLIP_COMPANY.md)
+The project owner reported stuttering during station merges and too many markers at wide zooms. Home requests trains from zoom 11, light rail from zoom 12.5, and buses from zoom 14.5. At wider zooms, train icons are slightly larger than light rail icons. Cluster badges stay at their geographic centers. Below zoom 11 it groups only cached stops in the visible map, with counts based on those stops. Cluster updates have no animation. [Mobile behavior](FRONTEND.md) · [API contract](../contracts/openapi/loba-v1.yaml)
+
+The location button uses zoom 15 for a precise fix. Home retains individual stops in memory as the rider pans and zooms. The overview displays clusters while keeping those stops ready for the next zoom-in. [Mobile behavior](FRONTEND.md)
+
+### Home station visibility at city zoom
+
+Home requests train stations at overview zooms and merges trains below zoom 8. Light rail and bus signs appear together from zoom 12.5. Light rail merges until zoom 13.5. Bus signs appear individually. [Mobile behavior](FRONTEND.md)
+
+### Home light rail visibility
+
+Light rail signs remain individual. They load from zoom 11.5 and fade out down to zoom 11, so they remain visible at wider zooms than bus signs. [Mobile behavior](FRONTEND.md)
+
+### Home station zoom fades
+
+Home shows individual stations with zoom-based fades. Trains stay visible at the widest zoom, followed by light rail and buses. Train signs are largest, followed by light rail and buses. [Mobile behavior](FRONTEND.md)
+
+### Backend transit search
+
+Search uses active GTFS data with a bounded, debounced request and a session-only result cache. GTFS line results open a metadata summary until the backend provides verified route stop sequences. [Mobile behavior](FRONTEND.md) · [API contract](../contracts/openapi/loba-v1.yaml)

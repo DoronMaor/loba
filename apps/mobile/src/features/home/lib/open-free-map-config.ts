@@ -12,11 +12,13 @@ export type MapStop = {
   busLine?: string;
   stationMode?: TransportMode;
   clusterCount?: number;
+  accessibilityLabel?: string;
   selectable?: boolean;
   guidance?: { icon: 'walk' | 'swap' | 'car' | 'pin' | 'bus' | 'train' | 'lightRail' | 'check' | 'home' | 'work' | 'flag' | 'dot'; label: string; color: string };
 };
 
-export function mapStopLabel({ name, guidance, busLine, stationMode, selectable }: MapStop) {
+export function mapStopLabel({ name, guidance, busLine, stationMode, selectable, accessibilityLabel }: MapStop) {
+  if (accessibilityLabel) return accessibilityLabel;
   if (selectable && guidance) return guidance.label;
   if (guidance || busLine) return name;
   return stationMode ? `${transportLabels[stationMode]} stop · ${name}` : `Stop near ${name}`;
@@ -34,6 +36,8 @@ export type OpenFreeMapProps = {
   paused?: boolean;
   fallback?: ReactNode;
   interactive?: boolean;
+  individualStationSigns?: boolean;
+  stationFade?: import('./home-map-tuning').LineStationFade;
   attribution?: boolean;
   center?: [number, number];
   zoom?: number;
@@ -47,8 +51,10 @@ export type OpenFreeMapProps = {
   onPress?: () => void;
   onPickerCenter?: (point?: [number, number]) => void;
   onExplore?: () => void;
-  onViewportSettled?: (bounds: StopBounds) => void;
-  cameraMode?: import('./location-motion').FollowMode;
+  onViewportSettled?: (bounds: StopBounds, zoom: number, center: [number, number]) => void;
+  onMapRotated?: (rotated: boolean) => void;
+  northResetKey?: number;
+  cameraMode?: import('../hooks/use-map-camera-motion').CameraMode;
   animateCamera?: boolean;
   recenterKey?: number;
 };
@@ -56,6 +62,9 @@ export type OpenFreeMapProps = {
 export const openFreeMapStyle = 'https://tiles.openfreemap.org/styles/positron';
 export const openFreeMapCenter: [number, number] = [34.8113, 31.8928];
 export const openFreeMapZoom = 13;
+export const homeTrainDetailZoom = 6.5;
+export const homeLightRailDetailZoom = 11.5;
+export const homeStopDetailZoom = 13.5;
 
 type BaseLayer = StyleSpecification['layers'][number];
 

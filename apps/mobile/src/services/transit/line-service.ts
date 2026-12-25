@@ -2,6 +2,8 @@ import { planningClient, type LineParams } from '../planning/planning';
 import { transitReader, type Direction, type DirectionDetail } from './transit-reader';
 import type { TransitDeparture } from './transit';
 import { transportColors } from './transport-mode';
+import { validPoint } from '@/lib/geo/geo-point';
+import type { BackendLine, backendClient } from '../api/backend-client';
 
 export type LineService = {
   line: DirectionDetail;
@@ -35,4 +37,22 @@ export async function getLineService(params: LineParams, direction: Direction): 
     direction, patternId: ctx.patternId, from: stops[0]?.name ?? '', to: stops.at(-1)?.name ?? '',
     operator: '', rideShape: highlight && coords.length === stops.length ? coords.slice(ctx.board,ctx.exit + 1) : undefined, stops, vehicles: [], schedule: [], shape: coords.length >= 2 && coords.length === stops.length ? coords : null,
   }, passages, highlight };
+}
+
+type GtfsDirections = Awaited<ReturnType<typeof backendClient.fetchLineStops>>;
+
+export function gtfsLineService(metadata: BackendLine, directions: GtfsDirections, direction: Direction): LineService {
+  const mode: DirectionDetail['mode'] = metadata.mode === 'rail' ? 'train' : metadata.mode === 'light_rail' ? 'lightRail' : 'bus';
+  const selected = directions[direction === 'reverse' ? 1 : 0] ?? directions[0];
+  const stops = (selected?.stops ?? []).map((stop, index) => ({
+    id: stop.id + ':' + index, stationId: stop.id, name: stop.name, number: stop.code,
+    coordinates: [stop.lon, stop.lat] as [number, number], mode, lineIds: [metadata.id],
+  }));
+  return {line: {
+    kind: 'lines', id: metadata.id, mode, color: transportColors[mode], operator: '',
+    direction, from: stops[0]?.name || metadata.longName || metadata.shortName,
+    to: stops.at(-1)?.name || metadata.longName || metadata.shortName,
+    stops, vehicles: [], schedule: [],
+    shape: selected?.shape && selected.shape.length >= 2 && selected.shape.every(validPoint) ? selected.shape : null,
+  }};
 }

@@ -77,7 +77,7 @@ export function StationScreen() {
   const today = getTransitServiceDay();
   const serviceDay = dateAt(today, dayOffset).toISOString().slice(0, 10);
   const board = useScheduledDepartures(station?.gtfs ? station.id : undefined, tab === 'Timetable' ? serviceDay : undefined);
-  const serverRows = board.data?.status === 'available' ? board.data.departures : [];
+  const serverRows = board.data?.status === 'available' ? board.data.departures.filter(row => tab !== 'Timetable' || !timetableLine || row.routeId === timetableLine || row.line === timetableLine) : [];
   const clock = new Intl.DateTimeFormat(t('en','he'), {timeZone:'Asia/Jerusalem', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
   const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
     [station, today, serviceDay, line, tab]);

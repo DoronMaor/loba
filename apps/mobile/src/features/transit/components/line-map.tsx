@@ -1,4 +1,3 @@
-import { transportColors } from '@/services/transit/transport-mode';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -15,7 +14,10 @@ import { atlasCopy as t, interfaceDirection } from '@/i18n/interface-locale';
 const calloutFromBelow = FadeInUp.duration(150).withInitialValues({ transform: [{ translateY: 6 }] });
 const calloutFromAbove = FadeInDown.duration(150).withInitialValues({ transform: [{ translateY: -6 }] });
 
-export function LineMap({ line, highlight, selectedId, vehicles, selectedVehicleId, vehicleCallout, onSelectStop, onMapPress, userLocation, camera }: {
+export type LineMapCamera = {target: 'route' | 'location'; key: number}
+  | {target: 'stop'; key: number; center: [number, number]};
+
+export function LineMap({ line, highlight, selectedId, vehicles, selectedVehicleId, vehicleCallout, onSelectStop, onMapPress, userLocation, camera, onMapRotated, northResetKey }: {
   line: Line;
   highlight?: RideHighlight;
   selectedId?: string;
@@ -25,7 +27,9 @@ export function LineMap({ line, highlight, selectedId, vehicles, selectedVehicle
   onSelectStop?: (id: string) => void;
   onMapPress?: () => void;
   userLocation?: [number, number];
-  camera?: { target: 'route' | 'location'; key: number };
+  onMapRotated?: (rotated: boolean) => void;
+  northResetKey?: number;
+  camera?: LineMapCamera;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [projected, setProjected] = useState<{ id: string; point: [number, number] }>();
@@ -46,7 +50,6 @@ export function LineMap({ line, highlight, selectedId, vehicles, selectedVehicle
     const points = line.shape?.length ? line.shape : stops.flatMap(s => s.coordinates ? [s.coordinates] : []);
     if (!points.length) return null;
     const kind = line.mode;
-    const color = transportColors[kind];
     const start = highlight?.board ?? 0;
     const end = highlight?.exit ?? stops.length - 1;
     const route = createRouteMapStyle(line.shape ? [
@@ -55,26 +58,25 @@ export function LineMap({ line, highlight, selectedId, vehicles, selectedVehicle
     ] : []);
     const markers: MapStop[] = stops.flatMap(({ id, name, coordinates }, i) => {
       if (!coordinates) return [];
-      const focus = id === selectedId;
-      const icon = focus ? 'pin' : i === end ? 'flag' : i === start ? kind : 'dot';
-      return { id, coordinates, name, selectable: !!onSelectStop, guidance: { icon, label: highlight && i === start ? t('Board: ', 'עלייה: ') + name : highlight && i === end ? t('Get off: ', 'ירידה: ') + name : name,
-        color: focus || i === end ? colors.dark : i < start || i > end ? colors.inkMuted : color } };
+      const accessibilityLabel = highlight && (i === start ? t('Board: ', 'עלייה: ') + name
+        : i === end ? t('Get off: ', 'ירידה: ') + name : undefined);
+      return [{id, coordinates, name, stationMode: kind, accessibilityLabel: accessibilityLabel || undefined}];
     });
-    // Draw the chosen stop above nearby markers on short maps.
-    markers.sort((a, b) => Number(a.id === selectedId) - Number(b.id === selectedId));
     return { route, markers: [...markers, ...vehicles], ...fitRoute(points, size.width, size.height) };
-  }, [line, highlight, selectedId, size, onSelectStop, vehicles]);
+  }, [line, highlight, size, vehicles]);
 
   if (!map) return <View style={styles.unavailable}><AppText>{t('Map unavailable for this trip','המפה אינה זמינה לנסיעה זו')}</AppText></View>;
+  const centeredOnStop = camera?.target === 'stop' ? camera.center : undefined;
   const centeredOnLocation = camera?.target === 'location' && userLocation;
   const point = projected?.id === vehicle?.id ? projected?.point : undefined;
   return (
     <View testID="line-map" pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
-      {size.width > 0 && <HomeMap interactive={!!onSelectStop} route={map.route} stops={map.markers}
+      {size.width > 0 && <HomeMap individualStationSigns stationFade={{fitZoom: map.zoom, mode: line.mode}} interactive={!!onSelectStop} route={map.route} stops={map.markers}
         selectedStopId={selectedVehicleId ?? selectedId} anchor={anchor} onSelectStop={onSelectStop} onPress={onMapPress} userLocation={userLocation}
-        center={centeredOnLocation || map.center} zoom={centeredOnLocation ? 15 : map.zoom}
-        recenterKey={camera?.key} animateCamera={reduced === false} />}
+        center={centeredOnStop ?? (centeredOnLocation || map.center)} zoom={centeredOnLocation ? 15 : map.zoom}
+        cameraMode={centeredOnStop ? 'pan' : undefined}
+        onMapRotated={onMapRotated} northResetKey={northResetKey} recenterKey={camera?.key} animateCamera={reduced === false} />}
       {point && vehicleCallout && vehicle && (
         <VehicleCallout key={vehicle.id} point={point} size={size} animate={reduced === false}>
           {vehicleCallout}

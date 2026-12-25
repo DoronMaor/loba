@@ -3,6 +3,8 @@ package transit
 import (
 	"context"
 	"math"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,7 +17,10 @@ type ActiveDatasetInfo struct {
 }
 
 type Store struct {
-	pool *pgxpool.Pool
+	pool                *pgxpool.Pool
+	stationModesMu      sync.Mutex
+	stationModesDataset int64
+	stationModes        map[string]Mode
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
@@ -40,14 +45,38 @@ func (s *Store) ActiveDataset(ctx context.Context) (*ActiveDatasetInfo, error) {
 	return &info, nil
 }
 
-// ListStopsByBBox queries active GTFS stops inside [west, south, east, north], ordered from bbox center outward.
-func (s *Store) ListStopsByBBox(ctx context.Context, west, south, east, north float64, limit int) ([]Stop, error) {
+type StopModeFilter uint8
+
+const (
+	AllStops StopModeFilter = iota
+	RailStops
+	TrainStops
+)
+
+// ListStopsByBBox queries active GTFS stops inside [west, south, east, north].
+// Mode-aware requests prioritize rail stops before filling the viewport budget with bus stops.
+func (s *Store) ListStopsByBBox(ctx context.Context, west, south, east, north float64, limit int, includeMode bool, filter StopModeFilter) ([]Stop, error) {
 	if limit <= 0 || limit > 50000 {
 		limit = 200
 	}
 	ds, err := s.ActiveDataset(ctx)
 	if err != nil || ds == nil {
 		return []Stop{}, nil
+	}
+
+	var modes map[string]Mode
+	var railIDs []string
+	if includeMode || filter != AllStops {
+		modes, err = s.railStationModes(ctx, ds.ID)
+		if err != nil {
+			return nil, err
+		}
+		railIDs = make([]string, 0, len(modes))
+		for id, mode := range modes {
+			if filter != TrainStops || mode == ModeRail {
+				railIDs = append(railIDs, id)
+			}
+		}
 	}
 
 	centerLon := (west + east) / 2
@@ -59,9 +88,11 @@ func (s *Store) ListStopsByBBox(ctx context.Context, west, south, east, north fl
 		FROM stops
 		WHERE dataset_version_id = $1
 		  AND location::geometry && ST_MakeEnvelope($2, $3, $4, $5, 4326)
-		ORDER BY location::geometry <-> ST_SetSRID(ST_MakePoint($6, $7), 4326)
+		  AND (NOT $10 OR stop_id = ANY($9::text[]))
+		ORDER BY COALESCE(stop_id = ANY($9::text[]), false) DESC,
+		         location::geometry <-> ST_SetSRID(ST_MakePoint($6, $7), 4326)
 		LIMIT $8
-	`, ds.ID, west, south, east, north, centerLon, centerLat, limit)
+	`, ds.ID, west, south, east, north, centerLon, centerLat, limit, railIDs, filter != AllStops)
 	if err != nil {
 		return nil, err
 	}
@@ -73,9 +104,63 @@ func (s *Store) ListStopsByBBox(ctx context.Context, west, south, east, north fl
 		if err := rows.Scan(&st.ID, &st.Code, &st.Name, &st.Lat, &st.Lon, &st.ParentStation); err != nil {
 			return nil, err
 		}
+		if modes != nil {
+			st.Mode = modes[st.ID]
+			if st.Mode == "" {
+				st.Mode = ModeBus
+			}
+		}
 		out = append(out, st)
 	}
 	return out, rows.Err()
+}
+
+// Cache the small rail lookup by dataset version instead of joining stop times on every map pan.
+func (s *Store) railStationModes(ctx context.Context, dataset int64) (map[string]Mode, error) {
+	s.stationModesMu.Lock()
+	defer s.stationModesMu.Unlock()
+	if s.stationModes != nil && s.stationModesDataset == dataset {
+		return s.stationModes, nil
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		WITH rail_stops AS (
+			SELECT st.stop_id, max(CASE r.mode WHEN 'rail' THEN 2 ELSE 1 END) AS priority
+			FROM routes r
+			JOIN trips t ON t.dataset_version_id = r.dataset_version_id AND t.route_id = r.route_id
+			JOIN stop_times st ON st.dataset_version_id = t.dataset_version_id AND st.trip_id = t.trip_id
+			WHERE r.dataset_version_id = $1 AND r.mode IN ('rail', 'light_rail')
+			GROUP BY st.stop_id
+		)
+		SELECT station.id, max(rail.priority)
+		FROM rail_stops rail
+		JOIN stops s ON s.dataset_version_id = $1 AND s.stop_id = rail.stop_id
+		CROSS JOIN LATERAL (VALUES (s.stop_id), (s.parent_station)) AS station(id)
+		WHERE NULLIF(station.id, '') IS NOT NULL
+		GROUP BY station.id
+	`, dataset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	modes := make(map[string]Mode)
+	for rows.Next() {
+		var id string
+		var priority int
+		if err := rows.Scan(&id, &priority); err != nil {
+			return nil, err
+		}
+		modes[id] = ModeLightRail
+		if priority == 2 {
+			modes[id] = ModeRail
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	s.stationModes, s.stationModesDataset = modes, dataset
+	return modes, nil
 }
 
 type StopCluster struct {
@@ -94,12 +179,19 @@ type StopMap struct {
 func (s *Store) ListStopMap(ctx context.Context, west, south, east, north float64) (StopMap, error) {
 	result := StopMap{Stops: []Stop{}, Clusters: []StopCluster{}}
 	span := math.Max(east-west, north-south)
-	if span < 0.05 {
-		stops, err := s.ListStopsByBBox(ctx, west, south, east, north, 50000)
-		result.Stops = stops
-		return result, err
+	const detailBudget = 96
+	if span < 0.025 {
+		stops, err := s.ListStopsByBBox(ctx, west, south, east, north, detailBudget+1, false, AllStops)
+		if err != nil {
+			return result, err
+		}
+		if len(stops) <= detailBudget {
+			result.Stops = stops
+			return result, nil
+		}
 	}
-	cell := math.Exp2(math.Ceil(math.Log2(span / 12)))
+	// Eight cells per axis plus one for partial cells at the viewport edges.
+	cell := math.Exp2(math.Ceil(math.Log2(span)) - 3)
 	ds, err := s.ActiveDataset(ctx)
 	if err != nil || ds == nil {
 		return result, err
@@ -140,6 +232,70 @@ func (s *Store) ListStopMap(ctx context.Context, west, south, east, north float6
 	return result, rows.Err()
 }
 
+// SearchStops looks up public stop names and codes across the active feed.
+func (s *Store) SearchStops(ctx context.Context, query string, limit int, mode Mode) ([]Stop, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 40
+	}
+	out := make([]Stop, 0)
+	ds, err := s.ActiveDataset(ctx)
+	if err != nil || ds == nil {
+		return out, err
+	}
+	modes, err := s.railStationModes(ctx, ds.ID)
+	if err != nil {
+		return nil, err
+	}
+	var matchingIDs []string
+	if mode != "" {
+		for id, actual := range modes {
+			if actual == mode {
+				matchingIDs = append(matchingIDs, id)
+			}
+		}
+		if len(matchingIDs) == 0 {
+			return out, nil
+		}
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT stop_id, COALESCE(stop_code, ''), stop_name,
+		       ST_Y(location::geometry), ST_X(location::geometry), COALESCE(parent_station, '')
+		FROM stops
+		WHERE dataset_version_id = $1
+		  AND ($2 = '' OR stop_code = $2 OR stop_id = $2 OR stop_name ILIKE $3)
+		  AND (NOT $5 OR stop_id = ANY($6::text[]))
+		ORDER BY CASE WHEN stop_code = $2 OR stop_id = $2 THEN 0
+		              WHEN lower(stop_name) = lower($2) THEN 1 ELSE 2 END,
+		         stop_name, stop_id
+		LIMIT $4
+	`, ds.ID, query, containsPattern(query), limit, mode != "", matchingIDs)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var stop Stop
+		if err := rows.Scan(&stop.ID, &stop.Code, &stop.Name, &stop.Lat, &stop.Lon, &stop.ParentStation); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, stop)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Mode = modes[out[i].ID]
+		if out[i].Mode == "" {
+			out[i].Mode = ModeBus
+		}
+	}
+	return out, nil
+}
+
+func containsPattern(query string) string {
+	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(query) + "%"
+}
+
 // ListLines searches active GTFS routes by short/long name.
 func (s *Store) ListLines(ctx context.Context, query string, limit int) ([]Route, error) {
 	if limit <= 0 || limit > 200 {
@@ -154,10 +310,11 @@ func (s *Store) ListLines(ctx context.Context, query string, limit int) ([]Route
 		SELECT route_id, agency_id, route_short_name, route_long_name, route_type, mode
 		FROM routes
 		WHERE dataset_version_id = $1
-		  AND ($2 = '' OR route_short_name ILIKE '%' || $2 || '%' OR route_long_name ILIKE '%' || $2 || '%')
-		ORDER BY route_short_name, route_id
-		LIMIT $3
-	`, ds.ID, query, limit)
+		  AND ($2 = '' OR route_id = $2 OR route_short_name ILIKE $3 OR route_long_name ILIKE $3)
+		ORDER BY CASE WHEN route_id = $2 THEN 0 WHEN route_short_name = $2 THEN 1 ELSE 2 END,
+		         route_short_name, route_id
+		LIMIT $4
+	`, ds.ID, query, containsPattern(query), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -174,4 +331,70 @@ func (s *Store) ListLines(ctx context.Context, query string, limit int) ([]Route
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// LineStops returns one published trip's ordered stop sequence per direction.
+func (s *Store) LineStops(ctx context.Context, routeID string) ([]RouteDirection, error) {
+	out := make([]RouteDirection, 0)
+	ds, err := s.ActiveDataset(ctx)
+	if err != nil || ds == nil {
+		return out, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		WITH representative AS (
+		  SELECT DISTINCT ON (direction_id) direction_id, trip_id, shape_id
+		  FROM trips t
+		  WHERE dataset_version_id = $1 AND route_id = $2
+		    AND EXISTS (SELECT 1 FROM stop_times st WHERE st.dataset_version_id = $1 AND st.trip_id = t.trip_id)
+		  ORDER BY direction_id, (NULLIF(shape_id, '') IS NOT NULL) DESC, trip_id
+		)
+		SELECT r.direction_id, COALESCE(r.shape_id, ''), s.stop_id, COALESCE(s.stop_code, ''), s.stop_name,
+		       ST_Y(s.location::geometry), ST_X(s.location::geometry)
+		FROM representative r
+		JOIN stop_times st ON st.dataset_version_id = $1 AND st.trip_id = r.trip_id
+		JOIN stops s ON s.dataset_version_id = $1 AND s.stop_id = st.stop_id
+		ORDER BY r.direction_id, st.stop_sequence
+	`, ds.ID, routeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var shapeIDs []string
+	for rows.Next() {
+		var direction int
+		var stop Stop
+		var shapeID string
+		if err := rows.Scan(&direction, &shapeID, &stop.ID, &stop.Code, &stop.Name, &stop.Lat, &stop.Lon); err != nil {
+			return nil, err
+		}
+		if len(out) == 0 || out[len(out)-1].ID != direction {
+			out = append(out, RouteDirection{ID: direction})
+			shapeIDs = append(shapeIDs, shapeID)
+		}
+		out[len(out)-1].Stops = append(out[len(out)-1].Stops, stop)
+	}
+	if err := rows.Err(); err != nil || len(shapeIDs) == 0 {
+		return out, err
+	}
+	points, err := s.pool.Query(ctx, `SELECT shape_id, longitude, latitude FROM gtfs_shape_points
+		WHERE dataset_version_id = $1 AND shape_id = ANY($2) ORDER BY shape_id, point_sequence`, ds.ID, shapeIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer points.Close()
+	shapes := make(map[string][][2]float64)
+	for points.Next() {
+		var id string
+		var point [2]float64
+		if err := points.Scan(&id, &point[0], &point[1]); err != nil {
+			return nil, err
+		}
+		shapes[id] = append(shapes[id], point)
+	}
+	for i, id := range shapeIDs {
+		if len(shapes[id]) >= 2 {
+			out[i].Shape = shapes[id]
+		}
+	}
+	return out, points.Err()
 }

@@ -12,6 +12,7 @@ import { useMorph } from '@/animations/use-morph';
 import { transitApi, type TransitDeparture } from '@/services/transit/transit';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { atlas, colors, radii, typography } from '@/theme/index';
+import { useScheduledDepartures } from '../hooks/use-scheduled-departures';
 import type { Line, RideHighlight } from '../lib/line-model';
 
 export function usePassages(lineId: string, stopId: string, reverse: boolean) {
@@ -56,13 +57,31 @@ function PassingRows({ rows, simulated = true }: { rows: TransitDeparture[]; sim
   );
 }
 
+function GtfsPassingTimes({ routeId, stopId }: { routeId: string; stopId: string }) {
+  const board = useScheduledDepartures(stopId);
+  if (board.isPending) return <Text style={styles.caption}>{t('Loading departures…','זמני היציאה בטעינה…')}</Text>;
+  const clock = new Intl.DateTimeFormat(t('en-GB','he'), {timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+  const rows = new Map<string, TransitDeparture>();
+  for (const departure of board.data?.departures ?? []) {
+    if (departure.routeId !== routeId) continue;
+    const date = new Date(departure.departureAt);
+    if (!Number.isFinite(date.getTime())) continue;
+    const time = clock.format(date);
+    rows.set(time, {line: departure.line, time, expected: time, status: 'Scheduled'});
+    if (rows.size === 4) break;
+  }
+  return <PassingRows rows={Array.from(rows.values())} simulated={false} />;
+}
+
 type StopRow = { id: string; name: string; number?: string; minutes?: number; stationId?: string | null };
 
-export function LineStops({ line, stops, selectedId, onSelect, reverse = false, highlight, passages, onLayout, onStopLayout }: {
+export function LineStops({ line, stops, selectedId, onSelect, reverse = false, highlight, passages, gtfs = false, onOpenStation, onLayout, onStopLayout }: {
   line: Line;
   stops: StopRow[];
   highlight?: RideHighlight;
   passages?: Record<string,TransitDeparture[]>;
+  gtfs?: boolean;
+  onOpenStation?: (id: string) => void;
   selectedId?: string;
   onSelect: (id?: string) => void;
   reverse?: boolean;
@@ -84,8 +103,13 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
         function openStation(timetable: boolean) {
           setMenuStop(undefined);
           if (!stationId) return;
-          router.push({ pathname: '/station/[id]', params: { id: stationId, opposite: reverse ? '1' : '0',
-            ...(timetable ? { timetable: line.id } : {}) } });
+          onOpenStation?.(stationId);
+          if (gtfs) {
+            router.push({pathname: '/station/[id]', params: {id: stationId, ...(timetable ? {timetable: line.id} : {})}});
+          } else {
+            router.push({ pathname: '/station/[id]', params: { id: stationId, opposite: reverse ? '1' : '0',
+              ...(timetable ? { timetable: line.id } : {}) } });
+          }
         }
         return (
           <Animated.View key={stop.id} layout={morph.layout} style={[styles.row, inRide && styles.inRide]}
@@ -112,7 +136,7 @@ export function LineStops({ line, stops, selectedId, onSelect, reverse = false, 
                 </FeedbackPressable>}
               </View>
               {expanded && <Animated.View entering={morph.entering}>
-                {passages ? <PassingRows rows={passages[stop.id] ?? []} simulated={false} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>{t('No station details available for this planned stop.','אין מידע על תחנת המסלול הזו.')}</Text>}
+                {passages ? <PassingRows rows={passages[stop.id] ?? []} simulated={false} /> : gtfs && stationId ? <GtfsPassingTimes routeId={line.id} stopId={stationId} /> : stationId ? <PassingTimes lineId={line.id} stopId={stationId} reverse={reverse} /> : <Text style={styles.caption}>{t('No station details available for this planned stop.','אין מידע על תחנת המסלול הזו.')}</Text>}
                 {menu && <View style={styles.wrap}>
                   {!!stationId && <FeedbackPressable accessibilityRole="button" style={styles.option} onPress={() => openStation(false)}>
                     <Text style={styles.action}>{t('Station details','פרטי התחנה')}</Text>

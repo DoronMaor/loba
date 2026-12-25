@@ -1,5 +1,5 @@
 import { Alert } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { router } from 'expo-router';
@@ -8,14 +8,17 @@ import { PrivacyScreen, ProfileScreen } from '../../src/features/profile/screens
 import RideHistory from '../../src/app/rides';
 
 import { FloatingNavigation } from '../../src/features/home/components/map-navigation';
+import type { OpenFreeMapProps } from '../../src/features/home/lib/open-free-map-config';
+import { backendClient } from '../../src/services/api/backend-client';
 
 let mockPath = '/';
+let mockFocused = true;
 const mockRefocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
   usePathname: () => mockPath,
   router: { dismissTo: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn() },
   useLocalSearchParams: () => ({}),
-  useIsFocused: () => true, useFocusEffect: (fn: () => void | (() => void)) => require('react').useEffect(() => {
+  useIsFocused: () => mockFocused, useFocusEffect: (fn: () => void | (() => void)) => require('react').useEffect(() => {
     mockRefocus.add(fn); const cleanup = fn();
     return () => { mockRefocus.delete(fn); cleanup?.(); };
   }, [fn]),
@@ -25,7 +28,7 @@ jest.mock('react-native-reanimated', () => require('../helpers/motion-mock'));
 let mockPoint: [number, number] | undefined;
 let mockCamera: [number,number] | null | undefined;
 let mockStatus: 'locating' | 'denied' | 'unavailable' = 'locating';
-const mockMap = jest.fn((_props: {center?: [number,number]; stops?: unknown; userLocation?:unknown; zoom?:number}) => null);
+const mockMap = jest.fn((_props: OpenFreeMapProps) => null);
 jest.mock('../../src/features/home/components/home-map', () => ({ HomeMap: (props: Parameters<typeof mockMap>[0]) => mockMap(props), IllustratedMap: () => null }));
 jest.mock('../../src/features/home/hooks/use-device-location', () => ({ useDeviceLocation: () => mockPoint, useLocationIntent: () => jest.fn(), useLocationStatus: () => ({status:mockStatus, cameraHint:mockCamera, retry:jest.fn()}) }));
 let mockRide: object = { status: 'idle' };
@@ -80,9 +83,102 @@ test('Home never mounts a map with sample coordinates while acquiring location',
   expect(mockMap.mock.lastCall?.[0]).toMatchObject({center:israelCenter,userLocation:undefined});
   mockPoint = [35.21,31.78];
   await home.rerender(<HomeScreen />);
-  expect(mockMap.mock.lastCall?.[0]).toMatchObject({center:mockPoint, userLocation:mockPoint, stops:undefined});
+  expect(mockMap.mock.lastCall?.[0]).toMatchObject({center:mockPoint, userLocation:mockPoint, stops:undefined, zoom:15});
   mockPoint = undefined; mockCamera = undefined; mockStatus = 'locating';
   await home.unmount();
+});
+
+test('the location button zooms to nearby stops even when a fix arrives after tapping', async () => {
+  mockPoint = undefined;
+  mockCamera = [34.72, 32.03];
+  mockStatus = 'locating';
+  const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+  try {
+    await fireEvent.press(screen.getByRole('button', {name: 'Center map'}));
+    mockPoint = [35.21, 31.78];
+    await home.rerender(<HomeScreen />);
+    expect(mockMap.mock.lastCall?.[0]).toMatchObject({center: mockPoint, zoom: 15});
+    await fireEvent.press(screen.getByRole('button', {name: 'Center on your location'}));
+    expect(mockMap.mock.lastCall?.[0]).toMatchObject({center: mockPoint, zoom: 15, recenterKey: 2});
+  } finally {
+    await home.unmount();
+    mockPoint = undefined;
+    mockCamera = undefined;
+  }
+});
+
+test('returning to Home keeps its settled camera until the rider recenters', async () => {
+  mockPoint = [34.72, 32.03];
+  mockStatus = 'locating';
+  const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+  const center: [number, number] = [34.81, 32.09];
+  try {
+    const map = mockMap.mock.lastCall?.[0];
+    expect(map?.zoom).toBe(15);
+    await act(() => map?.onViewportSettled?.([34.74, 32.01, 34.88, 32.17], 10.8, center));
+
+    mockFocused = false;
+    mockPoint = undefined;
+    await home.rerender(<HomeScreen />);
+    expect(mockMap.mock.lastCall?.[0]).toMatchObject({center, zoom: 10.8, paused: true});
+
+    mockFocused = true;
+    await home.rerender(<HomeScreen />);
+    mockPoint = [34.73, 32.04];
+    await home.rerender(<HomeScreen />);
+    expect(mockMap.mock.lastCall?.[0]).toMatchObject({
+      center, zoom: 10.8, paused: false, cameraMode: 'explore', userLocation: mockPoint,
+    });
+
+    await fireEvent.press(screen.getByRole('button', {name: 'Center on your location'}));
+    expect(mockMap.mock.lastCall?.[0]).toMatchObject({center: mockPoint, zoom: 15, cameraMode: 'follow'});
+  } finally {
+    await home.unmount();
+    mockFocused = true;
+    mockPoint = undefined;
+  }
+});
+
+test('a rotated map uses the location control to point north', async () => {
+  mockPoint = [34.72, 32.03];
+  const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+  try {
+    await act(() => mockMap.mock.lastCall?.[0].onMapRotated?.(true));
+    expect(screen.queryByRole('button', {name:'Center on your location'})).toBeNull();
+    await fireEvent.press(screen.getByRole('button', {name:'Point map north'}));
+    expect(mockMap.mock.lastCall?.[0]).toMatchObject({northResetKey:1, recenterKey:0});
+    await act(() => mockMap.mock.lastCall?.[0].onMapRotated?.(false));
+    expect(screen.getByRole('button', {name:'Center on your location'})).toBeTruthy();
+  } finally {
+    await home.unmount();
+    mockPoint = undefined;
+  }
+});
+
+test('Home puts GTFS train and light rail stops under their own filters', async () => {
+  mockPoint = [34.8,32.1];
+  const fetch = jest.spyOn(backendClient, 'fetchStops').mockResolvedValue([
+    {id:'bus', name:'Bus stop', lat:32.1, lon:34.8, mode:'bus'},
+    {id:'rail', name:'Train station', lat:32.101, lon:34.801, mode:'rail'},
+    {id:'tram', name:'Light rail stop', lat:32.102, lon:34.802, mode:'light_rail'},
+  ]);
+  const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
+  try {
+    await act(() => mockMap.mock.lastCall?.[0].onViewportSettled?.([34.79,32.09,34.81,32.11], 15, [34.8,32.1]));
+    const stops = () => mockMap.mock.lastCall?.[0].stops?.map(({id, stationMode}) => ({id, stationMode}));
+    await waitFor(() => expect(stops()).toEqual([
+      {id:'bus', stationMode:'bus'}, {id:'rail', stationMode:'train'}, {id:'tram', stationMode:'lightRail'},
+    ]));
+    for (const [label, id, stationMode] of [['Train','rail','train'], ['Light rail','tram','lightRail']]) {
+      await fireEvent.press(screen.getByRole('button', {name:'Station filters'}));
+      await fireEvent.press(screen.getByText(label));
+      expect(stops()).toEqual([{id, stationMode}]);
+    }
+  } finally {
+    await home.unmount();
+    mockPoint = undefined;
+    fetch.mockRestore();
+  }
 });
 
 test('privacy stays disabled until initial load and does not report failed opt-in as enabled', async () => {

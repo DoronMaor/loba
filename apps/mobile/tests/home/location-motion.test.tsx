@@ -19,17 +19,17 @@ test('follow preserves zoom and bearing; small fixes follow immediately and pann
   await rerender({center: north(120), mode: 'explore', key: 0});
   expect(move).toHaveBeenCalledTimes(3);
   await rerender({center: north(120), mode: 'follow', key: 1});
-  expect(move).toHaveBeenLastCalledWith({ center: north(120) }, 0);
+  expect(move).toHaveBeenLastCalledWith({ center: north(120), zoom: 16 }, 0);
 });
 
 test('the first real fix switches from the country overview to street zoom, even while tiles are loading', async () => {
   const move = jest.fn();
   type Props = {ready:boolean; live:boolean};
   const {rerender} = await renderHook(({ready,live}:Props) =>
-    useMapCameraMotion(live ? base : [35,31], live ? 13 : 6, 0, live ? 'follow' : undefined, false,false,ready,move),
+    useMapCameraMotion(live ? base : [35,31], live ? 15 : 6, 0, live ? 'follow' : undefined, false,false,ready,move),
     {initialProps:{ready:false,live:false}});
   await rerender({ready:false,live:true});
   expect(move).not.toHaveBeenCalled();
   await rerender({ready:true,live:true});
-  expect(move).toHaveBeenLastCalledWith({center:base,zoom:13},0);
+  expect(move).toHaveBeenLastCalledWith({center:base,zoom:15},0);
 });

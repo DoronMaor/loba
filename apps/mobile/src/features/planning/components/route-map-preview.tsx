@@ -1,3 +1,4 @@
+import { MapOrientationButton, useMapOrientation } from '@/features/home/components/map-orientation-button';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { restoreMapFocus } from '../../home/lib/restore-map-focus';
 import type { ComponentRef } from 'react';
@@ -66,12 +67,14 @@ function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep
   const top = insets.top + 68;
   const bottom = Math.max(insets.bottom + 16, 24);
   const available = height - top - bottom - 60;
+  const orientation = useMapOrientation();
   const map = useMemo(() => journeyMap(steps, selected, origin, undefined, 'scheduled', width,
     available - cardHeight, overview ? undefined : selected), [steps, origin, width, available, cardHeight, selected, overview]);
 
   return (
     <View style={styles.screen} accessibilityViewIsModal onAccessibilityEscape={close}>
       {visible ? <HomeMap fullScreenSurface center={map.center} zoom={map.zoom} route={map.route} stops={map.markers}
+        onMapRotated={orientation.onMapRotated} northResetKey={orientation.northResetKey}
         animateCamera={reducedMotion === false} recenterKey={recenterKey} /> :
         <MapFallback center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />}
       <View style={[styles.banner, { top, maxHeight: available, left: insets.left + 15, right: insets.right + 15 }]}>
@@ -81,11 +84,10 @@ function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep
         style={[styles.circle, styles.closeButton, { top: insets.top + 12 }]}>
         <Icon name="close" size={22} color={colors.ink} />
       </FeedbackPressable>
-      <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Show whole route','הצגת המסלול המלא')}
-        onPress={() => { setOverview(true); setRecenterKey((key) => key + 1); }}
-        style={[styles.circle, styles.recenterButton, { bottom }]}>
-        <Icon name="locate" size={26} color={colors.ink} />
-      </FeedbackPressable>
+      <MapOrientationButton rotated={orientation.rotated} pointNorth={orientation.pointNorth}
+        label={t('Show whole route','הצגת המסלול המלא')}
+        onRecenter={() => { setOverview(true); setRecenterKey(key => key + 1); }}
+        style={[styles.recenterButton, {bottom}]} />
     </View>
   );
 }

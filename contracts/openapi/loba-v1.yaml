@@ -26,7 +26,25 @@ paths:
             default: 200
         - name: group
           in: query
-          description: Return exact stop counts grouped into geographic cells and individual stops for singleton cells or close views.
+          description: Return geographic cells with exact counts and individual stops for singleton cells. Viewports narrower than 0.025 degrees on both axes receive individual stops when they contain at most 96.
+          schema:
+            type: boolean
+            default: false
+        - name: includeMode
+          in: query
+          description: Include the service mode for individual stop requests and prioritize rail stops within the result limit. Rail takes precedence at a shared stop.
+          schema:
+            type: boolean
+            default: false
+        - name: railOnly
+          in: query
+          description: Return only train and light rail stops with their service mode.
+          schema:
+            type: boolean
+            default: false
+        - name: trainOnly
+          in: query
+          description: Return only train stops with their service mode. Takes precedence over railOnly.
           schema:
             type: boolean
             default: false
@@ -51,6 +69,7 @@ paths:
                         lat: { type: number }
                         lon: { type: number }
                         parentStation: { type: string }
+                        mode: { type: string, enum: [bus, rail, light_rail] }
                   clusters:
                     type: array
                     items:
@@ -65,6 +84,116 @@ paths:
           description: Invalid bounding box
         '500':
           description: Stop query failed
+  /stops/search:
+    get:
+      summary: Search active GTFS stops across the feed by name, stop code, or ID
+      operationId: searchStops
+      parameters:
+        - name: q
+          in: query
+          description: Literal case-insensitive name fragment or exact public stop code or GTFS ID. Maximum 256 UTF-8 bytes. Required when mode is omitted.
+          schema: { type: string, maxLength: 256 }
+        - name: mode
+          in: query
+          description: Restrict discovery to the selected rail mode.
+          schema: { type: string, enum: [rail, light_rail] }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 40 }
+      responses:
+        '200':
+          description: Matching stops, including service mode
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stops]
+                properties:
+                  stops:
+                    $ref: '#/paths/~1stops/get/responses/200/content/application~1json/schema/properties/stops'
+        '400':
+          description: Missing or invalid query
+        '500':
+          description: Stop search failed
+        '503':
+          description: Transit store is unavailable
+  /lines:
+    get:
+      summary: List or search active GTFS lines
+      operationId: listLines
+      parameters:
+        - name: q
+          in: query
+          description: Literal case-insensitive route name or number fragment, or exact GTFS route ID. Maximum 256 UTF-8 bytes.
+          schema: { type: string, maxLength: 256 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Matching route metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lines]
+                properties:
+                  lines:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, shortName, longName, mode]
+                      properties:
+                        id: { type: string }
+                        shortName: { type: string }
+                        longName: { type: string }
+                        agencyId: { type: string }
+                        routeType: { type: integer }
+                        mode: { type: string, enum: [bus, rail, light_rail, other] }
+        '400':
+          description: Invalid query
+        '500':
+          description: Line search failed
+  /lines/{id}/stops:
+    get:
+      summary: Return an ordered GTFS stop sequence for one published trip per direction
+      operationId: listLineStops
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Stop sequences and available published shapes by GTFS direction. Empty when the feed has no trips with stops for this route.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [directions]
+                properties:
+                  directions:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, stops]
+                      properties:
+                        id: { type: integer }
+                        shape:
+                          type: array
+                          minItems: 2
+                          description: Published GTFS shape points for the same trip, in WGS84 longitude and latitude order.
+                          items:
+                            type: array
+                            minItems: 2
+                            maxItems: 2
+                            items: { type: number }
+                        stops:
+                          $ref: '#/paths/~1stops/get/responses/200/content/application~1json/schema/properties/stops'
+        '500':
+          description: Line stops query failed
+        '503':
+          description: Transit store is unavailable
   /stops/{id}/departures:
     get:
       summary: Scheduled departure board for a stop or parent station

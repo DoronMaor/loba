@@ -6,9 +6,10 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 
 export function createApiQueryClient() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  for (const prefix of [['planning-places'], ['transit-search'], ['transit', 'station-board']]) {
+  for (const prefix of [['planning-places'], ['transit', 'station-board']]) {
     client.setQueryDefaults(prefix, { staleTime: 0, gcTime: 0 });
   }
+  client.setQueryDefaults(['transit-search'], { staleTime: 5 * 60_000, gcTime: 20 * 60_000 });
   return client;
 }
 

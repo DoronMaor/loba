@@ -1,4 +1,4 @@
-import {act,render} from '@testing-library/react-native';
+import {act,fireEvent,render,screen} from '@testing-library/react-native';
 import {TurboModuleRegistry} from 'react-native';
 import {OpenFreeMap} from '@/features/home/components/open-free-map';
 import type {MapStop} from '@/features/home/lib/open-free-map-config';
@@ -10,16 +10,18 @@ let mockMap:ComponentProps<typeof MapView>;
 type Source = {id:string;data:unknown;animatedProps?:{data:string};onPress?:(event:unknown)=>void};
 const mockSources = new Map<string, Source>();
 const mockInitialBounds = [34.7, 32, 34.9, 32.2];
-const mockGetBounds = jest.fn(async () => mockInitialBounds);
+const mockInitialCenter = [34.8, 32.1];
+const mockGetViewState = jest.fn(async () => ({bounds:mockInitialBounds, zoom:13, center:mockInitialCenter, bearing:0}));
 const mockProjected=jest.fn(()=>null), mockPositions=jest.fn(), mockMapRenders=jest.fn(), mockBitmap=jest.fn(()=>null), mockCamera=jest.fn();
 jest.mock('react-native-reanimated',()=>({
-  ...require('../helpers/motion-mock'),__esModule:true,default:{createAnimatedComponent:(c:unknown)=>c},cancelAnimation:jest.fn(),
+  ...require('../helpers/motion-mock'),__esModule:true,default:{View:require('react-native').View,createAnimatedComponent:(c:unknown)=>c},cancelAnimation:jest.fn(),
   useSharedValue:(value:number)=>require('react').useRef({value}).current,
   useAnimatedProps:(f:()=>{data:string})=>{const props=f();mockPositions(props.data);return props;},
   Easing:{linear:(n:number)=>n},
 }));
 jest.mock('@/features/home/hooks/use-device-heading',()=>({useDeviceHeading:()=>45}));
 jest.mock('@/animations/motion-preferences',()=>({useReducedMotion:()=>false}));
+jest.mock('@/animations/use-morph',()=>({useMorph:()=>({})}));
 jest.mock('@/features/home/lib/open-free-map-config',()=>({
   ...jest.requireActual('@/features/home/lib/open-free-map-config'),getNativeThemedMapStyle:async()=>'test-style',
 }));
@@ -27,7 +29,7 @@ jest.mock('@maplibre/maplibre-react-native',()=>{
   const React=require('react');
   return {
     Map:React.forwardRef((p:ComponentProps<typeof MapView>, ref: unknown) => {
-      React.useImperativeHandle(ref, () => ({getBounds: mockGetBounds}));
+      React.useImperativeHandle(ref, () => ({getViewState: mockGetViewState}));
       mockMapRenders();
       mockMap = p;
       return p.children;
@@ -35,9 +37,77 @@ jest.mock('@maplibre/maplibre-react-native',()=>{
     Marker:()=>mockProjected(),ViewAnnotation:()=>mockBitmap(),
     GeoJSONSource:(p:Source&{children:React.ReactNode})=>{mockSources.set(p.id,p);const prev=React.useRef(undefined);if (p.id==='loba-current-location' && p.data!==prev.current){mockPositions(p.data);prev.current=p.data;} React.useEffect(()=>()=>{mockSources.delete(p.id);},[p.id]);return p.children;},
     Images:()=>null,Layer:()=>null,Camera:({ref}:{ref:unknown})=>{
-      React.useImperativeHandle(ref,()=>({jumpTo:mockCamera,easeTo:mockCamera}));return null;
+      React.useImperativeHandle(ref,()=>({
+        jumpTo:mockCamera,easeTo:mockCamera,setStop:async (options:unknown) => { mockCamera(options); },
+      }));return null;
     },
   };
+});
+
+test('Home replaces the native compass and resets bearing without moving the camera', async () => {
+  const orig = TurboModuleRegistry.get;
+  const spy = jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>
+    name === 'MLRNMapViewModule' || name === 'MLRNCameraModule' ? {} as never : orig(name));
+  const rotation = jest.fn();
+  const ui = (key: number) => <OpenFreeMap center={[34.8,32.1]} zoom={13} cameraMode="explore"
+    onMapRotated={rotation} northResetKey={key}/>;
+  const view = await render(ui(0));
+  try {
+    await act(() => mockMap.onDidFinishLoadingMap?.({} as never));
+    expect(mockMap.compass).toBe(false);
+    expect(rotation).toHaveBeenLastCalledWith(false);
+    await act(() => mockMap.onRegionIsChanging?.({nativeEvent:{bearing:5}} as never));
+    expect(rotation).toHaveBeenLastCalledWith(true);
+    await act(() => mockMap.onRegionIsChanging?.({nativeEvent:{bearing:90}} as never));
+    expect(rotation).toHaveBeenCalledTimes(2);
+    await view.rerender(ui(1));
+    expect(mockCamera).toHaveBeenLastCalledWith({bearing:0, duration:200, easing:'ease'});
+  } finally {
+    await view.unmount();
+    mockCamera.mockClear();
+    spy.mockRestore();
+  }
+});
+
+test('an interactive map without its own controls uses the shared compass', async () => {
+  const originalGet = TurboModuleRegistry.get;
+  const registry = jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>
+    name === 'MLRNMapViewModule' || name === 'MLRNCameraModule' ? {} as never : originalGet(name));
+  try {
+    await render(<OpenFreeMap center={[34.8, 32.1]} zoom={13} cameraMode="explore" />);
+    await act(() => mockMap.onDidFinishLoadingMap?.({} as never));
+    expect(screen.queryByRole('button', {name: 'Point map north'})).toBeNull();
+    await act(() => mockMap.onRegionIsChanging?.({nativeEvent: {bearing: 35}} as never));
+    await fireEvent.press(screen.getByRole('button', {name: 'Point map north'}));
+    expect(mockCamera).toHaveBeenLastCalledWith({bearing: 0, duration: 200, easing: 'ease'});
+  } finally {
+    mockCamera.mockClear();
+    registry.mockRestore();
+  }
+});
+
+test('Home keeps cluster badges at their centers even when the location dot overlaps', async () => {
+  const orig = TurboModuleRegistry.get;
+  const spy = jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>
+    name === 'MLRNMapViewModule' || name === 'MLRNCameraModule' ? {} as never : orig(name));
+  const fix: MapPoint = [34.8,32.1];
+  const stops: MapStop[] = [
+    {id:'cluster', name:'5', coordinates:fix, clusterCount:5, stationMode:'train'},
+    {id:'tram-cluster', name:'3', coordinates:fix, clusterCount:3, stationMode:'lightRail'},
+  ];
+  const view = await render(<OpenFreeMap center={fix} zoom={10} cameraMode="explore"
+    userLocation={fix} stops={stops} onViewportSettled={jest.fn()}/>);
+  try {
+    await act(() => mockMap.onDidFinishLoadingMap?.({} as never));
+    const clusters = () => (mockSources.get('loba-stations')?.data as GeoJSON.FeatureCollection).features;
+    expect(clusters().map(cluster => cluster.geometry)).toEqual([
+      {type:'Point', coordinates:fix}, {type:'Point', coordinates:fix},
+    ]);
+    expect(JSON.parse(mockSources.get('loba-current-location')?.data as string)).toEqual({type:'Point', coordinates:fix});
+  } finally {
+    await view.unmount();
+    spy.mockRestore();
+  }
 });
 
 test('location, selected station, route dots and vehicle use map-native projection throughout manual pan and zoom',async()=>{
@@ -58,7 +128,7 @@ test('location, selected station, route dots and vehicle use map-native projecti
   try {
     v=await render(ui(fix));
     await act(()=>mockMap.onDidFinishLoadingMap?.({} as never));
-    expect(viewport).toHaveBeenCalledWith(mockInitialBounds);
+    expect(viewport).toHaveBeenCalledWith(mockInitialBounds, 13, mockInitialCenter);
     const selected=mockSources.get('loba-selected-station')!;
     const selectedFeature=(selected.data as GeoJSON.FeatureCollection).features[0];
     expect(selectedFeature).toMatchObject({geometry:{coordinates:stops[0].coordinates},properties:{stationId:'a',iconScale:1.18}});
@@ -70,10 +140,11 @@ test('location, selected station, route dots and vehicle use map-native projecti
     const before=mockPositions.mock.calls.length;
     for(let i=0;i<4;i++){
       const bounds = [34.9 + i/100, 32.3, 35.1 + i/100, 32.5];
-      const e={nativeEvent:{center:[35+i/100,32.4],bounds,zoom:13+i,userInteraction:true}} as never;
+      const center = [35+i/100,32.4];
+      const e={nativeEvent:{center,bounds,zoom:13+i,userInteraction:true}} as never;
       await act(()=>mockMap.onRegionWillChange?.(e));
       await act(()=>mockMap.onRegionDidChange?.(e));
-      expect(viewport).toHaveBeenLastCalledWith(bounds);
+      expect(viewport).toHaveBeenLastCalledWith(bounds, 13+i, center);
     }
     expect(mockPositions).toHaveBeenCalledTimes(before);
     expect(mockSources.get('loba-selected-station')?.data).toBe(selected.data);
@@ -102,4 +173,46 @@ test('location, selected station, route dots and vehicle use map-native projecti
     expect(mockMapRenders).toHaveBeenCalledTimes(rendersAfterEnd);
     expect(mockBitmap).not.toHaveBeenCalled();
   } finally {await v?.unmount();spy.mockRestore();}
+});
+test('Home ignores bus marker taps when live zoom has faded them out', async () => {
+  const originalGet = TurboModuleRegistry.get;
+  const registry = jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>
+    name === 'MLRNMapViewModule' || name === 'MLRNCameraModule' ? {} as never : originalGet(name));
+  try {
+    const onSelectStop = jest.fn();
+    const bus: MapStop = {id: 'bus', name: 'Example stop', stationMode: 'bus', coordinates: [34.8, 32.1]};
+    await render(<OpenFreeMap zoom={13.5} stops={[bus]} onViewportSettled={jest.fn()} onSelectStop={onSelectStop}/>);
+    const tap = () => mockSources.get('loba-stations')?.onPress?.({
+      nativeEvent: {features: [{geometry: {type: 'Point', coordinates: bus.coordinates}, properties: {stationId: bus.id}}]},
+      stopPropagation: jest.fn(),
+    });
+    await act(() => {
+      mockMap.onRegionIsChanging?.({nativeEvent: {zoom: 13}} as never);
+      tap();
+    });
+    expect(onSelectStop).not.toHaveBeenCalled();
+    await act(() => {
+      mockMap.onRegionIsChanging?.({nativeEvent: {zoom: 13.25}} as never);
+      tap();
+    });
+    expect(onSelectStop).toHaveBeenCalledWith(bus.id);
+  } finally {
+    registry.mockRestore();
+  }
+});
+
+
+test('centering a line stop sends no zoom or bearing update to the native camera', async () => {
+  const get = TurboModuleRegistry.get;
+  const registry = jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>
+    name === 'MLRNMapViewModule' || name === 'MLRNCameraModule' ? {} as never : get(name));
+  try {
+    const view = await render(<OpenFreeMap center={[34.8, 32.1]} zoom={12} animateCamera />);
+    await act(() => mockMap.onDidFinishLoadingMap?.({} as never));
+    await view.rerender(<OpenFreeMap center={[34.9, 32.2]} zoom={12} animateCamera cameraMode="pan" recenterKey={1} />);
+    expect(mockCamera).toHaveBeenLastCalledWith({center: [34.9, 32.2], duration: 320});
+  } finally {
+    mockCamera.mockClear();
+    registry.mockRestore();
+  }
 });

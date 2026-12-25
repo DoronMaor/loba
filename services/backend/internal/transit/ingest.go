@@ -122,12 +122,21 @@ func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum st
 		return IngestResult{}, err
 	}
 	var existingID int64
+	var shapesImported bool
 	err = tx.QueryRow(ctx, `
-    SELECT v.id FROM dataset_versions v
+    SELECT v.id, v.shapes_imported FROM dataset_versions v
     WHERE v.source_name = 'mot_israel_gtfs' AND v.checksum_sha256 = $1 AND v.status = 'active'
       AND EXISTS (SELECT 1 FROM gtfs_archive_parts WHERE dataset_version_id = v.id)
-  `, checksum).Scan(&existingID)
+  `, checksum).Scan(&existingID, &shapesImported)
 	if err == nil {
+		if !shapesImported {
+			if err := copyShapes(ctx, tx, existingID, files["shapes.txt"]); err != nil {
+				return IngestResult{}, err
+			}
+			if err := tx.Commit(ctx); err != nil {
+				return IngestResult{}, err
+			}
+		}
 		return IngestResult{VersionID: existingID, Checksum: checksum, Skipped: true}, nil
 	}
 	if err != pgx.ErrNoRows {
@@ -166,6 +175,9 @@ func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum st
 
 	counts, err := copySchedules(ctx, tx, versionID, files)
 	if err != nil {
+		return IngestResult{}, err
+	}
+	if err := copyShapes(ctx, tx, versionID, files["shapes.txt"]); err != nil {
 		return IngestResult{}, err
 	}
 	if err := copyArchive(ctx, tx, versionID, zipPath); err != nil {

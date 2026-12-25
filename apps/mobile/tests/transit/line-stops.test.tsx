@@ -5,12 +5,13 @@ import { transitReader } from '../../src/services/transit/transit-reader';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ApiQueryProvider } from '../../src/lib/query/query-provider';
+import { backendClient } from '@/services/api/backend-client';
 import { transitApi } from '../../src/services/transit/transit';
 import { HomeMap } from '../../src/features/home/components/home-map';
 import { LineScreen } from '../../src/features/transit/screens/line-screen';
 import { StationScreen } from '../../src/features/transit/screens/station-screen';
 
-let mockParams: { id: string; direction?: string; vehicle?: string; routeId?: string;legId?:string; departure?:string };
+let mockParams: { id: string; source?: string; direction?: string; vehicle?: string; routeId?: string;legId?:string; departure?:string };
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), canGoBack: jest.fn(), back: jest.fn(), replace: jest.fn() },
@@ -101,7 +102,7 @@ test('line map uses the journey renderer and moves its pin with the expanded sto
   await fireEvent(screen.getByTestId('line-map'), 'layout', { nativeEvent: { layout: { width: 360, height: 156 } } });
   await press(/^Geha Junction,/);
   const map = jest.mocked(HomeMap).mock.calls.at(-1)![0];
-  expect(map.stops?.find((stop) => stop.guidance?.icon === 'pin')?.id).toBe('geha');
+  expect(map.stops?.find((stop) => stop.id === 'geha')?.stationMode).toBe('bus');
   expect(map.route?.sources.itinerary.data.features[0].geometry.coordinates).toEqual(
     transitApi.getLine('51')!.stops.map((stop) => stop.coordinates),
   );
@@ -337,4 +338,53 @@ test('Hebrew station timetable announces localized sample status and delay', asy
     await fireEvent.press(screen.getByRole('tab', {name:'לוח זמנים'}));
     expect(screen.getByLabelText(/51, מתוכנן 20:42, צפוי 20:44, איחור של 2 דק׳/)).toBeVisible();
   } finally { setLanguage('en'); }
+});
+
+
+test('a GTFS search result uses the shared line screen and switches between published stop sequences', async () => {
+  mockParams = {id: 'gtfs-51', source: 'gtfs'};
+  const metadata = jest.spyOn(backendClient, 'fetchLines').mockResolvedValue([{
+    id: 'gtfs-51', shortName: '51', longName: 'Demo route', mode: 'bus', agencyId: 'test', routeType: 3,
+  }]);
+  const forward = [{id: 'a', name: 'North station', code: '100', lon: 34.8, lat: 32},
+    {id: 'b', name: 'South station', code: '101', lon: 34.8, lat: 31.9}];
+  const stops = jest.spyOn(backendClient, 'fetchLineStops').mockResolvedValue([
+    {id: 0, stops: forward, shape: [[34.8, 32], [34.81, 31.95], [34.8, 31.9]]},
+    {id: 1, stops: [{...forward[1], name: 'South return station'}, forward[0]]},
+  ]);
+  const departures = jest.spyOn(backendClient, 'fetchDepartures').mockResolvedValue({
+    source: 'scheduled', status: 'available', departures: [],
+  });
+  try {
+    await render(<LineScreen />, {wrapper: ApiQueryProvider});
+    expect(await screen.findByTestId('line-stop-scroll')).toBeVisible();
+    await fireEvent(screen.getByTestId('line-map'), 'layout', {nativeEvent: {layout: {width: 390, height: 300}}});
+    expect(jest.mocked(HomeMap).mock.calls.at(-1)?.[0].route?.sources.itinerary.data)
+      .toEqual(expect.objectContaining({features: [expect.objectContaining({
+        geometry: {type: 'LineString', coordinates: [[34.8, 32], [34.81, 31.95], [34.8, 31.9]]},
+      })]}));
+    expect(screen.getByRole('button', {name: 'Fit route'})).toBeVisible();
+    await act(() => jest.mocked(HomeMap).mock.calls.at(-1)?.[0].onMapRotated?.(true));
+    expect(screen.getByRole('button', {name: 'Point map north'})).toBeVisible();
+    expect(screen.getByRole('button', {name: 'Fit route'})).toBeVisible();
+    expect(jest.mocked(HomeMap).mock.calls.at(-1)?.[0]).toMatchObject({
+      individualStationSigns: true,
+      stops: expect.arrayContaining([expect.objectContaining({id: 'a:0', stationMode: 'bus'})]),
+    });
+    await press(/^North station, Stop 100/);
+    expect(jest.mocked(HomeMap).mock.calls.at(-1)?.[0]).toMatchObject({
+      selectedStopId: 'a:0', center: [34.8, 32], cameraMode: 'pan',
+      stationFade: {fitZoom: expect.any(Number), mode: 'bus'},
+    });
+    await press('Options for North station');
+    await press('Station details');
+    expect(router.push).toHaveBeenCalledWith({pathname: '/station/[id]', params: {id: 'a'}});
+    await press('Reverse direction');
+    expect(await screen.findByRole('button', {name: /^South return station,/})).toBeVisible();
+    expect(stops).toHaveBeenCalledTimes(1);
+  } finally {
+    metadata.mockRestore();
+    stops.mockRestore();
+    departures.mockRestore();
+  }
 });

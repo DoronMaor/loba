@@ -2,6 +2,8 @@ import { useMapSuspended } from '../hooks/use-map-suspended';
 import type { MapPoint } from '../lib/location-motion';
 import { useMapCameraMotion, type CameraMove } from '../hooks/use-map-camera-motion';
 import { mapStopLabel } from '../lib/open-free-map-config';
+import { MapOrientationButton, useMapOrientation } from './map-orientation-button';
+import { homeMapDefaults, lineStationFadeStops } from '../lib/home-map-tuning';
 import { NativeStationSymbols, useStationScreenReader } from './native-station-symbols';
 import { createStationPartition } from '../lib/station-source';
 import { markerStyles } from '../lib/marker-styles';
@@ -26,6 +28,10 @@ class MapBoundary extends Component<{ children: ReactNode; fallback: ReactNode }
 }
 
 type MapLibre = typeof import('@maplibre/maplibre-react-native');
+
+function facesAwayFromNorth(bearing: number) {
+  return Math.abs(bearing % 360) > 2 && Math.abs(bearing % 360) < 358;
+}
 
 function loadMapLibre(): MapLibre | undefined {
   try {
@@ -158,6 +164,8 @@ function NativeMap({
   selectedStopId,
   anchor,
   onSelectStop,
+  individualStationSigns,
+  stationFade,
   userLocation,
   paused = false,
   fullScreenSurface = false,
@@ -167,26 +175,50 @@ function NativeMap({
   cameraMode,
   animateCamera,
   recenterKey,
-  onExplore, onPickerCenter, onViewportSettled,
+  onExplore, onPickerCenter, onViewportSettled, onMapRotated, northResetKey,
 }: OpenFreeMapProps & { library: MapLibre; onRetry: () => void }) {
   const { Map, Camera } = library;
+  const { clusterTapZoomStep } = homeMapDefaults;
   const [status, setStatus] = useState('Loading map…');
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<string>();
   const backgrounded = useMapSuspended(false);
   const suspended = paused || backgrounded;
   const initialView = useRef({center,zoom}).current;
+  const liveZoom = useRef(zoom);
+  const canSelectStation = useCallback((id: string) => {
+    if (!onViewportSettled && stationFade === undefined) return true;
+    const stop = stops?.find(entry => entry.id === id);
+    if (stationFade && id !== selectedStopId) return liveZoom.current > lineStationFadeStops(stationFade).dotStart;
+    if (!onViewportSettled) return true;
+    if (!stop || stop.guidance || stop.busLine) return true;
+    const {trainFadeOutZoom, lightRailFadeOutZoom, busFadeOutZoom} = homeMapDefaults;
+    const threshold = stop.stationMode === 'train' ? trainFadeOutZoom
+      : stop.stationMode === 'lightRail' ? lightRailFadeOutZoom : busFadeOutZoom;
+    return liveZoom.current > threshold;
+  }, [onViewportSettled, selectedStopId, stationFade, stops]);
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
+  const lastReportedRotation = useRef<boolean | undefined>(undefined);
+  const reportBearing = useCallback((bearing: number) => {
+    const rotated = facesAwayFromNorth(bearing);
+    if (rotated === lastReportedRotation.current) return;
+    lastReportedRotation.current = rotated;
+    onMapRotated?.(rotated);
+  }, [onMapRotated]);
   const viewportRevision = useRef(0);
   useEffect(() => {
-    if (!onViewportSettled || status || suspended || failed) return;
+    if ((!onViewportSettled && !onMapRotated) || status || suspended || failed) return;
     const revision = ++viewportRevision.current;
-    void map.current?.getBounds().then(bounds => {
-      if (viewportRevision.current === revision) onViewportSettled(bounds);
+    const view = map.current;
+    if (!view) return;
+    void view.getViewState().then(({bounds, zoom, center, bearing}) => {
+      if (viewportRevision.current !== revision) return;
+      onViewportSettled?.(bounds, zoom, center);
+      reportBearing(bearing);
     }).catch(() => { /* A subsequent settled event can supply bounds. */ });
     return () => { viewportRevision.current++; };
-  }, [onViewportSettled, status, suspended, failed]);
+  }, [onViewportSettled, onMapRotated, reportBearing, status, suspended, failed]);
   const projectAnchor = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     if (!anchor || status || suspended || failed) return;
@@ -229,6 +261,14 @@ function NativeMap({
     return () => { active = false; };
   }, []);
   const reducedMotion = useReducedMotion();
+  const appliedNorthReset = useRef(northResetKey);
+  useEffect(() => {
+    if (status || suspended || failed || appliedNorthReset.current === northResetKey) return;
+    appliedNorthReset.current = northResetKey;
+    void camera.current?.setStop(reducedMotion === false
+      ? {bearing: 0, duration: 200, easing: 'ease'}
+      : {bearing: 0, duration: 0}).catch(() => { /* The map may have detached. */ });
+  }, [northResetKey, status, suspended, failed, reducedMotion]);
   const reader = useStationScreenReader();
   const partitionStations = useMemo(createStationPartition, []);
   const partition = useMemo(() => partitionStations(stops, selectedStopId), [partitionStations, stops, selectedStopId]);
@@ -253,9 +293,12 @@ function NativeMap({
   const expandGroup = useCallback((point: MapPoint) => {
     const view = map.current;
     void view?.getZoom().then(level => {
-      if (map.current === view && Number.isFinite(level)) expandCluster(point, Math.min(20, level + 2));
+      if (map.current === view && Number.isFinite(level)) {
+        const next = level + clusterTapZoomStep;
+        expandCluster(point, next);
+      }
     }).catch(() => { /* The map may be detached after a tap. */ });
-  }, [expandCluster]);
+  }, [expandCluster, clusterTapZoomStep]);
   useMapCameraMotion(center, zoom, recenterKey, cameraMode, animateCamera, reducedMotion !== false, !status && !suspended, move);
   useEffect(() => {
     const timeout = setTimeout(() => setStatus((previous) => previous === 'Loading map…'
@@ -277,6 +320,7 @@ function NativeMap({
         importantForAccessibility={suspended ? 'no-hide-descendants' : 'auto'}
         androidView={fullScreenSurface ? 'surface' : 'texture'}
         attribution={attribution}
+        compass={onMapRotated ? false : undefined}
         dragPan={interactive && !suspended}
         touchZoom={interactive && !suspended}
         touchRotate={interactive && !suspended}
@@ -286,15 +330,22 @@ function NativeMap({
           onPickerCenter?.();
           if (event.nativeEvent.userInteraction) onExplore?.();
         }}
-        onRegionIsChanging={anchor ? () => projectAnchor.current?.() : undefined}
+        onRegionIsChanging={anchor || onMapRotated || onViewportSettled ? event => {
+          if (Number.isFinite(event.nativeEvent.zoom)) liveZoom.current = event.nativeEvent.zoom;
+          projectAnchor.current?.();
+          if (!suspended && onMapRotated) reportBearing(event.nativeEvent.bearing);
+        } : undefined}
         onRegionDidChange={event => {
+          if (Number.isFinite(event.nativeEvent.zoom)) liveZoom.current = event.nativeEvent.zoom;
           projectAnchor.current?.();
           pickerPoint.current = event.nativeEvent.center;
           if (suspended) { pickerPending.current = true; return; }
           if (pickerReady.current) {
             onPickerCenter?.(pickerPoint.current);
             viewportRevision.current++;
-            onViewportSettled?.(event.nativeEvent.bounds);
+            const {bounds, zoom, center, bearing} = event.nativeEvent;
+            onViewportSettled?.(bounds, zoom, center);
+            if (onMapRotated) reportBearing(bearing);
           }
         }}
         onLayout={anchor ? () => projectAnchor.current?.() : undefined}
@@ -302,18 +353,19 @@ function NativeMap({
           setStatus(''); pickerReady.current = true;
           if (suspended) pickerPending.current = true; else onPickerCenter?.(pickerPoint.current);
         }}
-        onDidFailLoadingMap={() => { pickerReady.current = false; onPickerCenter?.(); setFailed(true); }}
+        onDidFailLoadingMap={() => { pickerReady.current = false; onPickerCenter?.(); reportBearing(0); setFailed(true); }}
         onPress={suspended || !onPress ? undefined : handleMapBackgroundPress}
       >
         <Camera ref={camera} initialViewState={initialView} />
         <ItineraryOverlay library={library} route={route} />
         <NativeStationSymbols library={library} data={partition.data} selected={partition.selected} screenReader={reader}
-          grouped={!!onViewportSettled} animateGroups={!!onViewportSettled && reducedMotion === false} onSelect={interactive && !suspended ? onSelectStop : undefined}
+          grouped={!!onViewportSettled} individualStationSigns={individualStationSigns} stationFade={stationFade} canSelect={canSelectStation}
+          onSelect={interactive && !suspended ? onSelectStop : undefined}
           onExpand={interactive && !suspended ? expandCluster : undefined}
           onExpandGroup={interactive && !suspended && onViewportSettled ? expandGroup : undefined} onTapHandled={markStationTap} />
         <GuidanceBadges library={library} stops={partition.markers} onSelect={interactive && !suspended ? onSelectStop : undefined}
           onTapHandled={markStationTap}/>
-        {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onExpandGroup={interactive && onViewportSettled ? expandGroup : undefined} onSelect={interactive ? onSelectStop : undefined}/>}
+        {reader && !suspended && <ReaderTargets library={library} stops={stops} selected={selectedStopId} location={userLocation} onExpandGroup={interactive && onViewportSettled ? expandGroup : undefined} onSelect={interactive && onSelectStop ? id => { if (canSelectStation(id)) onSelectStop(id); } : undefined}/>}
         {Array.isArray(userLocation) && userLocation.length === 2 && (
           <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading && !backgrounded} />
         )}
@@ -328,8 +380,17 @@ function NativeMap({
 
 export function OpenFreeMap(props: OpenFreeMapProps) {
   const [attempt, setAttempt] = useState(0);
+  const orientation = useMapOrientation();
   const mapLibre = loadMapLibre();
   const fallback = props.fallback ?? <OpenFreeMapStatus message="Map unavailable on this device." />;
   if (!mapLibre) return fallback;
-  return <MapBoundary key={attempt} fallback={fallback}><NativeMap {...props} onRetry={() => setAttempt(n => n+1)} library={mapLibre} /></MapBoundary>;
+  const ownsCompass = !props.onMapRotated && props.interactive !== false && !props.paused;
+  return <MapBoundary key={attempt} fallback={fallback}>
+    <NativeMap {...props} onMapRotated={ownsCompass ? orientation.onMapRotated : props.onMapRotated}
+      northResetKey={ownsCompass ? orientation.northResetKey : props.northResetKey}
+      onRetry={() => setAttempt(n => n+1)} library={mapLibre} />
+    {ownsCompass && <MapOrientationButton rotated={orientation.rotated} pointNorth={orientation.pointNorth} style={compassPosition} />}
+  </MapBoundary>;
 }
+
+const compassPosition = {position: 'absolute', end: 16, bottom: 24} as const;

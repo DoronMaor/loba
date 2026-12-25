@@ -1,9 +1,12 @@
 import { createApiQueryClient } from '../../src/lib/query/query-provider';
 
-test('searches and station boards expire immediately without background polling', () => {
+test('transit search caches results while planning searches and station boards expire immediately', () => {
   const client = createApiQueryClient();
   const policy = (queryKey: string[]) => client.defaultQueryOptions({ queryKey });
-  for (const key of [['transit-search','stations','a'], ['planning-places','a'], ['transit','station-board','test']]) {
+  expect(policy(['transit-search', 'backend', 'stations', 'a'])).toMatchObject({
+    staleTime: 5 * 60_000, gcTime: 20 * 60_000,
+  });
+  for (const key of [['planning-places','a'], ['transit','station-board','test']]) {
     expect(policy(key).staleTime).toBe(0);
     expect(policy(key).gcTime).toBe(0);
   }

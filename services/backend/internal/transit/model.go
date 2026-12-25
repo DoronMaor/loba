@@ -46,6 +46,7 @@ type Stop struct {
 	Lon           float64 `json:"lon"`
 	ParentStation string  `json:"parentStation,omitempty"`
 	PlatformCode  string  `json:"platformCode,omitempty"`
+	Mode          Mode    `json:"mode,omitempty"`
 }
 
 type Route struct {
@@ -148,4 +149,10 @@ func (d *Dataset) Validate() error {
 		}
 	}
 	return nil
+}
+
+type RouteDirection struct {
+	Shape [][2]float64 `json:"shape,omitempty"`
+	ID    int          `json:"id"`
+	Stops []Stop       `json:"stops"`
 }

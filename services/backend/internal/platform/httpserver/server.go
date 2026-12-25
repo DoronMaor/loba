@@ -162,9 +162,40 @@ func NewRouter(deps Dependencies) http.Handler {
 				return
 			}
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-			stops, err := deps.TransitStore.ListStopsByBBox(r.Context(), west, south, east, north, limit)
+			includeMode := r.URL.Query().Get("includeMode") == "true"
+			filter := transit.AllStops
+			if r.URL.Query().Get("trainOnly") == "true" {
+				filter = transit.TrainStops
+			} else if r.URL.Query().Get("railOnly") == "true" {
+				filter = transit.RailStops
+			}
+			stops, err := deps.TransitStore.ListStopsByBBox(r.Context(), west, south, east, north, limit, includeMode, filter)
 			if err != nil {
 				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to query stops")
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"stops": stops})
+		})
+
+		r.Get("/stops/search", func(w http.ResponseWriter, r *http.Request) {
+			q := strings.TrimSpace(r.URL.Query().Get("q"))
+			mode := transit.Mode(r.URL.Query().Get("mode"))
+			if mode != "" && mode != transit.ModeRail && mode != transit.ModeLightRail {
+				WriteProblem(w, r, http.StatusBadRequest, "Invalid mode", "Expected rail or light_rail")
+				return
+			}
+			if (q == "" && mode == "") || len(q) > 256 {
+				WriteProblem(w, r, http.StatusBadRequest, "Invalid search", "Expected a stop name, number, or rail mode")
+				return
+			}
+			if deps.TransitStore == nil {
+				WriteProblem(w, r, http.StatusServiceUnavailable, "Transit unavailable", "Stop search is unavailable")
+				return
+			}
+			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+			stops, err := deps.TransitStore.SearchStops(r.Context(), q, limit, mode)
+			if err != nil {
+				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to search stops")
 				return
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"stops": stops})
@@ -190,12 +221,29 @@ func NewRouter(deps Dependencies) http.Handler {
 			writeJSON(w, http.StatusOK, board)
 		})
 
+		r.Get("/lines/{id}/stops", func(w http.ResponseWriter, r *http.Request) {
+			if deps.TransitStore == nil {
+				WriteProblem(w, r, http.StatusServiceUnavailable, "Transit unavailable", "Line stops are unavailable")
+				return
+			}
+			directions, err := deps.TransitStore.LineStops(r.Context(), chi.URLParam(r, "id"))
+			if err != nil {
+				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to query line stops")
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"directions": directions})
+		})
+
 		r.Get("/lines", func(w http.ResponseWriter, r *http.Request) {
 			if deps.TransitStore == nil {
 				writeJSON(w, http.StatusOK, map[string]any{"lines": []transit.Route{}})
 				return
 			}
 			q := strings.TrimSpace(r.URL.Query().Get("q"))
+			if len(q) > 256 {
+				WriteProblem(w, r, http.StatusBadRequest, "Invalid search", "Expected a line search of up to 256 bytes")
+				return
+			}
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 			lines, err := deps.TransitStore.ListLines(r.Context(), q, limit)
 			if err != nil {

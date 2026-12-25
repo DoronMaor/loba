@@ -1,3 +1,5 @@
+import { selectedStationScale } from '../lib/station-source';
+import { homeMapDefaults, homeStationLayerOrder, lineStationFadeStops, type LineStationFade } from '../lib/home-map-tuning';
 import { projectFallback } from '../lib/fallback-projection';
 import { markerStyles } from '../lib/marker-styles';
 import { colors } from '@/theme/index';
@@ -68,8 +70,8 @@ export const IllustratedMap = memo(function IllustratedMap() {
 import { walkingDash, walkingThreadOpacity, walkingThreadWidth, type createRouteMapStyle } from '@/services/transit/route-map';
 import type { MapStop, OpenFreeMapProps } from '../lib/open-free-map-config';
 
-export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, anchor, onSelectStop, userLocation, plain = false, transparent = false }:
-  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'anchor' | 'onSelectStop' | 'userLocation'> & {plain?: boolean; transparent?: boolean}) {
+export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = openFreeMapZoom, selectedStopId, anchor, onSelectStop, userLocation, plain = false, transparent = false, fadeStations = false, individualStationSigns = false, stationFade }:
+  Pick<OpenFreeMapProps, 'route' | 'stops' | 'center' | 'zoom' | 'selectedStopId' | 'anchor' | 'onSelectStop' | 'userLocation'> & {plain?: boolean; transparent?: boolean; fadeStations?: boolean; individualStationSigns?: boolean; stationFade?: LineStationFade}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
     if (anchor && size.width > 0 && size.height > 0) {
@@ -85,6 +87,8 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
     d: 'M' + geometry.coordinates.map((point) => project(point).join(' ')).join(' L'),
     ...properties,
   })).sort((a,b) => Number(b.muted) - Number(a.muted));
+  const stationStops = fadeStations && stops ? [...stops].sort((a, b) =>
+    homeStationLayerOrder[a.stationMode ?? 'bus'] - homeStationLayerOrder[b.stationMode ?? 'bus']) : stops;
   return (
     <View testID="map-fallback-frame" pointerEvents="box-none" style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
@@ -137,17 +141,26 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
           </Pressable>
         );
       })}
-      {!route && size.width > 0 && size.height > 0 && stops?.map((entry) => {
+      {(!route || individualStationSigns) && size.width > 0 && size.height > 0 && stationStops?.map((entry) => {
         if (!entry.stationMode || entry.guidance) return null;
+        const { trainFadeOutZoom, trainZoom, lightRailFadeOutZoom, lightRailZoom, busFadeOutZoom, busZoom } = homeMapDefaults;
+        const [hidden, visible] = entry.stationMode === 'train' ? [trainFadeOutZoom, trainZoom]
+          : entry.stationMode === 'lightRail' ? [lightRailFadeOutZoom, lightRailZoom] : [busFadeOutZoom, busZoom];
+        const selected = selectedStopId === entry.id;
+        const fade = stationFade && lineStationFadeStops(stationFade);
+        const showDot = fade && !selected && zoom < fade.signFull;
+        const opacity = fadeStations ? Math.max(0, Math.min(1, (zoom - hidden) / (visible - hidden)))
+          : fade && !selected ? Math.max(0, Math.min(1, (zoom - fade.dotStart) / (fade.dotFull - fade.dotStart))) : 1;
+        if (opacity === 0) return null;
         const [x, y] = project(entry.coordinates);
         if (x < 0 || x > size.width || y < 0 || y > size.height) return null;
-        const selected = selectedStopId === entry.id;
         return (
           <Pressable key={entry.id} accessibilityRole={onSelectStop ? "button" : "image"} accessibilityLabel={mapStopLabel(entry)}
             accessibilityState={{ selected }} onPress={onSelectStop ? () => onSelectStop(entry.id) : undefined}
             style={[fallbackStyles.station, { left: x - 22, top: y - 22 },
-              selected && fallbackStyles.selected]}>
-            <StationSign mode={entry.stationMode} size={32} />
+              selected && fallbackStyles.selected, {opacity}]}>
+            {showDot ? <View style={fallbackStyles.stationDot} />
+              : <StationSign mode={entry.stationMode} size={Math.round((fadeStations || individualStationSigns ? 35 : 32) * (selected ? selectedStationScale : 1))} />}
           </Pressable>
         );
       })}
@@ -158,6 +171,7 @@ export function MapFallback({ route, stops, center = openFreeMapCenter, zoom = o
 const fallbackStyles = StyleSheet.create({
   dot: { position: 'absolute', width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.white, backgroundColor: colors.brandGreen },
   station: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  stationDot: {width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: colors.inkMuted, backgroundColor: colors.white},
   selected: { borderColor: colors.ink, borderWidth: 2 },
   vehicle: { minWidth: 30, paddingHorizontal: 3, paddingVertical: 2, borderRadius: 12, borderWidth: 2, alignItems: 'center' },
   vehicleLine: { color: colors.surface, fontSize: 11, fontWeight: '700' },
@@ -170,6 +184,8 @@ export const HomeMap = memo(function HomeMap({
   contentInset,
   attribution = true,
   interactive = true,
+  individualStationSigns,
+  stationFade,
   center,
   zoom,
   route,
@@ -185,6 +201,8 @@ export const HomeMap = memo(function HomeMap({
   recenterKey,
   onExplore,
   onViewportSettled,
+  onMapRotated,
+  northResetKey,
 }: {
   paused?: boolean;
   plainFallback?: boolean;
@@ -192,6 +210,8 @@ export const HomeMap = memo(function HomeMap({
   contentInset?: OpenFreeMapProps['contentInset'];
   attribution?: boolean;
   interactive?: boolean;
+  individualStationSigns?: boolean;
+  stationFade?: LineStationFade;
   center?: [number, number];
   zoom?: number;
   route?: ReturnType<typeof createRouteMapStyle>;
@@ -207,6 +227,8 @@ export const HomeMap = memo(function HomeMap({
   recenterKey?: number;
   onExplore?: () => void;
   onViewportSettled?: OpenFreeMapProps['onViewportSettled'];
+  onMapRotated?: OpenFreeMapProps['onMapRotated'];
+  northResetKey?: number;
 }) {
   return (
     <View pointerEvents={interactive ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
@@ -215,6 +237,8 @@ export const HomeMap = memo(function HomeMap({
         fullScreenSurface={fullScreenSurface}
         contentInset={contentInset}
         interactive={interactive}
+        individualStationSigns={individualStationSigns}
+        stationFade={stationFade}
         center={center}
         zoom={zoom}
         route={route}
@@ -231,7 +255,9 @@ export const HomeMap = memo(function HomeMap({
         recenterKey={recenterKey}
         onExplore={onExplore}
         onViewportSettled={onViewportSettled}
-        fallback={<MapFallback plain={plainFallback} userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId} anchor={anchor}
+        onMapRotated={onMapRotated}
+        northResetKey={northResetKey}
+        fallback={<MapFallback individualStationSigns={individualStationSigns} stationFade={stationFade} fadeStations={!!onViewportSettled} plain={plainFallback} userLocation={userLocation} route={route} stops={stops} center={center} zoom={zoom} selectedStopId={selectedStopId} anchor={anchor}
           onSelectStop={interactive ? onSelectStop : undefined} />}
       />
     </View>

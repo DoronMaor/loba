@@ -50,6 +50,17 @@ func main() {
 	}
 	defer pool.Close()
 
+	if len(os.Args) == 2 && os.Args[1] == "--backfill-shapes" {
+		runCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+		defer cancel()
+		if err := transit.BackfillActiveShapes(runCtx, pool); err != nil {
+			logger.Error("gtfs_shape_backfill_failed", slog.String("error", err.Error()))
+			os.Exit(1)
+		}
+		logger.Info("gtfs_shape_backfill_complete")
+		return
+	}
+
 	runOnce := func() {
 		runCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 		defer cancel()
