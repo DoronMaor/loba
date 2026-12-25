@@ -1,0 +1,48 @@
+# Loba Paperclip control plane — local_trusted (no authentication required)
+# Uses the official published image: ghcr.io/paperclipai/paperclip:latest
+# No LLM API keys are connected yet; add them to .env when ready.
+#
+# Paperclip enforces server.bind=loopback in local_trusted mode and checks
+# /proc/<pid>/fd for local operator access, so a tiny in-container loopback
+# TCP forwarder (running as the same `node` user) exposes host
+# http://127.0.0.1:3100 -> 127.0.0.1:3101 inside the container.
+
+services:
+  paperclip:
+    image: ${PAPERCLIP_IMAGE:-ghcr.io/paperclipai/paperclip:latest}
+    container_name: loba-paperclip
+    restart: unless-stopped
+    pids_limit: 2048
+    stop_grace_period: 90s
+    ports:
+      # Bind only to host loopback so the unauthenticated instance is not LAN-exposed.
+      - "127.0.0.1:${PAPERCLIP_PORT:-3100}:3100"
+    command:
+      - sh
+      - -c
+      - |
+        node -e 'const net = require("node:net"); const s = net.createServer((c) => { const u = net.connect(3101, "127.0.0.1"); c.pipe(u); u.pipe(c); c.on("error", () => u.destroy()); u.on("error", () => c.destroy()); }); s.listen(3100, "0.0.0.0"); process.on("SIGTERM", () => s.close(() => process.exit(0)));' &
+        exec node server/dist-runtime/index.mjs
+    environment:
+      HOST: "127.0.0.1"
+      PORT: "3101"
+      PAPERCLIP_HOME: "/paperclip"
+      # No login required for local single-user setup.
+      PAPERCLIP_DEPLOYMENT_MODE: "local_trusted"
+      PAPERCLIP_DEPLOYMENT_EXPOSURE: "private"
+      PAPERCLIP_PUBLIC_URL: "${PAPERCLIP_PUBLIC_URL:-http://localhost:3100}"
+      PAPERCLIP_ALLOWED_HOSTNAMES: "${PAPERCLIP_ALLOWED_HOSTNAMES:-}"
+      # Leave empty until you connect a provider manually later.
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      # Optional in local_trusted; only set if you switch to authenticated mode.
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:-}"
+      PAPERCLIP_TOOL_ACTION_SIGNING_SECRET: "${PAPERCLIP_TOOL_ACTION_SIGNING_SECRET:-}"
+    volumes:
+      # Persistent runtime state (embedded database, uploads, agent workspaces) — gitignored.
+      - "${PAPERCLIP_DATA_DIR:-./data}:/paperclip"
+      # Git-tracked Loba company package (agentcompanies/v1).
+      - "./company:/company:ro"
+      # Local Loba repository root so agents work directly against your checkout.
+      - "..:/workspace/loba"

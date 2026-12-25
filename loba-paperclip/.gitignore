@@ -1,0 +1,4 @@
+# Runtime data (embedded DB, uploads, agent workspaces)
+data/
+# Local env overrides and future API keys
+.env

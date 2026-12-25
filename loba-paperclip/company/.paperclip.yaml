@@ -1,0 +1,14 @@
+# Paperclip sidecar configuration for the Loba company package.
+# LLM API keys are intentionally NOT configured here.
+# Connect a provider manually via .env or the Paperclip UI, then assign adapters per agent.
+
+schema: paperclip/v1
+company:
+  slug: loba
+  workspace: /workspace/loba
+  pauseAutomationsOnImport: true
+defaults:
+  cwd: /workspace/loba
+  # Assign your preferred adapter/model in Paperclip once API keys or CLI auth are connected.
+  # Supported built-ins include: claude_local, codex_local, gemini_local, opencode_local
+  heartbeatEnabled: false
