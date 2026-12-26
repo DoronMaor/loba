@@ -16,5 +16,8 @@ services:
       - "127.0.0.1:8222:8222"
 
   api:
+    environment:
+      LOBA_ENABLE_SIMULATED_ROUTING: ${LOBA_ENABLE_SIMULATED_ROUTING:-true}
+      LOBA_DEV_API_TOKEN: ${LOBA_DEV_API_TOKEN:-}
     ports:
       - "127.0.0.1:${LOBA_API_PORT:-8080}:8080"

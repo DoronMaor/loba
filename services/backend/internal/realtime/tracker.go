@@ -50,7 +50,7 @@ func NewTracker(maxAge time.Duration) *Tracker {
 
 // Ingest validates ordering and physical plausibility before updating the snapshot.
 func (t *Tracker) Ingest(obs VehicleObservation) bool {
-	if obs.VehicleID == "" || obs.Lat < -90 || obs.Lat > 90 || obs.Lon < -180 || obs.Lon > 180 {
+	if obs.VehicleID == "" || math.IsNaN(obs.Lat) || math.IsNaN(obs.Lon) || obs.Lat < -90 || obs.Lat > 90 || obs.Lon < -180 || obs.Lon > 180 {
 		return false
 	}
 

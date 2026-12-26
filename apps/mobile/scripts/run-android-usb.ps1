@@ -46,12 +46,25 @@ try {
         throw 'Could not find a loopback port for the Go API.'
     }
     $apiPort = $Matches[1]
+    $composeConfig = & docker compose -f compose.yaml -f compose.dev.yaml config --format json
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the local API configuration.' }
+    $apiToken = ($composeConfig | ConvertFrom-Json).services.api.environment.LOBA_DEV_API_TOKEN
 }
 finally { Pop-Location }
 
-foreach ($port in @(8081, $apiPort)) {
+$forwardedPorts = @(8081, $apiPort)
+foreach ($port in $forwardedPorts) {
     & $adb -s $Serial reverse "tcp:$port" "tcp:$port"
     if ($LASTEXITCODE -ne 0) { throw "USB forwarding failed for port $port." }
+}
+
+$reverseMappings = & $adb -s $Serial reverse --list
+if ($LASTEXITCODE -ne 0) { throw 'Could not verify USB port forwarding. Check that the phone is still connected.' }
+
+foreach ($port in $forwardedPorts) {
+    if (-not ($reverseMappings -match "\s+tcp:${port}\s+tcp:${port}\s*$")) {
+        throw "USB forwarding for port $port is missing. Reconnect the phone and rerun this script."
+    }
 }
 
 $listenerIds = @(Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue |
@@ -82,7 +95,9 @@ if ($listenerIds.Count -gt 0) {
 }
 
 $previousApiUrl = $env:EXPO_PUBLIC_LOBA_API_URL
+$previousApiToken = $env:EXPO_PUBLIC_LOBA_API_TOKEN
 $env:EXPO_PUBLIC_LOBA_API_URL = "http://127.0.0.1:${apiPort}/api/v1"
+$env:EXPO_PUBLIC_LOBA_API_TOKEN = $apiToken
 Push-Location $mobileDir
 try {
     Write-Host 'Open Loba on your phone once Metro is ready. Keep this window open.'
@@ -92,4 +107,5 @@ try {
 finally {
     Pop-Location
     $env:EXPO_PUBLIC_LOBA_API_URL = $previousApiUrl
+    $env:EXPO_PUBLIC_LOBA_API_TOKEN = $previousApiToken
 }

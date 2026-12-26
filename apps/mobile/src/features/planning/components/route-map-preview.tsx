@@ -12,7 +12,7 @@ import { Icon } from '@/components/icons/icon';
 import { JourneyPlan } from '@/features/journey/components/journey-plan';
 import { colors } from '@/theme/index';
 import { buildJourneySteps, type JourneyStep } from '@/services/journey/journey';
-import { HomeMap, MapFallback } from '@/features/home/components/home-map';
+import { HomeMap } from '@/features/home/components/home-map';
 import { journeyMap } from '@/features/journey/lib/ride-guidance';
 import { routeMapCenter, routeMapZoom } from '@/services/transit/route-map';
 
@@ -75,8 +75,7 @@ function FullScreenRoute({ steps, origin, visible, close }: { steps: JourneyStep
     <View style={styles.screen} accessibilityViewIsModal onAccessibilityEscape={close}>
       {visible ? <HomeMap fullScreenSurface center={map.center} zoom={map.zoom} route={map.route} stops={map.markers}
         onMapRotated={orientation.onMapRotated} northResetKey={orientation.northResetKey}
-        animateCamera={reducedMotion === false} recenterKey={recenterKey} /> :
-        <MapFallback center={map.center} zoom={map.zoom} route={map.route} stops={map.markers} />}
+        animateCamera={reducedMotion === false} recenterKey={recenterKey} /> : null}
       <View style={[styles.banner, { top, maxHeight: available, left: insets.left + 15, right: insets.right + 15 }]}>
         <JourneyPlan preview steps={steps} currentStepIndex={0} onBrowse={browse} onHeight={setCardHeight} />
       </View>

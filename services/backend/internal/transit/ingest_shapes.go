@@ -13,7 +13,7 @@ import (
 )
 
 func copyShapes(ctx context.Context, tx pgx.Tx, version int64, file *zip.File) error {
-	if file != nil {
+	if file != nil && file.UncompressedSize64 > 0 {
 		if _, err := copyScheduleTable(ctx, tx, version, file, "gtfs_shape_points",
 			[]string{"shape_id", "point_sequence", "longitude", "latitude"}, shapeValues); err != nil {
 			return fmt.Errorf("import shapes.txt: %w", err)

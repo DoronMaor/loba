@@ -49,6 +49,16 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
 function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
   const color = transportColors[leg.kind];
   const service = modeName(leg.kind);
+  if (route.source) return (
+    <>
+      {!!leg.from && <Stop endpoint="board" action={t('Board at','עלייה בתחנת')} name={leg.from} time={leg.boardAt} color={color} />}
+      <View style={styles.row}>
+        <ServiceBadge mode={leg.kind} line={leg.line} decorative />
+        <Text style={styles.rideTime}>{service} · {leg.boardAt}–{leg.alightAt} · {t(`${leg.minutes} min`, `${leg.minutes} דק׳`)}</Text>
+      </View>
+      {!!leg.to && <Stop endpoint="exit" action={t('Get off at','ירידה בתחנת')} name={leg.to} time={leg.alightAt} color={color} />}
+    </>
+  );
   return (
     <>
       <Stop endpoint="board" action={t('Board at','עלייה בתחנת')} name={leg.from} time={leg.boardAt} color={color} />
@@ -96,12 +106,11 @@ export function RouteItinerary({ origin, destination, route }: {
   const access = route.pickupMinutes + route.walkMinutes;
   const first = route.legs.find(leg => 'line' in leg);
   const mode = first && modeName(first.kind).toLowerCase();
-  const tight = !!first && access >= route.nextBusMinutes;
+  const tight = !route.source && !!first && access >= route.nextBusMinutes;
   return (
     <>
-      <View style={styles.map}>
-        <JourneyMapPreview route={route} origin={origin} destination={destination} />
-      </View>
+      {route.geometry.length === 0 ? <AtlasNote>{t('Route geometry unavailable','תוואי המסלול אינו זמין')}</AtlasNote>
+        : <View style={styles.map}><JourneyMapPreview route={route} origin={origin} destination={destination} /></View>}
       <View style={[styles.card, { direction: interfaceDirection() }]}>
         <AtlasHeading textAlign={textAlign} title={destination} detail={transitDay(route.departure)} />
         <View style={styles.summary}>
@@ -116,13 +125,13 @@ export function RouteItinerary({ origin, destination, route }: {
             ? <TransitStep key={index} leg={leg} route={route} />
             : <View key={index}><Connection leg={leg} />{leg.kind === 'transfer' && (() => {
               const connection = getConnectionWindow(route,index);
-              if (connection?.bufferMinutes == null || connection.bufferMinutes>0) return null;
+              if (route.source || connection?.bufferMinutes == null || connection.bufferMinutes>0) return null;
               return <AtlasNote tone="warning">{connection.bufferMinutes === 0
                 ? t('No spare transfer time.','אין מרווח זמן בהחלפה.') : t('Not enough time for the transfer.','אין מספיק זמן להחלפה.')}</AtlasNote>;
             })()}</View>)}
           <Stop endpoint="end" action={overnight ? t('Arrive · ','הגעה · ') + transitDay(route.arrival) : t('Arrive','הגעה')} name={destination} time={route.arrivalAt} />
         </View>
-        {first && <Text style={styles.delay}>{t(`If you miss the first ${mode}, the estimate adds ${route.missedBusDelayMinutes} min.`,`אם תחמיצו את הנסיעה הראשונה, האומדן מתאר תוספת של ${route.missedBusDelayMinutes} דק׳.`)}</Text>}
+        {!route.source && first && route.missedBusDelayMinutes !== undefined && <Text style={styles.delay}>{t(`If you miss the first ${mode}, the estimate adds ${route.missedBusDelayMinutes} min.`,`אם תחמיצו את הנסיעה הראשונה, האומדן מתאר תוספת של ${route.missedBusDelayMinutes} דק׳.`)}</Text>}
       </View>
     </>
   );

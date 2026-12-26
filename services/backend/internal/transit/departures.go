@@ -2,6 +2,7 @@ package transit
 
 import (
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -23,13 +24,27 @@ type DepartureBoard struct {
 	Departures []ScheduledDeparture `json:"departures"`
 }
 
+type DepartureFilter struct {
+	RouteID     string
+	DirectionID *int
+}
+
 // ScheduledDepartures returns the stop and its children. Date selects a GTFS service day;
 // the upcoming view searches adjacent service days for overnight departures.
-func (s *Store) ScheduledDepartures(ctx context.Context, stopID, date string, now time.Time) (DepartureBoard, error) {
+// Optional filter criteria are applied before the result limit.
+func (s *Store) ScheduledDepartures(ctx context.Context, stopID, date string, now time.Time, filter DepartureFilter) (DepartureBoard, error) {
 	board := DepartureBoard{Source: "scheduled", Status: "unavailable", Departures: []ScheduledDeparture{}}
 	ds, err := s.ActiveDataset(ctx)
 	if err != nil || ds == nil {
 		return board, err
+	}
+	cacheKey := departuresCacheKey(ds.ID, stopID, date, now, filter)
+	cacheTTL := 45 * time.Second
+	if date != "" {
+		cacheTTL = 2 * time.Minute
+	}
+	if s.cacheStore().GetJSON(ctx, cacheKey, &board) {
+		return board, nil
 	}
 	var knownStop, hasSchedule bool
 	err = s.pool.QueryRow(ctx, `
@@ -45,6 +60,12 @@ func (s *Store) ScheduledDepartures(ctx context.Context, stopID, date string, no
 	}
 	if !hasSchedule {
 		return board, nil
+	}
+
+	var directionID *int16
+	if filter.DirectionID != nil {
+		d := int16(*filter.DirectionID)
+		directionID = &d
 	}
 
 	rows, err := s.pool.Query(ctx, `
@@ -73,16 +94,19 @@ func (s *Store) ScheduledDepartures(ctx context.Context, stopID, date string, no
         AND days.day BETWEEN c.start_date AND c.end_date
       LEFT JOIN calendar_dates x ON x.dataset_version_id = $1 AND x.service_id = t.service_id
         AND x.service_date = days.day
-      WHERE st.pickup_type <> 1 AND COALESCE(x.exception_type = 1, CASE extract(isodow FROM days.day)
-        WHEN 1 THEN c.monday WHEN 2 THEN c.tuesday WHEN 3 THEN c.wednesday WHEN 4 THEN c.thursday
-        WHEN 5 THEN c.friday WHEN 6 THEN c.saturday WHEN 7 THEN c.sunday END, false)
+      WHERE st.pickup_type <> 1
+        AND ($5 = '' OR t.route_id = $5)
+        AND ($6::smallint IS NULL OR t.direction_id = $6::smallint)
+        AND COALESCE(x.exception_type = 1, CASE extract(isodow FROM days.day)
+          WHEN 1 THEN c.monday WHEN 2 THEN c.tuesday WHEN 3 THEN c.wednesday WHEN 4 THEN c.thursday
+          WHEN 5 THEN c.friday WHEN 6 THEN c.saturday WHEN 7 THEN c.sunday END, false)
     )
     SELECT trip_id, stop_id, stop_sequence, route_id, route_short_name, destination, mode, departure_at, pickup_type
     FROM candidates CROSS JOIN input
     WHERE selected_day IS NOT NULL OR departure_at BETWEEN now AND now + interval '24 hours'
     ORDER BY departure_at, trip_id, stop_sequence
     LIMIT CASE WHEN $3 = '' THEN 60 ELSE 2000 END
-  `, ds.ID, stopID, date, now)
+  `, ds.ID, stopID, date, now, filter.RouteID, directionID)
 	if err != nil {
 		return board, err
 	}
@@ -94,6 +118,25 @@ func (s *Store) ScheduledDepartures(ctx context.Context, stopID, date string, no
 		}
 		board.Departures = append(board.Departures, d)
 	}
+	if err := rows.Err(); err != nil {
+		return board, err
+	}
 	board.Status = "available"
-	return board, rows.Err()
+	s.cacheStore().SetJSON(ctx, cacheKey, board, cacheTTL)
+	return board, nil
+}
+
+func departuresCacheKey(datasetID int64, stopID, date string, now time.Time, filter DepartureFilter) string {
+	route := filter.RouteID
+	if route == "" {
+		route = "*"
+	}
+	dir := "*"
+	if filter.DirectionID != nil {
+		dir = fmt.Sprintf("%d", *filter.DirectionID)
+	}
+	if date != "" {
+		return fmt.Sprintf("gtfs:%d:departures:%s:%s:%s:%s", datasetID, stopID, route, dir, date)
+	}
+	return fmt.Sprintf("gtfs:%d:departures:%s:%s:%s:live:%d", datasetID, stopID, route, dir, now.UTC().Unix()/60)
 }

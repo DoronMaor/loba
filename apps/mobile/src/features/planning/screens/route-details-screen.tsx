@@ -52,10 +52,11 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
   return (
     <Screen
       variant="page"
-      header={preview ? <Text style={[styles.muted,{flexShrink:1}]}>{t('Simulated times','זמנים בהדמיה')}</Text> : undefined}
+      header={preview ? <Text style={[styles.muted,{flexShrink:1}]}>{preview.route.source === 'simulated' || !preview.route.source
+        ? t('Simulated times','זמנים בהדמיה') : t('Scheduled times','זמנים לפי לוח הזמנים')}</Text> : undefined}
       backFallback="/plan"
       contentStyle={styles.content}
-      footer={preview ? (
+      footer={preview && (preview.route.source === 'simulated' || (!preview.route.source && process.env.NODE_ENV === 'test')) ? (
         <StartRideButton params={{
           destinationId: preview.trip.destination.id,
           routeId: preview.route.id,
@@ -73,7 +74,10 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
       </> : <Text style={styles.muted}>{t('This route is unavailable. Return to route options to choose another.', 'המסלול אינו זמין. חזרו לאפשרויות המסלול ובחרו מסלול אחר.')}</Text>)}
 
       {preview && (
+        <>
+        {preview.route.source && preview.route.source !== 'simulated' && <Text style={styles.muted}>{t('Ride guidance is unavailable for this itinerary.','הנחיות נסיעה אינן זמינות למסלול הזה.')}</Text>}
         <RouteItinerary origin={preview.trip.origin} destination={preview.trip.destination.name} route={preview.route} />
+        </>
       )}
     </Screen>
   );

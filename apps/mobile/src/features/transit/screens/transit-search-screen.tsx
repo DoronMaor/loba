@@ -84,7 +84,7 @@ export function TransitSearchScreen() {
       : (await backendClient.searchStops(searchTerm, signal, railFilter)).map(stop => ({kind, id: stop.id, stop})),
     enabled: searching,
   });
-  const entries = hasQuery ? (results.data ?? []) : recents[kind];
+  const entries = hasQuery ? (results.isError ? [] : results.data ?? []) : recents[kind];
   const placeholder = kind === 'lines' ? t('Line number or destination', 'מספר קו או יעד') : t('Station name or stop number', 'שם תחנה או מספר תחנה');
 
   const open = useCallback((entry: TransitSearchResult) => {

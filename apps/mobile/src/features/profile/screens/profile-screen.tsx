@@ -14,6 +14,7 @@ import { atlas, colors, spacing } from '@/theme/index';
 import { useQuery } from '@tanstack/react-query';
 import { savedPlacesQuery } from '@/services/places/saved-places-query';
 import { profileApi } from '@/features/profile/api/profile';
+import { backendClient } from '@/services/api/backend-client';
 import { transitApi } from '@/services/transit/transit';
 import { useRiderProfile } from '../hooks/use-rider-profile';
 
@@ -21,6 +22,21 @@ export function ProfileScreen() {
   useLanguage();
   const { profile, error, reload } = useRiderProfile();
   const { data: places, isError: placeError, refetch } = useQuery(savedPlacesQuery);
+  const favoriteLines = profile?.favoriteLines ?? [];
+  const favoriteStations = profile?.favoriteStations ?? [];
+  const testFixtures = process.env.NODE_ENV === 'test' && !process.env.EXPO_PUBLIC_LOBA_API_URL;
+  const favorites = useQuery({
+    queryKey: ['transit', 'favorite-details', favoriteLines, favoriteStations],
+    enabled: !testFixtures && !!(favoriteLines.length || favoriteStations.length),
+    queryFn: async ({signal}) => {
+      const [lines, stations] = await Promise.all([
+        Promise.all(favoriteLines.map(id => backendClient.fetchLine(id, signal))),
+        Promise.all(favoriteStations.map(id => backendClient.fetchStop(id, signal))),
+      ]);
+      return {lines, stations};
+    },
+    staleTime: 5 * 60_000,
+  });
   return <Screen contentStyle={styles.container}>
     <AtlasHeading eyebrow={message('riderNotebook')} title={message('yourPlaces')} />
     {(['home','work'] as const).map(key => <AtlasFact key={key}
@@ -31,17 +47,20 @@ export function ProfileScreen() {
     <AtlasHeading compact title={message('favorites')} />
     {error && <AtlasAction secondary label={error + t(' Retry',' ניסיון חוזר')} onPress={reload} />}
     {!profile && !error && <GhostList count={3} leading accessibilityLabel={message('loadingFavorites')} />}
-    {profile?.favoriteLines.map(id => {
-      const line = transitApi.getLine(id);
-      if (!line) return <AtlasFact key={id} label={message('savedLine')} value={id} detail={message('notInTheCurrentCatalog')} />;
+    {favoriteLines.map((id, index) => {
+      const fixture = testFixtures ? transitApi.getLine(id) : undefined;
+      const line = favorites.data?.lines[index];
+      const label = fixture ? fixture.from + (interfaceIsRTL() ? ' ← ' : ' → ') + fixture.to : line?.longName;
+      const mode = fixture?.mode ?? (line?.mode === 'rail' ? 'train' : line?.mode === 'light_rail' ? 'lightRail' : 'bus');
+      if (!line && !fixture) return <AtlasFact key={id} label={message('savedLine')} value={id} detail={message('notInTheCurrentCatalog')} />;
       return <FeedbackPressable key={id} accessibilityRole="button" style={styles.row}
-        onPress={() => router.push({ pathname:'/lines/[id]', params:{id} })}>
-        <ServiceBadge mode={line.mode} line={id} />
-        <Text variant="atlasBody" style={styles.grow}>{line.from + (interfaceIsRTL() ? ' ← ' : ' → ') + line.to}</Text>
+        onPress={() => router.push({ pathname:'/lines/[id]', params:{id, ...(line ? {source:'gtfs'} : {})} })}>
+        <ServiceBadge mode={mode} line={line?.shortName || id} />
+        <Text variant="atlasBody" style={styles.grow}>{label}</Text>
       </FeedbackPressable>;
     })}
-    {profile?.favoriteStations.map(id => {
-      const station = transitApi.getStation(id);
+    {favoriteStations.map((id, index) => {
+      const station = testFixtures ? transitApi.getStation(id) : favorites.data?.stations[index];
       return station ? <Preference key={id} label={station.name}
         onPress={() => router.push({ pathname:'/station/[id]', params:{id} })} />
         : <AtlasFact key={id} label={message('savedStation')} value={id} detail={message('notInTheCurrentCatalog')} />;

@@ -8,10 +8,14 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/DoronMaor/loba/services/backend/internal/platform/cache"
 	"github.com/DoronMaor/loba/services/backend/internal/platform/config"
 	"github.com/DoronMaor/loba/services/backend/internal/platform/httpserver"
 	"github.com/DoronMaor/loba/services/backend/internal/platform/logging"
+	"github.com/DoronMaor/loba/services/backend/internal/realtime"
+	"github.com/DoronMaor/loba/services/backend/internal/routing"
 	"github.com/DoronMaor/loba/services/backend/internal/transit"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
@@ -43,6 +47,7 @@ func main() {
 		transitStore = transit.NewStore(pool)
 	}
 
+	var appCache cache.Cache = cache.Noop{}
 	if cfg.RedisURL != "" {
 		opts, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
@@ -54,6 +59,20 @@ func main() {
 		checks["redis"] = func(c context.Context) error {
 			return rdb.Ping(c).Err()
 		}
+		appCache = cache.NewRedis(rdb, logger)
+		if transitStore != nil {
+			transitStore.WithCache(appCache)
+		}
+	}
+
+	var planner *routing.Service
+	if os.Getenv("LOBA_ENABLE_SIMULATED_ROUTING") == "true" {
+		planner = routing.NewService(routing.NewSimulatedProvider(), "simulated", appCache)
+	}
+	tracker := realtime.NewTracker(3 * time.Minute)
+	realtimeMode := os.Getenv("LOBA_REALTIME_MODE")
+	if realtimeMode == "" {
+		realtimeMode = string(realtime.StateUnavailable)
 	}
 
 	if cfg.NATSURL != "" {
@@ -73,8 +92,17 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Addr:         cfg.HTTPAddr,
-		Handler:      httpserver.NewRouter(httpserver.Dependencies{Logger: logger, Version: "0.1.0", Checks: checks, TransitStore: transitStore}),
+		Addr: cfg.HTTPAddr,
+		Handler: httpserver.NewRouter(httpserver.Dependencies{
+			Logger:         logger,
+			Version:        "0.1.0",
+			Checks:         checks,
+			TransitStore:   transitStore,
+			Planner:        planner,
+			VehicleTracker: tracker,
+			RealtimeMode:   realtimeMode,
+			DevAPIToken:    os.Getenv("LOBA_DEV_API_TOKEN"),
+		}),
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
 	}

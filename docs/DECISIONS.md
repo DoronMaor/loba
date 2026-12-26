@@ -55,3 +55,7 @@ Home shows individual stations with zoom-based fades. Trains stay visible at the
 ### Backend transit search
 
 Search uses active GTFS data with a bounded, debounced request and a session-only result cache. GTFS line results open a metadata summary until the backend provides verified route stop sequences. [Mobile behavior](FRONTEND.md) · [API contract](../contracts/openapi/loba-v1.yaml)
+
+### Transit availability without substitutes
+
+The app shows an unavailable or retry state when backend data or the basemap cannot load. Test fixtures do not replace backend responses. Route simulation requires explicit server configuration. Ride guidance requires a backend contract with verified boarding and alighting data.

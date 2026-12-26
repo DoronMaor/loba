@@ -30,10 +30,10 @@ export function RouteOption({route,baseline,arriveBy,onSelect}: {
   const margin = route.nextBusMinutes-access;
   const windows = route.legs.flatMap((leg,i)=>leg.kind==='transfer' ? [getConnectionWindow(route,i)] : []);
   const connection = windows.find(w=>w?.bufferMinutes!==undefined && w.bufferMinutes<=0);
-  const boardingWarning = !first || !Number.isFinite(margin) || margin>0 ? undefined : margin===0
+  const boardingWarning = route.source || !first || !Number.isFinite(margin) || margin>0 ? undefined : margin===0
     ? t('No spare time to reach the first stop.','אין מרווח זמן להגעה לתחנה הראשונה.')
     : t(`Needs ${access} min to reach the stop. The first service leaves before then.`,`נדרשות ${access} דק׳ להגעה לתחנה. הנסיעה יוצאת לפני כן.`);
-  const transferWarning = !connection ? undefined : connection.bufferMinutes===0
+  const transferWarning = route.source || !connection ? undefined : connection.bufferMinutes===0
     ? t('No spare transfer time.','אין מרווח זמן בהחלפה.')
     : t('Not enough time for the transfer.','אין מספיק זמן להחלפה.');
   const recommended = route.recommended && !boardingWarning && !transferWarning;

@@ -329,17 +329,18 @@ export const transitApi = {
     const station = stop ?? (cache ? cache.byStop.get(id) : stops.find((entry) => entry.id === id) ?? homeRailStops.find((entry) => entry.id === id));
     if (!station) return undefined;
     const stationLines = station.lineIds.flatMap((lineId) => {const line=cache?cache.byLine.get(lineId):linesById.get(lineId);return line?[line]:[];});
-    const stationArrivals = station.mode === 'bus'
+    const real = 'gtfs' in station && station.gtfs === true;
+    const stationArrivals = real ? [] : station.mode === 'bus'
       ? (opposite ? oppositeArrivals : arrivals).filter((entry) => station.lineIds.includes(entry.line))
       : stationLines.map((line) => ({ line: line.id, name: opposite ? line.from : line.to, via: station.name, minutes: 6, next: 21 }));
     return {
       ...station,
-      gtfs: 'gtfs' in station && station.gtfs === true,
+      gtfs: real,
       // The feed has a station identity, but no verified boarding point for the return direction.
       boardingStopNumber: opposite ? null : station.number,
       arrivals: stationArrivals,
-      destinations: station.mode === 'bus' ? (opposite ? oppositeDestinations : destinations) : stationLines.map((line) => ({ name: opposite ? line.from : line.to, detail: station.name, lines: [line.id], minutes: 6 })),
-      schedule: opposite ? [] : station.mode === 'bus' ? schedule : station.lineIds.flatMap(sampleRailSchedule),
+      destinations: real ? [] : station.mode === 'bus' ? (opposite ? oppositeDestinations : destinations) : stationLines.map((line) => ({ name: opposite ? line.from : line.to, detail: station.name, lines: [line.id], minutes: 6 })),
+      schedule: opposite || real ? [] : station.mode === 'bus' ? schedule : station.lineIds.flatMap(sampleRailSchedule),
     };
   },
 };

@@ -343,9 +343,9 @@ test('Hebrew station timetable announces localized sample status and delay', asy
 
 test('a GTFS search result uses the shared line screen and switches between published stop sequences', async () => {
   mockParams = {id: 'gtfs-51', source: 'gtfs'};
-  const metadata = jest.spyOn(backendClient, 'fetchLines').mockResolvedValue([{
+  const metadata = jest.spyOn(backendClient, 'fetchLine').mockResolvedValue({
     id: 'gtfs-51', shortName: '51', longName: 'Demo route', mode: 'bus', agencyId: 'test', routeType: 3,
-  }]);
+  });
   const forward = [{id: 'a', name: 'North station', code: '100', lon: 34.8, lat: 32},
     {id: 'b', name: 'South station', code: '101', lon: 34.8, lat: 31.9}];
   const stops = jest.spyOn(backendClient, 'fetchLineStops').mockResolvedValue([

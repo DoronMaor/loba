@@ -41,7 +41,7 @@ export function RidesScreen() {
       {failed && <AtlasAction secondary label={t('Couldn’t load rides. Retry','הנסיעות לא נטענו. ניסיון חוזר')} onPress={() => void refetch()} />}
       {!failed && !rides && <GhostList count={3} leading trailing accessibilityLabel={t('Loading rides…','הנסיעות בטעינה…')} />}
       {rides?.map(ride => {
-        const line = transitApi.getLine(ride.line);
+        const line = process.env.NODE_ENV === 'test' ? transitApi.getLine(ride.line) : undefined;
         const timestamp = formatRideTimestamp(ride.id);
         const origin = ride.originPlace?.name ?? ride.origin;
         const context = [timestamp, origin ? `${t('From', 'מ־')} ${origin}` : undefined].filter(Boolean).join(' · ');

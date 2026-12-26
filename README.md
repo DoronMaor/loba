@@ -11,7 +11,7 @@ The [mobile frontend](apps/mobile/README.md) includes a runnable Expo shell and 
 | [Decisions](docs/DECISIONS.md) | Approved choices and open decisions |
 | [API](docs/API.md) · [Testing](docs/TESTING.md) · [Operations](docs/OPERATIONS.md) | Implementation and release |
 | [Legal](docs/LEGAL.md) · [Partnerships](docs/PARTNERSHIPS.md) · [Marketing](docs/MARKETING.md) | Privacy, integrations, and launch |
-| [Agent instructions](AGENTS.md) · [Paperclip](docs/PAPERCLIP.md) · [Paperclip company](docs/PAPERCLIP_COMPANY.md) | How contributors and the autonomous company work |
+| [Agent instructions](AGENTS.md) | How contributors and agents work |
 
 ## Repository layout
 

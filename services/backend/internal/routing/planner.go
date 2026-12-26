@@ -27,6 +27,9 @@ type Leg struct {
 	RouteShortName     string    `json:"routeShortName,omitempty"`
 	FromStopID         string    `json:"fromStopId,omitempty"`
 	ToStopID           string    `json:"toStopId,omitempty"`
+	FromStopName       string    `json:"fromStopName,omitempty"`
+	ToStopName         string    `json:"toStopName,omitempty"`
+	StopCount          int       `json:"stopCount,omitempty"`
 	ScheduledStart     time.Time `json:"scheduledStart"`
 	EstimatedStart     time.Time `json:"estimatedStart"`
 	ScheduledEnd       time.Time `json:"scheduledEnd"`
@@ -43,6 +46,7 @@ type TransferAssessment struct {
 }
 
 type Itinerary struct {
+	Source        string               `json:"source,omitempty"`
 	ID            string               `json:"id"`
 	TradeoffLabel string               `json:"tradeoffLabel,omitempty"` // fastest | reliable | fewer_transfers | lower_walking
 	Legs          []Leg                `json:"legs"`
@@ -54,14 +58,16 @@ type Itinerary struct {
 }
 
 type PlanRequest struct {
-	OriginLat           float64   `json:"originLat"`
-	OriginLon           float64   `json:"originLon"`
-	DestinationLat      float64   `json:"destinationLat"`
-	DestinationLon      float64   `json:"destinationLon"`
-	DepartAt            time.Time `json:"departAt"`
-	ServiceDate         string    `json:"serviceDate"`
-	WalkingSpeedMPS     float64   `json:"walkingSpeedMps,omitempty"`
-	BuildingExitSeconds int       `json:"buildingExitSeconds,omitempty"`
+	OriginLat                float64   `json:"originLat"`
+	OriginLon                float64   `json:"originLon"`
+	DestinationLat           float64   `json:"destinationLat"`
+	DestinationLon           float64   `json:"destinationLon"`
+	DepartAt                 time.Time `json:"departAt"`
+	ArriveBy                 time.Time `json:"arriveBy"`
+	DestinationAccessSeconds int       `json:"destinationAccessSeconds,omitempty"`
+	ServiceDate              string    `json:"serviceDate"`
+	WalkingSpeedMPS          float64   `json:"walkingSpeedMps,omitempty"`
+	BuildingExitSeconds      int       `json:"buildingExitSeconds,omitempty"`
 }
 
 // CandidateProvider abstracts OpenTripPlanner (OTP) or fixture candidate generators.
@@ -142,6 +148,11 @@ func RankItineraries(candidates []Itinerary, walkSpeedMPS float64) []Itinerary {
 
 	if len(ranked) > 0 {
 		ranked[0].TradeoffLabel = "reliable"
+		for i := 1; i < len(ranked); i++ {
+			if ranked[i].TradeoffLabel == "reliable" {
+				ranked[i].TradeoffLabel = ""
+			}
+		}
 	}
 	return ranked
 }

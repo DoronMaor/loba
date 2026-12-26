@@ -37,6 +37,8 @@ func main() {
 	if raw := os.Getenv("LOBA_GTFS_REFRESH_INTERVAL_HOURS"); raw != "" {
 		if h, err := strconv.Atoi(raw); err == nil && h > 0 {
 			intervalHours = h
+		} else {
+			logger.Warn("invalid_gtfs_refresh_interval", slog.String("value", raw), slog.Int("default_hours", intervalHours))
 		}
 	}
 

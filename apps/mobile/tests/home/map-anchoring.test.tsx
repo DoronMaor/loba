@@ -86,6 +86,25 @@ test('an interactive map without its own controls uses the shared compass', asyn
   }
 });
 
+test('Home recovers an invalid startup viewport without a camera gesture', async () => {
+  const originalGet = TurboModuleRegistry.get;
+  const registry = jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>
+    name === 'MLRNMapViewModule' || name === 'MLRNCameraModule' ? {} as never : originalGet(name));
+  const viewport = jest.fn();
+  mockGetViewState.mockResolvedValueOnce({bounds: [0, 0, 0, 0], zoom: 13, center: mockInitialCenter, bearing: 0});
+  try {
+    await render(<OpenFreeMap center={[34.8, 32.1]} zoom={13} cameraMode="explore" onViewportSettled={viewport} />);
+    await act(() => mockMap.onDidFinishLoadingMap?.({} as never));
+    expect(viewport).not.toHaveBeenCalled();
+    await act(() => mockMap.onDidFinishRenderingFrame?.({} as never));
+    expect(viewport).toHaveBeenCalledWith(mockInitialBounds, 13, mockInitialCenter);
+    expect(mockMap.onDidFinishRenderingFrame).toBeUndefined();
+  } finally {
+    mockCamera.mockClear();
+    registry.mockRestore();
+  }
+});
+
 test('Home keeps cluster badges at their centers even when the location dot overlaps', async () => {
   const orig = TurboModuleRegistry.get;
   const spy = jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>

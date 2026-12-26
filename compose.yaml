@@ -66,6 +66,7 @@ services:
       LOBA_NATS_URL: nats://nats:4222
       LOBA_PREDICTION_URL: http://prediction:8090
       LOBA_OTP_URL: http://otp:8080
+      LOBA_ENABLE_SIMULATED_ROUTING: ${LOBA_ENABLE_SIMULATED_ROUTING:-false}
     depends_on:
       postgres:
         condition: service_healthy

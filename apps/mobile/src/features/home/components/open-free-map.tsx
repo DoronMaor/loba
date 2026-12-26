@@ -154,7 +154,6 @@ const LocationMarker = memo(function LocationMarker({library,coordinates,showHea
 
 function NativeMap({
   onRetry, library,
-  fallback,
   interactive = true,
   attribution = true,
   center = openFreeMapCenter,
@@ -207,17 +206,34 @@ function NativeMap({
     onMapRotated?.(rotated);
   }, [onMapRotated]);
   const viewportRevision = useRef(0);
+  const readViewport = useRef<(() => void) | undefined>(undefined);
+  const [waitingForViewport, setWaitingForViewport] = useState(false);
   useEffect(() => {
     if ((!onViewportSettled && !onMapRotated) || status || suspended || failed) return;
     const revision = ++viewportRevision.current;
-    const view = map.current;
-    if (!view) return;
-    void view.getViewState().then(({bounds, zoom, center, bearing}) => {
-      if (viewportRevision.current !== revision) return;
-      onViewportSettled?.(bounds, zoom, center);
-      reportBearing(bearing);
-    }).catch(() => { /* A subsequent settled event can supply bounds. */ });
-    return () => { viewportRevision.current++; };
+    let pending = false;
+    function read() {
+      const view = map.current;
+      if (!view || pending || viewportRevision.current !== revision) return;
+      pending = true;
+      void view.getViewState().then(({bounds, zoom, center, bearing}) => {
+        if (viewportRevision.current !== revision) return;
+        const [west, south, east, north] = bounds;
+        if (onViewportSettled && (!bounds.every(Number.isFinite) || !(west < east && south < north) || !Number.isFinite(zoom))) return;
+        readViewport.current = undefined;
+        setWaitingForViewport(false);
+        liveZoom.current = zoom;
+        onViewportSettled?.(bounds, zoom, center);
+        reportBearing(bearing);
+      }).catch(() => { /* A later frame can supply the initial viewport. */ }).finally(() => { pending = false; });
+    }
+    readViewport.current = read;
+    setWaitingForViewport(!!onViewportSettled);
+    read();
+    return () => {
+      viewportRevision.current++;
+      readViewport.current = undefined;
+    };
   }, [onViewportSettled, onMapRotated, reportBearing, status, suspended, failed]);
   const projectAnchor = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
@@ -255,9 +271,9 @@ function NativeMap({
   }, [suspended, onPickerCenter]);
   useEffect(() => {
     let active = true;
-    void getNativeThemedMapStyle().then((style) => {
+    void getNativeThemedMapStyle().then(style => {
       if (active) setMapStyle(style);
-    });
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, []);
   const reducedMotion = useReducedMotion();
@@ -306,7 +322,7 @@ function NativeMap({
       : previous), 10000);
     return () => clearTimeout(timeout);
   }, []);
-  if (failed) return <>{fallback}<OpenFreeMapStatus message="Map could not load." onRetry={onRetry} /></>;
+  if (failed) return <OpenFreeMapStatus message="Map could not load." onRetry={onRetry} />;
 
   return (
     <>
@@ -315,7 +331,7 @@ function NativeMap({
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
         contentInset={contentInset}
-        pointerEvents={suspended || (status && fallback) ? 'none' : undefined}
+        pointerEvents={suspended || status ? 'none' : undefined}
         accessibilityElementsHidden={suspended}
         importantForAccessibility={suspended ? 'no-hide-descendants' : 'auto'}
         androidView={fullScreenSurface ? 'surface' : 'texture'}
@@ -342,13 +358,19 @@ function NativeMap({
           if (suspended) { pickerPending.current = true; return; }
           if (pickerReady.current) {
             onPickerCenter?.(pickerPoint.current);
-            viewportRevision.current++;
             const {bounds, zoom, center, bearing} = event.nativeEvent;
-            onViewportSettled?.(bounds, zoom, center);
+            const [west, south, east, north] = bounds ?? [];
+            if (bounds && bounds.every(Number.isFinite) && west < east && south < north && Number.isFinite(zoom)) {
+              viewportRevision.current++;
+              readViewport.current = undefined;
+              setWaitingForViewport(false);
+              onViewportSettled?.(bounds, zoom, center);
+            }
             if (onMapRotated) reportBearing(bearing);
           }
         }}
         onLayout={anchor ? () => projectAnchor.current?.() : undefined}
+        onDidFinishRenderingFrame={onViewportSettled && waitingForViewport && !suspended ? () => readViewport.current?.() : undefined}
         onDidFinishLoadingMap={() => {
           setStatus(''); pickerReady.current = true;
           if (suspended) pickerPending.current = true; else onPickerCenter?.(pickerPoint.current);
@@ -370,10 +392,7 @@ function NativeMap({
           <LocationMarker library={library} coordinates={userLocation} showHeading={showHeading && !backgrounded} />
         )}
       </Map>}
-      {/* An opaque sibling covers native SurfaceView as well as TextureView
-          while loading, without depending on view alpha or replacing the renderer. */}
-      {status && fallback && <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mapBg }]}>{fallback}</View>}
-      {status && !fallback && <OpenFreeMapStatus message={status} onRetry={status.startsWith('Loading') ? undefined : onRetry} />}
+      {status && <OpenFreeMapStatus message={status} onRetry={status.startsWith('Loading') ? undefined : onRetry} />}
     </>
   );
 }
@@ -382,10 +401,9 @@ export function OpenFreeMap(props: OpenFreeMapProps) {
   const [attempt, setAttempt] = useState(0);
   const orientation = useMapOrientation();
   const mapLibre = loadMapLibre();
-  const fallback = props.fallback ?? <OpenFreeMapStatus message="Map unavailable on this device." />;
-  if (!mapLibre) return fallback;
+  if (!mapLibre) return <OpenFreeMapStatus message="Map unavailable on this device." />;
   const ownsCompass = !props.onMapRotated && props.interactive !== false && !props.paused;
-  return <MapBoundary key={attempt} fallback={fallback}>
+  return <MapBoundary key={attempt} fallback={<OpenFreeMapStatus message="Map could not load." onRetry={() => setAttempt(n => n+1)} />}>
     <NativeMap {...props} onMapRotated={ownsCompass ? orientation.onMapRotated : props.onMapRotated}
       northResetKey={ownsCompass ? orientation.northResetKey : props.northResetKey}
       onRetry={() => setAttempt(n => n+1)} library={mapLibre} />

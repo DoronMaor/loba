@@ -1,4 +1,3 @@
-import {stationCatalog} from '../../services/transit/transit';
 import { useEffect, useState, type ReactNode } from 'react';
 import { savedPlacesQuery } from '../../services/places/saved-places-query';
 import { AppState } from 'react-native';
@@ -17,7 +16,6 @@ export function ApiQueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(createApiQueryClient);
 
   useEffect(() => {
-    void stationCatalog.hydrate(); // disk only; no GPS or provider call at app startup
     void client.prefetchQuery(savedPlacesQuery);
     if (AppState.currentState != null) focusManager.setFocused(AppState.currentState === 'active');
     const subscription = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));

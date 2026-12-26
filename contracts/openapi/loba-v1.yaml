@@ -210,6 +210,17 @@ paths:
           schema:
             type: string
             format: date
+        - name: routeId
+          in: query
+          description: Optional GTFS route ID to filter before applying the result limit.
+          schema:
+            type: string
+        - name: directionId
+          in: query
+          description: Optional GTFS direction ID (0 or 1) to filter before applying the result limit.
+          schema:
+            type: integer
+            enum: [0, 1]
       responses:
         '200':
           description: Up to 60 upcoming departures or 2,000 departures for the selected service day.
@@ -242,6 +253,128 @@ paths:
           description: Stop absent from the active snapshot
         '500':
           description: Schedule query failed
+  /stops/{id}:
+    get:
+      summary: Direct lookup for a stop by GTFS stop ID
+      operationId: getStop
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Stop details from the active dataset
+        '404':
+          description: Stop absent from the active dataset
+        '503':
+          description: Transit store is unavailable
+  /lines/{id}:
+    get:
+      summary: Direct lookup for a route by GTFS route ID
+      operationId: getLine
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Route details from the active dataset
+        '404':
+          description: Route absent from the active dataset
+        '503':
+          description: Transit store is unavailable
+  /places/search:
+    get:
+      summary: Forward place search with stable IDs and coordinates
+      operationId: searchPlaces
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Matching places
+        '400':
+          description: Invalid search query
+        '503':
+          description: Place search is unavailable
+  /routes/plan:
+    post:
+      summary: Plan and rank transit itineraries with stable itinerary IDs
+      operationId: planRoutes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [originLat, originLon, destinationLat, destinationLon]
+              properties:
+                originLat: { type: number }
+                originLon: { type: number }
+                destinationLat: { type: number }
+                destinationLon: { type: number }
+                departAt: { type: string, format: date-time }
+                arriveBy:
+                  type: string
+                  format: date-time
+                  description: Arrival deadline. Mutually exclusive with departAt.
+                buildingExitSeconds: { type: integer, minimum: 0, maximum: 2100 }
+                destinationAccessSeconds: { type: integer, minimum: 0, maximum: 600 }
+                serviceDate: { type: string }
+                walkingSpeedMps: { type: number }
+      responses:
+        '200':
+          description: Ranked itineraries
+        '400':
+          description: Invalid request or coordinates
+        '503':
+          description: No routing provider configured
+  /itineraries/{id}:
+    get:
+      summary: Fetch a previously planned itinerary by opaque ID
+      operationId: getItinerary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Stored itinerary
+        '404':
+          description: Itinerary not found or expired
+        '503':
+          description: Routing service is unavailable
+  /vehicles:
+    get:
+      summary: Vehicle positions in a viewport with timestamps and freshness
+      operationId: listVehicles
+      parameters:
+        - name: bbox
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Vehicle observations labeled with source and freshness
+        '400':
+          description: Invalid bbox
   /health:
     get:
       summary: Liveness probe

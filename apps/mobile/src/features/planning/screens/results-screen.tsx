@@ -131,7 +131,7 @@ export function ResultsScreen() {
               })} />
             <AtlasHeading
               title={t(`Ways to ${trip.destination.name}`, `מסלולים אל ${trip.destination.name}`)}
-              detail={t('Simulated times','זמנים בהדמיה')} />
+              detail={first && (!first.source || first.source === 'simulated' ? t('Simulated times','זמנים בהדמיה') : t('Scheduled times','זמנים לפי לוח הזמנים'))} />
             {completedSearch !== searchKey && <GhostRouteList count={3} accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} />}
             {completedSearch === searchKey && !first && (
               <Text accessibilityRole="alert" style={styles.muted}>{[trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-')) ? t('No routes cover this address. Try another address or stop.','אין מסלולים לכתובת זו. נסו כתובת אחרת או תחנה אחרת.') : t('No routes can arrive by this time. Choose a later arrival.','אין מסלולים שמגיעים עד שעה זו. בחרו שעת הגעה מאוחרת יותר.')}</Text>

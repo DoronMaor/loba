@@ -7,7 +7,7 @@ Read [Product](docs/PRODUCT.md), [Decisions](docs/DECISIONS.md), and the spec fo
 - Keep Hebrew RTL, live-data degradation, and consent defaults in scope when a change touches those flows.
 - Use synthetic or appropriately licensed fixtures. Keep secrets and identifiable trip or location data out of Git, logs, and task descriptions.
 - Update the canonical spec when a behavior or contract changes. Link related issues, code, and verification in the handoff.
-- Route production deploys, public communications, purchases, and commitments to the founder for approval. See [Paperclip](docs/PAPERCLIP.md) for ownership and escalation.
+- Route production deploys, public communications, purchases, and commitments to the founder for approval.
 - Before implementing a product screen, match it to the named image under `docs/design/mockups/`. Tell the user if the reference is missing or the filename is ambiguous.
 
 ## Backend conventions

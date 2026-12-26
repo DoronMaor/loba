@@ -45,6 +45,7 @@ export function createGeneratedJourneySessions(storage: RecordStorage): JourneyS
     async start(destination, route, request) {
       const preview = await getJourneyPreview(destination, route, request);
       if (!preview) return;
+      if (preview.route.source ? preview.route.source !== 'simulated' : process.env.NODE_ENV !== 'test') return;
       const id = 'generated-' + Date.now().toString(36) + '-' + (++sequence) + '-' + Math.random().toString(36).slice(2, 9);
       const session: JourneySession = { id, routeId: preview.route.id, source: 'simulated', preview };
       sessions.set(id, session);

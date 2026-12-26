@@ -2,6 +2,7 @@ package transit
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -81,19 +82,35 @@ func ParseGTFSTime(raw string) (int, error) {
 	if len(parts) != 3 {
 		return 0, fmt.Errorf("invalid GTFS time %q", raw)
 	}
-	h, err := strconv.Atoi(parts[0])
-	if err != nil || h < 0 || h > 47 {
+	h, err := parseGTFSTimeComponent(parts[0], 47)
+	if err != nil {
 		return 0, fmt.Errorf("invalid GTFS hour in %q", raw)
 	}
-	m, err := strconv.Atoi(parts[1])
-	if err != nil || m < 0 || m > 59 {
+	m, err := parseGTFSTimeComponent(parts[1], 59)
+	if err != nil {
 		return 0, fmt.Errorf("invalid GTFS minute in %q", raw)
 	}
-	s, err := strconv.Atoi(parts[2])
-	if err != nil || s < 0 || s > 59 {
+	s, err := parseGTFSTimeComponent(parts[2], 59)
+	if err != nil {
 		return 0, fmt.Errorf("invalid GTFS second in %q", raw)
 	}
 	return h*3600 + m*60 + s, nil
+}
+
+func parseGTFSTimeComponent(part string, maxVal int) (int, error) {
+	if part == "" {
+		return 0, fmt.Errorf("empty component")
+	}
+	for i := 0; i < len(part); i++ {
+		if part[i] < '0' || part[i] > '9' {
+			return 0, fmt.Errorf("non-digit component")
+		}
+	}
+	v, err := strconv.Atoi(part)
+	if err != nil || v > maxVal {
+		return 0, fmt.Errorf("out of range")
+	}
+	return v, nil
 }
 
 // ResolveServiceTimestamp converts a YYYY-MM-DD service date + GTFS seconds into an Asia/Jerusalem timestamp.
@@ -131,7 +148,7 @@ func (d *Dataset) Validate() error {
 		return fmt.Errorf("dataset must contain at least one stop, route, and trip")
 	}
 	for id, s := range d.Stops {
-		if s.Lat < -90 || s.Lat > 90 || s.Lon < -180 || s.Lon > 180 {
+		if math.IsNaN(s.Lat) || math.IsNaN(s.Lon) || s.Lat < -90 || s.Lat > 90 || s.Lon < -180 || s.Lon > 180 {
 			return fmt.Errorf("stop %s has invalid coordinates", id)
 		}
 	}

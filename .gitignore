@@ -10,6 +10,12 @@ node_modules/
 dist/
 coverage/
 *.apk
+*.aab
+
+# Local attachments and JVM crash artifacts
+/.codex-attachments/
+replay_pid*.log
+hs_err_pid*.log
 
 # Go
 /bin/

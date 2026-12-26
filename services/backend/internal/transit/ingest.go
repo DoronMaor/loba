@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -77,7 +78,7 @@ func IngestGTFSFromURL(ctx context.Context, pool *pgxpool.Pool, url string, logg
 	}
 
 	checksum := hex.EncodeToString(hasher.Sum(nil))
-	logger.Info("gtfs_download_complete", slog.Int64("bytes", n), slog.String("sha256", checksum[:12]))
+	logger.Info("gtfs_download_complete", slog.Int64("bytes", n), slog.String("sha256", checksumPrefix(checksum, 12)))
 
 	if n > maxArchiveBytes {
 		return IngestResult{}, fmt.Errorf("gtfs archive exceeds %d bytes", maxArchiveBytes)
@@ -143,7 +144,7 @@ func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum st
 		return IngestResult{}, err
 	}
 
-	versionTag := fmt.Sprintf("mot-gtfs-%s-%s", time.Now().UTC().Format("20060102-150405"), checksum[:8])
+	versionTag := fmt.Sprintf("mot-gtfs-%s-%s", time.Now().UTC().Format("20060102-150405"), checksumPrefix(checksum, 8))
 	var versionID int64
 	err = tx.QueryRow(ctx,
 		`INSERT INTO dataset_versions (source_name, version_tag, checksum_sha256, status)
@@ -238,10 +239,17 @@ func openCSV(f *zip.File) (*csv.Reader, io.Closer, map[string]int, error) {
 	}
 	idx := make(map[string]int, len(header))
 	for i, col := range header {
-		clean := strings.TrimPrefix(strings.TrimSpace(col), "\ufeff")
+		clean := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(col), "\ufeff"))
 		idx[clean] = i
 	}
 	return r, rc, idx, nil
+}
+
+func checksumPrefix(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
 }
 
 func colVal(row []string, idx map[string]int, name string) string {
@@ -333,10 +341,17 @@ func copyStops(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) (in
 		}
 		lat, err1 := strconv.ParseFloat(colVal(rec, idx, "stop_lat"), 64)
 		lon, err2 := strconv.ParseFloat(colVal(rec, idx, "stop_lon"), 64)
-		if err1 != nil || err2 != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
+		if err1 != nil || err2 != nil || math.IsNaN(lat) || math.IsNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
 			continue
 		}
-		locType, _ := strconv.Atoi(colVal(rec, idx, "location_type"))
+		locType := 0
+		if raw := colVal(rec, idx, "location_type"); raw != "" {
+			parsed, err := strconv.Atoi(raw)
+			if err != nil || parsed < 0 || parsed > 4 {
+				return 0, fmt.Errorf("stop %s has invalid location_type %q", id, raw)
+			}
+			locType = parsed
+		}
 		seen[id] = struct{}{}
 		rows = append(rows, []any{
 			id,
@@ -391,7 +406,11 @@ func copyRoutes(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) (i
 		if _, dup := seen[id]; dup {
 			continue
 		}
-		rt, _ := strconv.Atoi(colVal(rec, idx, "route_type"))
+		rawType := colVal(rec, idx, "route_type")
+		rt, err := strconv.Atoi(rawType)
+		if rawType == "" || err != nil || rt < 0 {
+			return 0, fmt.Errorf("route %s has invalid route_type %q", id, rawType)
+		}
 		seen[id] = struct{}{}
 		rows = append(rows, []any{
 			versionID,

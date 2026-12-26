@@ -1,6 +1,5 @@
 import type { StopBounds } from '@/services/api/backend-client';
 import { transportLabels, type TransportMode } from '@/services/transit/transport-mode';
-import type { ReactNode } from 'react';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { colors } from '@/theme/index';
 import type { createRouteMapStyle } from '@/services/transit/route-map';
@@ -34,7 +33,6 @@ export type OpenFreeMapProps = {
   fullScreenSurface?: boolean;
   contentInset?: {top:number;bottom:number;left:number;right:number};
   paused?: boolean;
-  fallback?: ReactNode;
   interactive?: boolean;
   individualStationSigns?: boolean;
   stationFade?: import('./home-map-tuning').LineStationFade;
@@ -160,15 +158,15 @@ export function themeBasemap(style: StyleSpecification): StyleSpecification {
   return { ...style, layers: style.layers.filter(visibleLayer).map(layer => applyLobaPalette(withDetailZoom(layer))) };
 }
 
-let themedStyle: Promise<StyleSpecification | string> | undefined;
+let themedStyle: Promise<StyleSpecification> | undefined;
 
 export function getThemedMapStyle() {
   themedStyle ??= fetch(openFreeMapStyle).then(async (response) => {
     if (!response.ok) throw new Error('Basemap unavailable');
     return themeBasemap(await response.json());
-  }).catch(() => {
+  }).catch(error => {
     themedStyle = undefined;
-    return openFreeMapStyle;
+    throw error;
   });
   return themedStyle;
 }
@@ -178,7 +176,6 @@ const nativeStyles = new WeakMap<StyleSpecification, string>();
 /** MapLibre Native consumes JSON; serialize once per successful style load across map mounts. */
 export async function getNativeThemedMapStyle() {
   const style = await getThemedMapStyle();
-  if (typeof style === 'string') return style; // URL fallback is retryable; never cache it here.
   let serialized = nativeStyles.get(style);
   if (serialized === undefined) {
     serialized = JSON.stringify(style);

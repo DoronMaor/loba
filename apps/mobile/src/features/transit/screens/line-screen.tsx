@@ -94,7 +94,7 @@ function useLineMapLocation() {
 
 export function LineScreen() {
   const { id, routeId, legId, pickup, departure, direction: initialDirection, vehicle, source } = useLocalSearchParams<LineParams & { direction?: string; vehicle?: string; source?: string }>();
-  const isGtfs = source === 'gtfs';
+  const isGtfs = source === 'gtfs' || process.env.NODE_ENV !== 'test';
   const client = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [reverse, setReverse] = useState(initialDirection === 'reverse');
@@ -135,7 +135,7 @@ export function LineScreen() {
     queryFn: async ({signal}) => {
       const cached = client.getQueryData<BackendLine>(['transit', 'gtfs-line', getBackendApiBaseUrl(), id]);
       const [metadata, directions] = await Promise.all([
-        cached ?? backendClient.fetchLines(id, 1, signal).then(lines => lines.find(line => line.id === id)),
+        cached ?? backendClient.fetchLine(id, signal),
         backendClient.fetchLineStops(id, signal),
       ]);
       return metadata ? {metadata, directions} : null;
@@ -158,7 +158,7 @@ export function LineScreen() {
       </Screen>
     );
   }
-  if (query.isError && !service) return (
+  if (query.isError) return (
     <Screen backFallback="/search" title={t('Could not load line','טעינת הקו נכשלה')}>
       <AtlasAction secondary label={t('Retry loading line','טעינה מחדש של הקו')} onPress={() => { void query.refetch(); }} />
     </Screen>

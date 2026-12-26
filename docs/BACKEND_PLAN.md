@@ -60,3 +60,7 @@ The departure board serves scheduled pickup times by stop or parent station and 
 ### Transit Search
 
 Search queries the active GTFS dataset by line name or number, and by stop name or code. Line results expose route metadata and one ordered GTFS trip per direction. Line Details receives the published shape for the selected trip when the feed includes it. Live vehicle tracking remains separate. See the [OpenAPI contract](../contracts/openapi/loba-v1.yaml).
+
+### Routing and guidance availability
+
+Route planning is unavailable until a routing candidate provider is configured. The backend simulator is available only through explicit `LOBA_ENABLE_SIMULATED_ROUTING=true` and its results are labeled simulated. Live trip patterns, access legs, and guidance remain separate backend deliverables.

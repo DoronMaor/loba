@@ -1,4 +1,5 @@
 import { useScheduledDepartures } from '../hooks/use-scheduled-departures';
+import { backendClient } from '@/services/api/backend-client';
 import { backChevron, forwardChevron } from '@/i18n/interface-locale';
 import { AtlasAction, AtlasHeading, AtlasNote, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { GhostMapDetail } from '@/components/ui/ghost-loader';
@@ -14,7 +15,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import { stationCatalog, getTransitServiceDay, stationTimetable, transitApi } from '@/services/transit/transit';
+import { mapBackendStop, stationCatalog, getTransitServiceDay, stationTimetable, transitApi } from '@/services/transit/transit';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { TransitMapScreen, TransitTabs } from './transit-map-screen';
 import { Timetable } from '../components/departure-timetable';
@@ -69,14 +70,28 @@ export function StationScreen() {
   const queryClient = useQueryClient();
   const query=useQuery({queryKey:['transit','station-board',id,opposite],
     queryFn: async () => {
-      const stop = queryClient.getQueryData<Parameters<typeof transitApi.getStation>[2]>(['transit', 'gtfs-stop', id]);
+      let stop = queryClient.getQueryData<Parameters<typeof transitApi.getStation>[2]>(['transit', 'gtfs-stop', id]);
+      const testFixture = process.env.NODE_ENV === 'test' && !process.env.EXPO_PUBLIC_LOBA_API_URL;
+      if (!stop && !testFixture) {
+        const remote = await backendClient.fetchStop(id);
+        if (remote) {
+          stop = mapBackendStop(remote);
+          queryClient.setQueryData(['transit', 'gtfs-stop', id], stop);
+        }
+      }
+      if (!stop && !testFixture) return null;
       if (!stop) await stationCatalog.load();
       return transitApi.getStation(id, opposite, stop) ?? null;
     }});
   const station=query.data ?? undefined;
   const today = getTransitServiceDay();
   const serviceDay = dateAt(today, dayOffset).toISOString().slice(0, 10);
-  const board = useScheduledDepartures(station?.gtfs ? station.id : undefined, tab === 'Timetable' ? serviceDay : undefined);
+  const board = useScheduledDepartures(
+    station?.gtfs ? station.id : undefined,
+    tab === 'Timetable' ? serviceDay : undefined,
+    true,
+    tab === 'Timetable' ? timetableLine : undefined,
+  );
   const serverRows = board.data?.status === 'available' ? board.data.departures.filter(row => tab !== 'Timetable' || !timetableLine || row.routeId === timetableLine || row.line === timetableLine) : [];
   const clock = new Intl.DateTimeFormat(t('en','he'), {timeZone:'Asia/Jerusalem', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
   const timetable = useMemo(() => tab === 'Timetable' ? stationTimetable(station, today, serviceDay, line) : [],
@@ -116,7 +131,7 @@ export function StationScreen() {
             </FeedbackPressable>}
           </View>
           {!station.boardingStopNumber && <Text style={styles.muted}>{t('Boarding point unknown. The map shows the station area.','נקודת העלייה אינה ידועה. המפה מציגה את אזור התחנה.')}</Text>}
-          {station.lineIds.length > 0 && <AtlasNote>{t('Simulated times','הזמנים בהדמיה')}</AtlasNote>}
+          {!station.gtfs && station.lineIds.length > 0 && <AtlasNote>{t('Simulated times','הזמנים בהדמיה')}</AtlasNote>}
           <TransitTabs labels={['Arrivals', 'Timetable']} value={tab} select={setTab} />
 
           {station.gtfs ? <View style={styles.section}>

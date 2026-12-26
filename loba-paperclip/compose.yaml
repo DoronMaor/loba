@@ -12,6 +12,10 @@ services:
     image: ${PAPERCLIP_IMAGE:-ghcr.io/paperclipai/paperclip:latest}
     container_name: loba-paperclip
     restart: unless-stopped
+    # Required for Codex's bubblewrap (bwrap) sandbox helper to create user namespaces inside Docker.
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
     pids_limit: 2048
     stop_grace_period: 90s
     ports:
@@ -36,8 +40,12 @@ services:
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
-      # Optional in local_trusted; only set if you switch to authenticated mode.
+      # Internal API URL for agent tools running inside the container.
+      PAPERCLIP_API_URL: "http://127.0.0.1:3101"
+      # Required for signing internal agent tool JWTs (even in local_trusted mode).
+      # Generated into gitignored .env — keep the same values across restarts.
       BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:-}"
+      PAPERCLIP_AGENT_JWT_SECRET: "${PAPERCLIP_AGENT_JWT_SECRET:-}"
       PAPERCLIP_TOOL_ACTION_SIGNING_SECRET: "${PAPERCLIP_TOOL_ACTION_SIGNING_SECRET:-}"
     volumes:
       # Persistent runtime state (embedded database, uploads, agent workspaces) — gitignored.

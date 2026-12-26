@@ -54,7 +54,7 @@ function HomeRouteGate({ ready, loaded, children }: { ready: boolean; loaded: bo
   const isHome = pathname === '/';
   // Load only the coordinate-free style while GPS and the original intro run.
   // First geographic tiles are still requested only after selecting the initial Home camera.
-  useEffect(() => { if (isHome) void getThemedMapStyle(); }, [isHome]);
+  useEffect(() => { if (isHome) void getThemedMapStyle().catch(() => { /* The map reports style failures when it mounts. */ }); }, [isHome]);
   const handleLayout = useCallback(() => {
     if (!isHome) SplashScreen.hide();
   }, [isHome]);

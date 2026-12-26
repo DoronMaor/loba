@@ -58,7 +58,7 @@ function PassingRows({ rows, simulated = true }: { rows: TransitDeparture[]; sim
 }
 
 function GtfsPassingTimes({ routeId, stopId }: { routeId: string; stopId: string }) {
-  const board = useScheduledDepartures(stopId);
+  const board = useScheduledDepartures(stopId, undefined, true, routeId);
   if (board.isPending) return <Text style={styles.caption}>{t('Loading departures…','זמני היציאה בטעינה…')}</Text>;
   const clock = new Intl.DateTimeFormat(t('en-GB','he'), {timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
   const rows = new Map<string, TransitDeparture>();

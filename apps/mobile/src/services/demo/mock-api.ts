@@ -41,7 +41,8 @@ export const mockApi = {
   },
   getSavedPlaces: savedPlaces.get,
   setSavedPlace: savedPlaces.set,
-  getMapPlace(id?: string): Place | undefined { return places.find(place => place.id === id) ?? findPin(id); },
+  rememberPlace: savedPlaces.rememberPlace,
+  getMapPlace(id?: string): Place | undefined { return savedPlaces.getKnownPlace(id); },
   async resolveMapPoint(point: Point): Promise<Place | undefined> {
     if (!validPoint(point)) return;
     const exact = places.find(place => place.coordinates && Math.abs(point[0]-place.coordinates[0]) < 1e-7 &&

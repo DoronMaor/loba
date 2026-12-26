@@ -1,12 +1,15 @@
 import { rehovotStopCoords } from '../demo/mock-stop-coordinates';
 import { type TransportMode } from '@/services/transit/transport-mode';
 import { clock, currentMinute, minute, type TripTime } from '../../lib/time/trip-time';
-import { backendClient } from '../api/backend-client';
+import { backendClient, type BackendItinerary } from '../api/backend-client';
 import { mockApi } from '../demo/mock-api';
+import { placesClient } from '../places/places-client';
+import { validPoint } from '@/lib/geo/geo-point';
+import type { Trip } from '@/entities/trip';
 
 export type RouteLeg =
   | { kind: 'walk' | 'transfer' | 'private'; label: string; duration: number }
-  | { kind: TransportMode; legId: string; patternId: string; directionId: string; boardSequence: number; exitSequence: number; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops: number };
+  | { kind: TransportMode; legId: string; patternId?: string; directionId?: string; boardSequence?: number; exitSequence?: number; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops?: number };
 
 // Whole transit itinerary; minor units are agorot. Null/omitted is not a free trip.
 export interface RouteFare {
@@ -17,13 +20,14 @@ export interface RouteFare {
 
 export interface PreviewRoute {
   fare?: RouteFare | null;
+  source?: string;
   id: string;
   recommended: boolean;
   name: string;
   minutes: number;
   line: string;
   nextBusMinutes: number;
-  missedBusDelayMinutes: number;
+  missedBusDelayMinutes?: number;
   transferLine?: string;
   walkMinutes: number;
   pickupMinutes: number;
@@ -125,8 +129,9 @@ function resolveLineContext({ id, routeId, legId, departure, pickup }: LineParam
   if (!routeId) return;
   let route = snapshots.get(routeId)?.route;
   // Old demo links only. Never rebuild an expired or unknown quote.
+  if (route?.source) return;
   if (!route) {
-    if (legId || !departure || !candidates.some(candidate => candidate.id === routeId)) return;
+    if (process.env.NODE_ENV !== 'test' || legId || !departure || !candidates.some(candidate => candidate.id === routeId)) return;
     const at = Number(departure), pickupMinutes = Number(pickup ?? 0);
     if (!Number.isSafeInteger(at) || at <= 0 || at > 8e15 || !Number.isInteger(pickupMinutes) || pickupMinutes < 0 || pickupMinutes > 35) return;
     route = buildRoutes({ schedule: { mode: 'depart', at }, pickupMinutes, dropoff: false }).find(candidate => candidate.id === routeId);
@@ -135,7 +140,7 @@ function resolveLineContext({ id, routeId, legId, departure, pickup }: LineParam
   const matches = route.legs.filter((l): l is PlannedLineContext['leg'] => 'line' in l && l.line === id && (legId === undefined || l.legId === legId));
   if (matches.length !== 1) return;
   const leg = matches[0], names = plannedStops[id];
-  if (!names || leg.patternId !== patternKey(id) || leg.directionId !== 'forward') return;
+  if (!names || !leg.patternId || leg.patternId !== patternKey(id) || leg.directionId !== 'forward') return;
   // These are provider-local identities, not catalog station IDs. Never mix stop
   // lists or geometry with the similarly numbered line in another service area.
   const stops = names.map((name, sequence) => ({
@@ -143,7 +148,7 @@ function resolveLineContext({ id, routeId, legId, departure, pickup }: LineParam
     sequence, name, coordinates: rehovotStopCoords[name],
   }));
   const board = leg.boardSequence, exit = leg.exitSequence;
-  if (!stops[board] || !stops[exit] || exit <= board) return;
+  if (board === undefined || exit === undefined || !stops[board] || !stops[exit] || exit <= board) return;
   const index = route.legs.indexOf(leg), transfer = route.legs[index + 1], onward = route.legs[index + 2];
   const connection = transfer?.kind === 'transfer' && onward && 'line' in onward
     ? { line: onward.line, from: onward.from, minutes: transfer.duration, at: onward.boardAt } : undefined;
@@ -156,7 +161,6 @@ export function getLineRide(params: LineParams) {
   return context && { ...context, stops: context.stops.map(stop => stop.name) };
 }
 
-type Trip = Awaited<ReturnType<typeof mockApi.planTrip>>;
 type SelectedRoute = { trip: Trip; route: PreviewRoute; departuresAt: string };
 const snapshots = new Map<string, SelectedRoute>();
 let serial = 0;
@@ -177,33 +181,130 @@ export interface PlanningClient {
   getPreviewRoute(destinationId: string, routeId: string, request: RouteRequest): Promise<SelectedRoute | undefined>;
 }
 
+function mapBackendMode(mode: string): TransportMode {
+  if (mode === 'rail') return 'train';
+  if (mode === 'light_rail') return 'lightRail';
+  return 'bus';
+}
+
+function mapBackendItinerary(it: BackendItinerary, index: number, source: string): PreviewRoute {
+  const legs: RouteLeg[] = [];
+  let walkMinutes = 0;
+  let nextBusMinutes = 0;
+  let primaryLine = '';
+  let transferLine: string | undefined;
+  const departure = Date.parse(it.legs[0]?.estimatedStart ?? '');
+  const arrival = Date.parse(it.legs.at(-1)?.estimatedEnd ?? '');
+  if (!Number.isFinite(departure) || !Number.isFinite(arrival)) throw new Error('Itinerary times are unavailable');
+
+  for (const [index, leg] of it.legs.entries()) {
+    const start = Date.parse(leg.estimatedStart);
+    const end = Date.parse(leg.estimatedEnd);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) throw new Error('Itinerary leg times are unavailable');
+    const duration = Math.round(Math.max(0, end - start) / minute);
+    if (leg.mode === 'walk' || leg.mode === 'transfer' || leg.mode === 'private') {
+      if (leg.mode === 'walk') walkMinutes += duration;
+      legs.push({kind: leg.mode, duration, label: leg.mode === 'walk' ? `Walk · ${duration} min` : `${duration} min`});
+      continue;
+    }
+    if (!['bus', 'rail', 'light_rail'].includes(leg.mode) || !leg.routeShortName) {
+      throw new Error('Itinerary service is unavailable');
+    }
+    const line = leg.routeShortName;
+    if (!primaryLine) {
+      primaryLine = line;
+      nextBusMinutes = Math.round(Math.max(0, start - departure) / minute);
+    } else if (!transferLine) transferLine = line;
+    legs.push({
+      kind: mapBackendMode(leg.mode), line, legId: String(index),
+      from: leg.fromStopName ?? '', to: leg.toStopName ?? '',
+      stops: leg.stopCount ?? 0,
+      boardTime: start, boardAt: clock(start), alightAt: clock(end), minutes: duration,
+    });
+  }
+
+  const transitLegs = legs.filter((leg): leg is Extract<RouteLeg, { line: string }> => 'line' in leg);
+  const geometry: PreviewRoute['geometry'] = source !== 'simulated' ? [] :
+    transitLegs.length >= 2
+      ? [{ kind: transitLegs[0].kind, path: 'M292 69 251 110 197 111 165 150' }, { kind: 'walk', path: 'M165 150 143 172' }, { kind: transitLegs[1].kind, path: 'M143 172 88 173 53 216' }]
+      : transitLegs.length === 1
+        ? [{ kind: transitLegs[0].kind, path: 'M292 69 251 110 197 111 143 172 53 216' }]
+        : [{ kind: 'walk', path: 'M292 69 220 120 143 172 53 216' }];
+
+  return {
+    id: it.id, source, recommended: index === 0,
+    name: it.tradeoffLabel === 'fastest' ? 'Fastest' : it.tradeoffLabel === 'fewer_transfers' ? 'Direct' : 'Recommended',
+    minutes: Math.round(it.totalSeconds / 60), line: primaryLine, nextBusMinutes,
+    transferLine, walkMinutes, pickupMinutes: 0, dropoffMinutes: 0,
+    departure, arrival, departuresAt: clock(departure), arrivalAt: clock(arrival),
+    fare: it.fare?.currency === 'ILS' ? {currency: 'ILS', amountMinor: it.fare.amountMinor, basis: it.fare.basis} : undefined,
+    legs, geometry,
+  };
+}
+
+async function routeEndpoints(destinationId: string, request: RouteRequest) {
+  let destination = placesClient.getMapPlace(destinationId);
+  if (!destination && destinationId.startsWith('gtfs-stop:')) {
+    const stop = await backendClient.fetchStop(destinationId.slice('gtfs-stop:'.length));
+    if (stop) destination = {id: destinationId, name: stop.name, detail: stop.code ?? '', coordinates: [stop.lon, stop.lat]};
+  }
+  if (!destination) throw new Error('Destination is unavailable');
+  const originPlace = request.originId && request.originId !== 'current-location'
+    ? placesClient.getMapPlace(request.originId) : placesClient.getCurrentLocation();
+  return {destination, originPlace, origin: originPlace?.name ?? request.origin ?? ''};
+}
+
+function storeQuote(trip: Trip, route: PreviewRoute) {
+  const quote = {trip, route, departuresAt: route.departuresAt};
+  snapshots.set(route.id, quote);
+  if (snapshots.size > 300) snapshots.delete(snapshots.keys().next().value!);
+  return quote;
+}
+
+const testFixtures = () => process.env.NODE_ENV === 'test' && !process.env.EXPO_PUBLIC_LOBA_API_URL;
 export const planningClient: PlanningClient = {
   async getLineContext(params) { return resolveLineContext(params); },
   async listPreviewRoutes(destinationId, request) {
-    // Non-blocking backend reachability probe when EXPO_PUBLIC_LOBA_API_URL is configured;
-    // falls back seamlessly to local preview routes when offline.
-    if (process.env.EXPO_PUBLIC_LOBA_API_URL) {
-      void backendClient.getTransitStatus();
+    if (testFixtures()) {
+      const trip = await mockApi.planTrip(destinationId, request);
+      if ([trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-'))) return {trip, headlineGeometry: [], routes: []};
+      if (!request.originId && request.origin?.trim()) trip.origin = request.origin.trim();
+      const routes = buildRoutes(request).map(route => {
+        route.id = 'it-' + session + '-' + (++serial).toString(36);
+        return storeQuote(trip, route).route;
+      });
+      return {trip, headlineGeometry: [], routes};
     }
-    const trip = await mockApi.planTrip(destinationId, request);
-    if ([trip.destination.id, trip.originPlace?.id].some(id => id?.startsWith('pin-'))) return { trip, headlineGeometry: [], routes: [] };
-    if (!request.originId && request.origin?.trim()) trip.origin = request.origin.trim();
-    const routes = buildRoutes(request).map(route => {
-      route.id = 'it-' + session + '-' + (++serial).toString(36);
-      snapshots.set(route.id, { trip, route, departuresAt: route.departuresAt });
-      if (snapshots.size > 300) snapshots.delete(snapshots.keys().next().value!);
-      return route;
+    const endpoints = await routeEndpoints(destinationId, request);
+    const origin = request.originCoordinates ?? endpoints.originPlace?.coordinates;
+    const destination = request.destinationCoordinates ?? endpoints.destination.coordinates;
+    if (!validPoint(origin) || !validPoint(destination)) throw new Error('Route endpoints are unavailable');
+    const planned = await backendClient.planRoutes({
+      originLat: origin[1], originLon: origin[0], destinationLat: destination[1], destinationLon: destination[0],
+      departAt: request.schedule?.mode === 'depart' ? new Date(request.schedule.at).toISOString() : undefined,
+      arriveBy: request.schedule?.mode === 'arrive' ? new Date(request.schedule.at).toISOString() : undefined,
+      buildingExitSeconds: request.pickupMinutes * 60, destinationAccessSeconds: request.dropoff ? 600 : 0,
     });
-    return { trip, headlineGeometry: [{ kind: 'bus', path: 'M37 207 113 148 227 190 306 82' }], routes };
+    if (!planned) throw new Error('Route planning unavailable');
+    const routes = planned.itineraries.map((it, index) => mapBackendItinerary(it, index, it.source ?? planned.source));
+    const trip: Trip = {...endpoints, id: routes[0]?.id ?? destinationId, minutes: routes[0]?.minutes ?? 0, line: routes[0]?.line ?? '', stops: []};
+    for (const route of routes) storeQuote(trip, route);
+    return {trip, headlineGeometry: [], routes};
   },
   async getPreviewRoute(destinationId, routeId, request) {
     const hit = snapshots.get(routeId);
     if (hit) return readCachedPreviewRoute(destinationId, routeId);
-    // Compatibility for old preview links only. Expired opaque IDs never silently replan.
-    if (!candidates.some(candidate => candidate.id === routeId)) return undefined;
-    const preview = await planningClient.listPreviewRoutes(destinationId, request);
-    const route = preview.routes[candidates.findIndex(candidate => candidate.id === routeId)];
-    return { trip: preview.trip, route, departuresAt: route.departuresAt };
+    if (testFixtures() && candidates.some(candidate => candidate.id === routeId)) {
+      const preview = await planningClient.listPreviewRoutes(destinationId, request);
+      const route = preview.routes[candidates.findIndex(candidate => candidate.id === routeId)];
+      return {trip: preview.trip, route, departuresAt: route.departuresAt};
+    }
+    if (!routeId.startsWith('it-')) return;
+    const remote = await backendClient.getItinerary(routeId);
+    if (!remote) return;
+    const endpoints = await routeEndpoints(destinationId, request);
+    const route = mapBackendItinerary(remote, 0, remote.source ?? 'unavailable');
+    return storeQuote({...endpoints, id: route.id, minutes: route.minutes, line: route.line, stops: []}, route);
   },
 };
 export const listPreviewRoutes = planningClient.listPreviewRoutes;

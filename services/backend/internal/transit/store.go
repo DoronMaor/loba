@@ -2,11 +2,14 @@ package transit
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/DoronMaor/loba/services/backend/internal/platform/cache"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,13 +21,34 @@ type ActiveDatasetInfo struct {
 
 type Store struct {
 	pool                *pgxpool.Pool
+	cache               cache.Cache
 	stationModesMu      sync.Mutex
 	stationModesDataset int64
 	stationModes        map[string]Mode
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+	return &Store{pool: pool, cache: cache.Noop{}}
+}
+
+// WithCache attaches an optional fail-open cache (e.g. Redis) to the store.
+func (s *Store) WithCache(c cache.Cache) *Store {
+	if s == nil {
+		return nil
+	}
+	if c == nil {
+		s.cache = cache.Noop{}
+	} else {
+		s.cache = c
+	}
+	return s
+}
+
+func (s *Store) cacheStore() cache.Cache {
+	if s == nil || s.cache == nil {
+		return cache.Noop{}
+	}
+	return s.cache
 }
 
 func (s *Store) ActiveDataset(ctx context.Context) (*ActiveDatasetInfo, error) {
@@ -122,6 +146,12 @@ func (s *Store) railStationModes(ctx context.Context, dataset int64) (map[string
 	if s.stationModes != nil && s.stationModesDataset == dataset {
 		return s.stationModes, nil
 	}
+	cacheKey := fmt.Sprintf("gtfs:%d:rail_modes", dataset)
+	var cached map[string]Mode
+	if s.cacheStore().GetJSON(ctx, cacheKey, &cached) && cached != nil {
+		s.stationModes, s.stationModesDataset = cached, dataset
+		return cached, nil
+	}
 
 	rows, err := s.pool.Query(ctx, `
 		WITH rail_stops AS (
@@ -159,6 +189,7 @@ func (s *Store) railStationModes(ctx context.Context, dataset int64) (map[string
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	s.cacheStore().SetJSON(ctx, cacheKey, modes, 10*time.Minute)
 	s.stationModes, s.stationModesDataset = modes, dataset
 	return modes, nil
 }
@@ -340,6 +371,10 @@ func (s *Store) LineStops(ctx context.Context, routeID string) ([]RouteDirection
 	if err != nil || ds == nil {
 		return out, err
 	}
+	cacheKey := fmt.Sprintf("gtfs:%d:line_stops:%s", ds.ID, routeID)
+	if s.cacheStore().GetJSON(ctx, cacheKey, &out) {
+		return out, nil
+	}
 	rows, err := s.pool.Query(ctx, `
 		WITH representative AS (
 		  SELECT DISTINCT ON (direction_id) direction_id, trip_id, shape_id
@@ -396,5 +431,121 @@ func (s *Store) LineStops(ctx context.Context, routeID string) ([]RouteDirection
 			out[i].Shape = shapes[id]
 		}
 	}
-	return out, points.Err()
+	if err := points.Err(); err != nil {
+		return out, err
+	}
+	s.cacheStore().SetJSON(ctx, cacheKey, out, 10*time.Minute)
+	return out, nil
+}
+
+// GetStop fetches a single stop by GTFS stop_id on the active dataset (cached by dataset version).
+func (s *Store) GetStop(ctx context.Context, stopID string) (*Stop, error) {
+	ds, err := s.ActiveDataset(ctx)
+	if err != nil || ds == nil {
+		return nil, err
+	}
+	cacheKey := fmt.Sprintf("gtfs:%d:stop:%s", ds.ID, stopID)
+	var cached Stop
+	if s.cacheStore().GetJSON(ctx, cacheKey, &cached) && cached.ID != "" {
+		return &cached, nil
+	}
+	var st Stop
+	err = s.pool.QueryRow(ctx, `
+		SELECT stop_id, COALESCE(stop_code, ''), stop_name, COALESCE(stop_name_en, ''),
+		       ST_Y(location::geometry), ST_X(location::geometry),
+		       COALESCE(parent_station, ''), COALESCE(platform_code, '')
+		FROM stops
+		WHERE dataset_version_id = $1 AND stop_id = $2
+	`, ds.ID, stopID).Scan(&st.ID, &st.Code, &st.Name, &st.NameEn, &st.Lat, &st.Lon, &st.ParentStation, &st.PlatformCode)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if modes, err := s.railStationModes(ctx, ds.ID); err == nil {
+		st.Mode = modes[st.ID]
+		if st.Mode == "" {
+			st.Mode = ModeBus
+		}
+	}
+	s.cacheStore().SetJSON(ctx, cacheKey, st, 10*time.Minute)
+	return &st, nil
+}
+
+// GetLine fetches a single route by GTFS route_id on the active dataset (cached by dataset version).
+func (s *Store) GetLine(ctx context.Context, routeID string) (*Route, error) {
+	ds, err := s.ActiveDataset(ctx)
+	if err != nil || ds == nil {
+		return nil, err
+	}
+	cacheKey := fmt.Sprintf("gtfs:%d:line:%s", ds.ID, routeID)
+	var cached Route
+	if s.cacheStore().GetJSON(ctx, cacheKey, &cached) && cached.ID != "" {
+		return &cached, nil
+	}
+	var r Route
+	var mode string
+	err = s.pool.QueryRow(ctx, `
+		SELECT route_id, agency_id, route_short_name, route_long_name, route_type, mode
+		FROM routes
+		WHERE dataset_version_id = $1 AND route_id = $2
+	`, ds.ID, routeID).Scan(&r.ID, &r.AgencyID, &r.ShortName, &r.LongName, &r.RouteType, &mode)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	r.Mode = Mode(mode)
+	s.cacheStore().SetJSON(ctx, cacheKey, r, 10*time.Minute)
+	return &r, nil
+}
+
+// Place represents a searchable location with a stable ID and coordinates.
+type Place struct {
+	ID     string  `json:"id"`
+	Name   string  `json:"name"`
+	Detail string  `json:"detail"`
+	Source string  `json:"source"`
+	Lat    float64 `json:"lat"`
+	Lon    float64 `json:"lon"`
+	Mode   Mode    `json:"mode,omitempty"`
+}
+
+// SearchPlaces performs forward place search over active GTFS stops (Hebrew and English names/codes).
+func (s *Store) SearchPlaces(ctx context.Context, query string, limit int) ([]Place, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	out := make([]Place, 0)
+	ds, err := s.ActiveDataset(ctx)
+	if err != nil || ds == nil {
+		return out, err
+	}
+	cacheKey := fmt.Sprintf("gtfs:%d:places:%s:%d", ds.ID, strings.ToLower(strings.TrimSpace(query)), limit)
+	if s.cacheStore().GetJSON(ctx, cacheKey, &out) {
+		return out, nil
+	}
+	stops, err := s.SearchStops(ctx, query, limit, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range stops {
+		detail := "Stop"
+		if st.Code != "" {
+			detail = "Stop #" + st.Code
+		}
+		out = append(out, Place{
+			ID:     "gtfs-stop:" + st.ID,
+			Name:   st.Name,
+			Detail: detail,
+			Source: "gtfs",
+			Lat:    st.Lat,
+			Lon:    st.Lon,
+			Mode:   st.Mode,
+		})
+	}
+	s.cacheStore().SetJSON(ctx, cacheKey, out, 2*time.Minute)
+	return out, nil
 }

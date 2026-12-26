@@ -120,7 +120,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; d
       id: `ride-${leg.kind}-${index}`,
       action: 'Enjoy the ride',
       title: `Ride ${leg.line} to ${leg.to}`,
-      detail: `${leg.stops} ${leg.stops === 1 ? 'stop' : 'stops'} · ${leg.minutes} min · Scheduled arrival ${leg.alightAt}`,
+      detail: `${leg.stops === undefined ? '' : leg.stops + (leg.stops === 1 ? ' stop · ' : ' stops · ')}${leg.minutes} min · Scheduled arrival ${leg.alightAt}`,
       stopName: leg.to,
       line: leg.line,
       stops: leg.stops,

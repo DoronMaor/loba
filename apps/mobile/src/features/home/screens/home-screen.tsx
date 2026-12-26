@@ -180,7 +180,7 @@ export function HomeScreen() {
       guidance: {icon: slot, color: colors.dark, label}}];
   }), [savedPlaces, language]);
   const visibleStations = useMemo(() => {
-    if (!nearby || !currentViewport) return undefined;
+    if (failed || !nearby || !currentViewport) return undefined;
     const {zoom, bounds: [west, south, east, north]} = currentViewport;
     return nearby.stations.filter(stop => {
       const mode = stop.stationMode ?? 'bus';
@@ -189,7 +189,7 @@ export function HomeScreen() {
       const [longitude, latitude] = stop.coordinates;
       return longitude >= west && longitude <= east && latitude >= south && latitude <= north;
     });
-  }, [nearby, stationMode, currentViewport]);
+  }, [failed, nearby, stationMode, currentViewport]);
   const homeMarkers = useMemo(() => savedPins.length ? [...(visibleStations ?? []), ...savedPins] : visibleStations,
     [visibleStations, savedPins]);
   const resolvedZoom = guidance?.zoom ?? retainedViewport?.zoom ?? (overview
@@ -299,7 +299,6 @@ export function HomeScreen() {
               onMapRotated={orientation.onMapRotated}
               northResetKey={orientation.northResetKey}
               zoom={retainedViewport?.zoom ?? (frozen ? frozen.zoom : resolvedCenter ? resolvedZoom : held?.zoom)}
-              plainFallback={!guidance}
               cameraMode={guidance ? (exploringRide ? 'explore' : undefined) : retainedViewport || exploredFrom ? 'explore' : location ? 'follow' : undefined}
               animateCamera={!!guidance && reducedMotion === false}
               route={guidance?.route}

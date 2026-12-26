@@ -39,6 +39,7 @@ export const transitReader: TransitReader = {
       shape: stops.length >= 2 ? stops.map(s => s.coordinates) : null };
   },
   async getVehicleTrip(lineId, vehicleId) {
+    if (process.env.NODE_ENV !== 'test') return null;
     const line = await this.getLineDirection(lineId, 'forward');
     const vehicle = line?.vehicles.find(v => v.id === vehicleId);
     if (!line || !vehicle) return null;

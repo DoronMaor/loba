@@ -2,13 +2,17 @@ package httpserver
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DoronMaor/loba/services/backend/internal/realtime"
+	"github.com/DoronMaor/loba/services/backend/internal/routing"
 	"github.com/DoronMaor/loba/services/backend/internal/transit"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -17,12 +21,16 @@ import (
 // ReadinessCheck validates an external dependency for /api/v1/ready.
 type ReadinessCheck func(ctx context.Context) error
 
-// Dependencies wires optional health/readiness probes, transit store, and logger.
+// Dependencies wires optional health/readiness probes, transit store, planner, tracker, and logger.
 type Dependencies struct {
-	Logger       *slog.Logger
-	Version      string
-	Checks       map[string]ReadinessCheck
-	TransitStore *transit.Store
+	Logger         *slog.Logger
+	Version        string
+	Checks         map[string]ReadinessCheck
+	TransitStore   *transit.Store
+	Planner        *routing.Service
+	VehicleTracker *realtime.Tracker
+	RealtimeMode   string
+	DevAPIToken    string
 }
 
 // ProblemDetails follows RFC 9457 for API error responses.
@@ -53,6 +61,9 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Use(middleware.Compress(5))
 	r.Use(corsMiddleware)
 	r.Use(requestLogger(logger))
+	if deps.DevAPIToken != "" {
+		r.Use(devTokenMiddleware(deps.DevAPIToken))
+	}
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -106,12 +117,22 @@ func NewRouter(deps Dependencies) http.Handler {
 					staticStatus["activatedAt"] = ds.ActivatedAt
 				}
 			}
+			rtMode := deps.RealtimeMode
+			if rtMode == "" {
+				rtMode = string(realtime.StateSimulated)
+			}
+			rtStatus := "awaiting_credentials"
+			if deps.VehicleTracker != nil && rtMode == string(realtime.StateLive) {
+				rtStatus = "active"
+			} else if deps.VehicleTracker != nil && rtMode == string(realtime.StateSimulated) {
+				rtStatus = "simulated"
+			}
 			writeJSON(w, http.StatusOK, map[string]any{
 				"staticDataset": staticStatus,
 				"realtimeFeeds": map[string]any{
 					"siri": map[string]any{
-						"mode":   "simulated",
-						"status": "awaiting_credentials",
+						"mode":   rtMode,
+						"status": rtStatus,
 					},
 				},
 				"checkedAt": time.Now().UTC().Format(time.RFC3339),
@@ -119,33 +140,8 @@ func NewRouter(deps Dependencies) http.Handler {
 		})
 
 		r.Get("/stops", func(w http.ResponseWriter, r *http.Request) {
-			west, south, east, north := 34.70, 31.85, 34.95, 32.15
-			if bbox := r.URL.Query().Get("bbox"); bbox != "" {
-				parts := strings.Split(bbox, ",")
-				if len(parts) != 4 {
-					WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Expected bbox=west,south,east,north")
-					return
-				}
-				var err error
-				if west, err = strconv.ParseFloat(parts[0], 64); err != nil {
-					WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid west coordinate")
-					return
-				}
-				if south, err = strconv.ParseFloat(parts[1], 64); err != nil {
-					WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid south coordinate")
-					return
-				}
-				if east, err = strconv.ParseFloat(parts[2], 64); err != nil {
-					WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid east coordinate")
-					return
-				}
-				if north, err = strconv.ParseFloat(parts[3], 64); err != nil {
-					WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid north coordinate")
-					return
-				}
-			}
-			if !(west >= -180 && west < east && east <= 180 && south >= -90 && south < north && north <= 90) {
-				WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Expected ordered longitude and latitude bounds")
+			west, south, east, north, ok := parseBBox(w, r)
+			if !ok {
 				return
 			}
 			if r.URL.Query().Get("group") == "true" {
@@ -201,6 +197,23 @@ func NewRouter(deps Dependencies) http.Handler {
 			writeJSON(w, http.StatusOK, map[string]any{"stops": stops})
 		})
 
+		r.Get("/stops/{id}", func(w http.ResponseWriter, r *http.Request) {
+			if deps.TransitStore == nil {
+				WriteProblem(w, r, http.StatusServiceUnavailable, "Transit unavailable", "Stop lookup is unavailable")
+				return
+			}
+			stop, err := deps.TransitStore.GetStop(r.Context(), chi.URLParam(r, "id"))
+			if err != nil {
+				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to fetch stop")
+				return
+			}
+			if stop == nil {
+				WriteProblem(w, r, http.StatusNotFound, "Unknown stop", "Stop is absent from the active dataset")
+				return
+			}
+			writeJSON(w, http.StatusOK, stop)
+		})
+
 		r.Get("/stops/{id}/departures", func(w http.ResponseWriter, r *http.Request) {
 			date := r.URL.Query().Get("date")
 			if date != "" {
@@ -209,7 +222,17 @@ func NewRouter(deps Dependencies) http.Handler {
 					return
 				}
 			}
-			board, err := deps.TransitStore.ScheduledDepartures(r.Context(), chi.URLParam(r, "id"), date, time.Now())
+			var filter transit.DepartureFilter
+			filter.RouteID = strings.TrimSpace(r.URL.Query().Get("routeId"))
+			if rawDir := strings.TrimSpace(r.URL.Query().Get("directionId")); rawDir != "" {
+				dir, err := strconv.Atoi(rawDir)
+				if err != nil || (dir != 0 && dir != 1) {
+					WriteProblem(w, r, http.StatusBadRequest, "Invalid directionId", "Expected 0 or 1")
+					return
+				}
+				filter.DirectionID = &dir
+			}
+			board, err := deps.TransitStore.ScheduledDepartures(r.Context(), chi.URLParam(r, "id"), date, time.Now(), filter)
 			if err != nil {
 				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to query scheduled departures")
 				return
@@ -219,6 +242,23 @@ func NewRouter(deps Dependencies) http.Handler {
 				return
 			}
 			writeJSON(w, http.StatusOK, board)
+		})
+
+		r.Get("/lines/{id}", func(w http.ResponseWriter, r *http.Request) {
+			if deps.TransitStore == nil {
+				WriteProblem(w, r, http.StatusServiceUnavailable, "Transit unavailable", "Line lookup is unavailable")
+				return
+			}
+			line, err := deps.TransitStore.GetLine(r.Context(), chi.URLParam(r, "id"))
+			if err != nil {
+				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to fetch line")
+				return
+			}
+			if line == nil {
+				WriteProblem(w, r, http.StatusNotFound, "Unknown line", "Line is absent from the active dataset")
+				return
+			}
+			writeJSON(w, http.StatusOK, line)
 		})
 
 		r.Get("/lines/{id}/stops", func(w http.ResponseWriter, r *http.Request) {
@@ -252,6 +292,84 @@ func NewRouter(deps Dependencies) http.Handler {
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"lines": lines})
 		})
+
+		r.Get("/places/search", func(w http.ResponseWriter, r *http.Request) {
+			q := strings.TrimSpace(r.URL.Query().Get("q"))
+			if q == "" || len(q) > 256 {
+				WriteProblem(w, r, http.StatusBadRequest, "Invalid search", "Expected a place search query of 1 to 256 bytes")
+				return
+			}
+			if deps.TransitStore == nil {
+				WriteProblem(w, r, http.StatusServiceUnavailable, "Places unavailable", "Place search is unavailable")
+				return
+			}
+			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+			places, err := deps.TransitStore.SearchPlaces(r.Context(), q, limit)
+			if err != nil {
+				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to search places")
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"places": places})
+		})
+
+		r.Post("/routes/plan", func(w http.ResponseWriter, r *http.Request) {
+			if deps.Planner == nil {
+				WriteProblem(w, r, http.StatusServiceUnavailable, "Routing unavailable", "Route planning is not configured")
+				return
+			}
+			var req routing.PlanRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+				WriteProblem(w, r, http.StatusBadRequest, "Invalid request", "Expected valid JSON route plan request")
+				return
+			}
+			res, err := deps.Planner.Plan(r.Context(), req)
+			if err != nil {
+				if errors.Is(err, routing.ErrNoProvider) {
+					WriteProblem(w, r, http.StatusServiceUnavailable, "Routing unavailable", "No routing candidate provider is configured")
+					return
+				}
+				WriteProblem(w, r, http.StatusBadRequest, "Routing failed", err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+		})
+
+		r.Get("/itineraries/{id}", func(w http.ResponseWriter, r *http.Request) {
+			if deps.Planner == nil {
+				WriteProblem(w, r, http.StatusServiceUnavailable, "Routing unavailable", "Route planning is not configured")
+				return
+			}
+			it, ok := deps.Planner.GetItinerary(r.Context(), chi.URLParam(r, "id"))
+			if !ok {
+				WriteProblem(w, r, http.StatusNotFound, "Unknown itinerary", "Itinerary was not found or has expired")
+				return
+			}
+			writeJSON(w, http.StatusOK, it)
+		})
+
+		r.Get("/vehicles", func(w http.ResponseWriter, r *http.Request) {
+			west, south, east, north, ok := parseBBox(w, r)
+			if !ok {
+				return
+			}
+			mode := deps.RealtimeMode
+			if mode == "" {
+				mode = string(realtime.StateSimulated)
+			}
+			now := time.Now().UTC()
+			vehicles := []realtime.VehicleObservation{}
+			status := "unavailable"
+			if deps.VehicleTracker != nil {
+				vehicles = deps.VehicleTracker.QueryViewport(west, south, east, north, now)
+				status = "available"
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"source":    mode,
+				"status":    status,
+				"vehicles":  vehicles,
+				"checkedAt": now.Format(time.RFC3339),
+			})
+		})
 	})
 
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
@@ -280,6 +398,39 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
+func parseBBox(w http.ResponseWriter, r *http.Request) (west, south, east, north float64, ok bool) {
+	west, south, east, north = 34.70, 31.85, 34.95, 32.15
+	if bbox := r.URL.Query().Get("bbox"); bbox != "" {
+		parts := strings.Split(bbox, ",")
+		if len(parts) != 4 {
+			WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Expected bbox=west,south,east,north")
+			return 0, 0, 0, 0, false
+		}
+		var err error
+		if west, err = strconv.ParseFloat(parts[0], 64); err != nil {
+			WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid west coordinate")
+			return 0, 0, 0, 0, false
+		}
+		if south, err = strconv.ParseFloat(parts[1], 64); err != nil {
+			WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid south coordinate")
+			return 0, 0, 0, 0, false
+		}
+		if east, err = strconv.ParseFloat(parts[2], 64); err != nil {
+			WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid east coordinate")
+			return 0, 0, 0, 0, false
+		}
+		if north, err = strconv.ParseFloat(parts[3], 64); err != nil {
+			WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Invalid north coordinate")
+			return 0, 0, 0, 0, false
+		}
+	}
+	if !(west >= -180 && west < east && east <= 180 && south >= -90 && south < north && north <= 90) {
+		WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Expected ordered longitude and latitude bounds")
+		return 0, 0, 0, 0, false
+	}
+	return west, south, east, north, true
+}
+
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -291,6 +442,24 @@ func corsMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func devTokenMiddleware(token string) func(http.Handler) http.Handler {
+	expected := []byte("Bearer " + token)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1/health" || r.URL.Path == "/api/v1/ready" || r.Method == http.MethodOptions {
+				next.ServeHTTP(w, r)
+				return
+			}
+			got := []byte(r.Header.Get("Authorization"))
+			if len(got) != len(expected) || subtle.ConstantTimeCompare(got, expected) != 1 {
+				WriteProblem(w, r, http.StatusUnauthorized, "Unauthorized", "Valid device token required.")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
