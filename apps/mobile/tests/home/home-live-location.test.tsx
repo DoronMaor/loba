@@ -40,6 +40,7 @@ test('movement keeps updating with a slow cache; stale callbacks never overwrite
   expect(callbacks).toHaveLength(1);
   expect(jest.mocked(gps.watchPositionAsync).mock.calls[0][0]).toMatchObject({
     accuracy: gps.Accuracy.High, distanceInterval: 0, timeInterval: 0,
+    mayShowUserSettingsDialog: false,
   });
   await act(() => callbacks[0](point(34,32)));
   await act(() => callbacks[0](point(34.0001,32.0002)));

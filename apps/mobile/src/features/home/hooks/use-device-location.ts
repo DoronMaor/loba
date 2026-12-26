@@ -174,9 +174,14 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
           // Serialize native subscription installation, including quick background/resume.
           watchQueue.current = watchQueue.current.then(async () => {
             if (!current()) return;
-            const watch = await watchPositionAsync(idle
-              ? { accuracy: Accuracy.Balanced, distanceInterval: 5, timeInterval: 5000 }
-              : { accuracy: Accuracy.High, distanceInterval: 0, timeInterval: 0 },
+            // Android can defer the watch behind an accuracy-settings dialog.
+            // Start with the providers already enabled after the foreground grant.
+            const watch = await watchPositionAsync({
+              ...(idle
+                ? { accuracy: Accuracy.Balanced, distanceInterval: 5, timeInterval: 5000 }
+                : { accuracy: Accuracy.High, distanceInterval: 0, timeInterval: 0 }),
+              mayShowUserSettingsDialog: false,
+            },
               fix => {
                 if (!current()) return;
                 if (!approximate && idle && (fix.coords.accuracy == null || fix.coords.accuracy > 35)) {
