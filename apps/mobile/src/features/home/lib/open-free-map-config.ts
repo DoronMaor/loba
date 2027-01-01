@@ -1,6 +1,6 @@
 import type { StopBounds } from '@/services/api/backend-client';
 import { transportLabels, type TransportMode } from '@/services/transit/transport-mode';
-import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import type { ExpressionSpecification, StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { colors } from '@/theme/index';
 import type { createRouteMapStyle } from '@/services/transit/route-map';
 
@@ -95,6 +95,41 @@ function withDetailZoom(layer: BaseLayer): BaseLayer {
   return { ...layer, minzoom: floor };
 }
 
+// Positron can combine Latin and non-Latin names in one label.
+const placeNames: ExpressionSpecification = ['downcase', ['concat',
+  ...['name', 'name:latin', 'name:nonlatin', 'name_en', 'name:en', 'name_he', 'name:he']
+    .flatMap(key => [['get', key] as ExpressionSpecification, ' ']),
+]];
+const excludedPlaceTerms = [
+  'palestin', 'palæstin', 'palaestin', 'פלסטין', 'פלסטינ', 'פלשתין', 'פלשתינ',
+  'פלסתין', 'פלסתינ', 'פלשטין', 'פלשטינ',
+];
+const placeNameFilter: ExpressionSpecification = ['let', 'names', placeNames, ['!', ['any',
+  ...excludedPlaceTerms.map((term): ExpressionSpecification => ['in', term, ['var', 'names']]),
+]]];
+
+// Positron currently leaves the opposite side untagged along this line.
+const keepBoundary: ExpressionSpecification = ['!', ['all',
+  ['==', ['get', 'admin_level'], 2],
+  ['any', ...['l', 'r'].map((side): ExpressionSpecification => ['all',
+    ['==', ['get', 'adm0_' + side], 'ISR'],
+    ['match', ['coalesce', ['get', side === 'l' ? 'adm0_r' : 'adm0_l'], ''], ['', 'PSE'], true, false],
+  ])],
+]];
+
+function bilingualName(separator: string): ExpressionSpecification {
+  return ['let',
+    'en', ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ''],
+    'he', ['coalesce', ['get', 'name:he'], ['get', 'name_he'],
+      ''],
+    ['case',
+      ['==', ['var', 'he'], ''], ['var', 'en'],
+      ['any', ['==', ['var', 'en'], ''], ['==', ['var', 'en'], ['var', 'he']]], ['var', 'he'],
+      ['concat', ['var', 'he'], separator, ['var', 'en']],
+    ],
+  ];
+}
+
 function applyLobaPalette(layer: BaseLayer): BaseLayer {
   if (layer.type === 'background') {
     return { ...layer, paint: { ...layer.paint, 'background-color': colors.mapBg } };
@@ -135,11 +170,27 @@ function applyLobaPalette(layer: BaseLayer): BaseLayer {
     return { ...layer, paint: { ...layer.paint, 'line-color': lineColor } };
   }
   if (layer.type === 'line') {
+    if (layer['source-layer'] === 'boundary') {
+      layer = { ...layer, filter: ['all', (layer.filter as ExpressionSpecification | undefined) ?? true, keepBoundary] };
+    }
     return { ...layer, paint: { ...layer.paint, 'line-color': colors.mapLine } };
   }
   if (layer.type === 'symbol') {
     const id = layer.id.toLowerCase();
     const isMajorLabel = /place|city|town|village|country/.test(id);
+    const field = layer.layout?.['text-field'];
+    if (field && JSON.stringify(field).includes('"name')) {
+      layer = { ...layer, layout: { ...layer.layout, 'text-field': bilingualName(isMajorLabel ? '\n' : ' ') } };
+    }
+    if (layer['source-layer'] === 'place') {
+      layer = {
+        ...layer,
+        filter: ['all', (layer.filter as ExpressionSpecification | undefined) ?? true,
+          ...(id.startsWith('label_country_') ? [['!=', ['get', 'iso_a2'], 'PS'] as ExpressionSpecification] : []),
+          placeNameFilter,
+        ],
+      };
+    }
     return {
       ...layer,
       paint: {
