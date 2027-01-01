@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { atlas, colors, spacing } from '@/theme';
+import { spacing, themedStyles } from '@/theme';
 import { BackButton } from './back-button';
 
 export type ScreenVariant = 'page' | 'floating';
@@ -21,6 +21,7 @@ export function Screen({
   header,
   footer,
   contentStyle,
+  mapBehind = false,
 }: {
   children: ReactNode;
   variant?: ScreenVariant;
@@ -34,7 +35,9 @@ export function Screen({
   header?: ReactNode;
   footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  mapBehind?: boolean;
 }) {
+  const styles = useStyles();
   const { top, bottom } = useSafeAreaInsets();
   const floating = variant === 'floating';
   const bodyPaddingTop = top + spacing.md;
@@ -56,7 +59,7 @@ export function Screen({
   );
 
   return (
-    <View style={[styles.viewport, dark && styles.dark]}>
+    <View pointerEvents={mapBehind ? 'box-none' : 'auto'} style={[styles.viewport, dark && styles.dark, mapBehind && styles.transparent]}>
       {scroll ? (
         <ScrollView
           style={styles.flex}
@@ -69,7 +72,7 @@ export function Screen({
           {inner}
         </ScrollView>
       ) : (
-        <View style={[styles.flex, styles.content, { paddingTop: bodyPaddingTop, paddingBottom: bottom + spacing.md }, contentStyle]}>
+        <View pointerEvents={mapBehind ? 'box-none' : 'auto'} style={[styles.flex, styles.content, { paddingTop: bodyPaddingTop, paddingBottom: bottom + spacing.md }, contentStyle]}>
           {inner}
         </View>
       )}
@@ -79,7 +82,7 @@ export function Screen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ atlas, colors }) => StyleSheet.create({
   viewport: { width: '100%', maxWidth: 490,
     flex: 1,
     alignSelf: 'center',
@@ -88,6 +91,7 @@ const styles = StyleSheet.create({
   dark: {
     backgroundColor: colors.darkElevated,
   },
+  transparent: { backgroundColor: 'transparent' },
   flex: {
     flex: 1,
     minHeight: 0,
@@ -124,4 +128,4 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: atlas.rule,
   },
-});
+}));

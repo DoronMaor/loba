@@ -35,7 +35,11 @@ type Tracker struct {
 	vehicles    map[string]VehicleObservation
 	maxAge      time.Duration
 	maxSpeedMPS float64
+	maxVehicles int
+	maxSkew     time.Duration
 }
+
+const defaultMaxVehicles = 20000
 
 func NewTracker(maxAge time.Duration) *Tracker {
 	if maxAge <= 0 {
@@ -45,12 +49,18 @@ func NewTracker(maxAge time.Duration) *Tracker {
 		vehicles:    make(map[string]VehicleObservation),
 		maxAge:      maxAge,
 		maxSpeedMPS: 45.0, // ~162 km/h upper bound for Israeli rail/bus plausibility
+		maxVehicles: defaultMaxVehicles,
+		maxSkew:     2 * time.Minute,
 	}
 }
 
-// Ingest validates ordering and physical plausibility before updating the snapshot.
+// Ingest validates ordering, clock skew, and physical plausibility before updating the snapshot.
 func (t *Tracker) Ingest(obs VehicleObservation) bool {
 	if obs.VehicleID == "" || math.IsNaN(obs.Lat) || math.IsNaN(obs.Lon) || obs.Lat < -90 || obs.Lat > 90 || obs.Lon < -180 || obs.Lon > 180 {
+		return false
+	}
+	now := time.Now().UTC()
+	if obs.ObservedAt.IsZero() || obs.ObservedAt.After(now.Add(t.maxSkew)) {
 		return false
 	}
 
@@ -68,6 +78,16 @@ func (t *Tracker) Ingest(obs VehicleObservation) bool {
 			if dist/dt > t.maxSpeedMPS {
 				return false
 			}
+		}
+	} else if len(t.vehicles) >= t.maxVehicles {
+		cutoff := now.Add(-2 * t.maxAge)
+		for id, v := range t.vehicles {
+			if v.ObservedAt.Before(cutoff) {
+				delete(t.vehicles, id)
+			}
+		}
+		if len(t.vehicles) >= t.maxVehicles {
+			return false
 		}
 	}
 

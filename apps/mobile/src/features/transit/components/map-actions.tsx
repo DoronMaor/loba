@@ -9,11 +9,13 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { AppText as Text } from '@/components/ui/app-text';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
-import { buttons, colors, radii, typography } from '@/theme/index';
+import { radii, useTheme, themedStyles } from '@/theme/index';
 
 type Action = { onPress: () => void; style?: StyleProp<ViewStyle> };
 
 export function FavoriteMapButton({ kind, favorite, onPress, style }: Action & { kind: 'line' | 'stop'; favorite: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const reducedMotion = useReducedMotion();
   const previous = useRef(favorite);
   const scale = useSharedValue(1);
@@ -43,14 +45,15 @@ export function FavoriteMapButton({ kind, favorite, onPress, style }: Action & {
 }
 
 export function ExpandMapButton({ expanded, onPress, style }: Action & { expanded: boolean }) {
+  const styles = useStyles();
   return <FeedbackPressable accessibilityRole="button" accessibilityLabel={expanded ? t('Collapse map','הקטנת המפה') : t('Expand map','הגדלת המפה')}
     accessibilityState={{ expanded }} onPress={onPress} style={[styles.expandButton, style]}>
     <Text style={styles.label}>{expanded ? t('Collapse','הקטנה') : t('Expand map','הגדלת המפה')}</Text>
   </FeedbackPressable>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ buttons, colors, typography }) => StyleSheet.create({
   favoriteButton: { ...buttons.iconCircle, width: 48, height: 48, borderRadius: radii.pill, backgroundColor: colors.glassSurface, borderWidth: 1, borderColor: colors.glassBorder },
   expandButton: { ...buttons.secondary, backgroundColor: colors.glassSurface, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: radii.pill },
   label: { ...typography.body, fontSize: typeSize.description },
-});
+}));

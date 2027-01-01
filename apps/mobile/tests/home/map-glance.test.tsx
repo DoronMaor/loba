@@ -5,6 +5,19 @@ import type {HomeStopPreview} from '@/features/home/api/home-transit';
 import {OpenFreeMapStatus} from '@/features/home/components/open-free-map-status';
 jest.mock('react-native-reanimated',()=>require('../helpers/motion-mock'));
 
+test.each([
+  'Central Railway Station / University Campus and Convention Center North Entrance',
+  'תחנת הרכבת המרכזית / הכניסה הצפונית לקמפוס האוניברסיטה ולמרכז הכנסים',
+])('station preview lets the full name wrap: %s', async (name) => {
+  const stop: HomeStopPreview = {
+    id: 's', name, mode: 'train', number: '7', source: 'scheduled', departures: [],
+  };
+  await render(<StopPreview stop={stop} onOpen={jest.fn()} onDismiss={jest.fn()} />);
+  const title = screen.getByRole('header', { name });
+  expect(title).toBeVisible();
+  expect(title.props.numberOfLines).toBeUndefined();
+});
+
 test('the station header stays available while the departure board loads', async () => {
   const stop: HomeStopPreview = {
     id: 's', name: 'Central', mode: 'train', number: '7', source: 'scheduled',

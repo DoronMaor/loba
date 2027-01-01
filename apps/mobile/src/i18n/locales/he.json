@@ -1,6 +1,11 @@
 {
   "language": "שפה",
   "saveFailed": "שמירת השפה נכשלה. נסו שוב.",
+  "appearance": "מראה",
+  "appearanceSystem": "מערכת",
+  "appearanceLight": "בהיר",
+  "appearanceDark": "כהה",
+  "appearanceSaveFailed": "שמירת המראה נכשלה. נסו שוב.",
   "profile": "פרופיל",
   "newRide": "נסיעה חדשה",
   "search": "חיפוש",

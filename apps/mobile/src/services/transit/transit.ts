@@ -1,9 +1,10 @@
+import { lineLabels } from './passenger-label';
 import {createStationCatalog} from './station-catalog-cache';
 import {stationCacheStorage} from './station-cache-storage';
 import { createCatalogIndex } from './catalog-index';
-import { modeSearchTerms, transportColors, type TransportMode } from '@/services/transit/transport-mode';
+import { mapBackendMode, modeSearchTerms, transportColors, type TransportMode } from '@/services/transit/transport-mode';
 import { colors } from '@/theme/index';
-import { backendClient, type BackendLine, type BackendStop } from '../api/backend-client';
+import { backendClient, type BackendStop } from '../api/backend-client';
 import { mockApi } from '../demo/mock-api';
 
 const schedule = [
@@ -175,12 +176,6 @@ function sampleMarkers() {
       ...homeRailStops.map(({ id, name, coordinates, mode }) => ({ id, name, coordinates, stationMode: mode })),
     ];
   }
-function mapBackendMode(mode: BackendLine['mode']): TransportMode {
-  if (mode === 'rail') return 'train';
-  if (mode === 'light_rail') return 'lightRail';
-  return 'bus';
-}
-
 export function mapBackendStop(stop: BackendStop): Stop {
   return {
     gtfs: true,
@@ -208,9 +203,9 @@ export const stationCatalog = createStationCatalog('mot-israel-gtfs-v3', station
     if (!id || seenLines.has(id)) return [];
     seenLines.add(id);
     const mode = mapBackendMode(l.mode);
-    const parts = (l.longName || '').split(/<->|-/).map((p) => p.trim()).filter(Boolean);
-    const from = parts[0] || l.shortName || id;
-    const to = parts[parts.length - 1] || from;
+    const labels = lineLabels(l);
+    const from = labels.origin || l.shortName || id;
+    const to = labels.title;
     return [{
       id,
       from,

@@ -69,6 +69,8 @@ paths:
                         lat: { type: number }
                         lon: { type: number }
                         parentStation: { type: string }
+                        city: { type: string, description: Published stop locality when known in search results. }
+                        distanceMeters: { type: number, minimum: 0, description: Straight-line station distance for location-ranked searches. }
                         mode: { type: string, enum: [bus, rail, light_rail] }
                   clusters:
                     type: array
@@ -91,7 +93,7 @@ paths:
       parameters:
         - name: q
           in: query
-          description: Literal case-insensitive name fragment or exact public stop code or GTFS ID. Maximum 256 UTF-8 bytes. Required when mode is omitted.
+          description: Literal case-insensitive name or city fragment or exact public stop code or GTFS ID. Maximum 256 UTF-8 bytes. Required when mode is omitted.
           schema: { type: string, maxLength: 256 }
         - name: mode
           in: query
@@ -117,6 +119,24 @@ paths:
           description: Stop search failed
         '503':
           description: Transit store is unavailable
+    post:
+      operationId: searchNearbyStops
+      summary: Rank matching stops by proximity within each text match tier before limiting results
+      parameters:
+        - $ref: '#/paths/~1stops~1search/get/parameters/0'
+        - $ref: '#/paths/~1stops~1search/get/parameters/1'
+        - $ref: '#/paths/~1stops~1search/get/parameters/2'
+      requestBody:
+        $ref: '#/components/requestBodies/SearchLocation'
+      responses:
+        '200':
+          $ref: '#/paths/~1stops~1search/get/responses/200'
+        '400':
+          $ref: '#/paths/~1stops~1search/get/responses/400'
+        '500':
+          $ref: '#/paths/~1stops~1search/get/responses/500'
+        '503':
+          $ref: '#/paths/~1stops~1search/get/responses/503'
   /lines:
     get:
       summary: List or search active GTFS lines
@@ -124,7 +144,7 @@ paths:
       parameters:
         - name: q
           in: query
-          description: Literal case-insensitive route name or number fragment, or exact GTFS route ID. Maximum 256 UTF-8 bytes.
+          description: Digits with an optional Hebrew or English letter suffix match displayed line number prefixes only. Other terms match origin, destination, terminal, city, literal name fragments or exact GTFS route IDs. Name matching ignores case. Exact short names rank first, then prefixes. Use GET /lines/{id} for numeric IDs. Maximum 256 UTF-8 bytes.
           schema: { type: string, maxLength: 256 }
         - name: limit
           in: query
@@ -146,14 +166,38 @@ paths:
                       properties:
                         id: { type: string }
                         shortName: { type: string }
-                        longName: { type: string }
+                        longName: { type: string, description: Original GTFS route name. }
+                        directionId: { type: integer, enum: [0, 1] }
+                        originName: { type: string }
+                        originCity: { type: string }
+                        terminalName: { type: string }
+                        destinationName: { type: string }
+                        destinationCity: { type: string }
+                        nearestStopName: { type: string, description: Closest boarding stop for location-ranked searches only. }
                         agencyId: { type: string }
+                        agencyName: { type: string }
+                        distanceMeters: { type: number, minimum: 0, description: Straight-line distance to closest boarding stop for location-ranked searches. }
                         routeType: { type: integer }
                         mode: { type: string, enum: [bus, rail, light_rail, other] }
         '400':
           description: Invalid query
         '500':
           description: Line search failed
+    post:
+      operationId: searchNearbyLines
+      summary: Rank matching lines by proximity within each text match tier before limiting results
+      parameters:
+        - $ref: '#/paths/~1lines/get/parameters/0'
+        - $ref: '#/paths/~1lines/get/parameters/1'
+      requestBody:
+        $ref: '#/components/requestBodies/SearchLocation'
+      responses:
+        '200':
+          $ref: '#/paths/~1lines/get/responses/200'
+        '400':
+          $ref: '#/paths/~1lines/get/responses/400'
+        '500':
+          $ref: '#/paths/~1lines/get/responses/500'
   /lines/{id}/stops:
     get:
       summary: Return an ordered GTFS stop sequence for one published trip per direction
@@ -189,7 +233,22 @@ paths:
                             maxItems: 2
                             items: { type: number }
                         stops:
-                          $ref: '#/paths/~1stops/get/responses/200/content/application~1json/schema/properties/stops'
+                          type: array
+                          items:
+                            allOf:
+                              - $ref: '#/paths/~1stops/get/responses/200/content/application~1json/schema/properties/stops/items'
+                              - type: object
+                                properties:
+                                  stopSequence:
+                                    type: integer
+                                    minimum: 0
+                                    description: GTFS stop_sequence of this occurrence on the displayed trip.
+                                  noPickup:
+                                    type: boolean
+                                    description: Boarding is prohibited at this occurrence, including an ordinary rail terminus.
+                                  restriction:
+                                    description: Passenger-facing access rule. Ordinary train and light rail terminal flags are omitted.
+                                    enum: [pickup_only, dropoff_only, no_service]
         '500':
           description: Line stops query failed
         '503':
@@ -236,11 +295,12 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [tripId, stopId, stopSequence, routeId, line, destination, mode, departureAt, pickupType]
+                      required: [tripId, stopId, stopSequence, routeId, directionId, line, destination, mode, departureAt, pickupType]
                       properties:
                         tripId: { type: string }
                         stopId: { type: string }
                         stopSequence: { type: integer }
+                        directionId: { enum: [0, 1] }
                         routeId: { type: string }
                         line: { type: string }
                         destination: { type: string }
@@ -283,6 +343,10 @@ paths:
       responses:
         '200':
           description: Route details from the active dataset
+          content:
+            application/json:
+              schema:
+                $ref: '#/paths/~1lines/get/responses/200/content/application~1json/schema/properties/lines/items'
         '404':
           description: Route absent from the active dataset
         '503':
@@ -312,6 +376,21 @@ paths:
           description: Invalid search query
         '503':
           description: Place search is unavailable
+    post:
+      operationId: searchNearbyPlaces
+      summary: Rank matching places by proximity within each text match tier before limiting results
+      parameters:
+        - $ref: '#/paths/~1places~1search/get/parameters/0'
+        - $ref: '#/paths/~1places~1search/get/parameters/1'
+      requestBody:
+        $ref: '#/components/requestBodies/SearchLocation'
+      responses:
+        '200':
+          $ref: '#/paths/~1places~1search/get/responses/200'
+        '400':
+          $ref: '#/paths/~1places~1search/get/responses/400'
+        '503':
+          $ref: '#/paths/~1places~1search/get/responses/503'
   /routes/plan:
     post:
       summary: Plan and rank transit itineraries with stable itinerary IDs
@@ -340,6 +419,14 @@ paths:
       responses:
         '200':
           description: Ranked itineraries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itineraries:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlannedItinerary' }
         '400':
           description: Invalid request or coordinates
         '503':
@@ -357,6 +444,9 @@ paths:
       responses:
         '200':
           description: Stored itinerary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlannedItinerary' }
         '404':
           description: Itinerary not found or expired
         '503':
@@ -375,6 +465,71 @@ paths:
           description: Vehicle observations labeled with source and freshness
         '400':
           description: Invalid bbox
+  /alerts:
+    get:
+      summary: Active service alerts resolved against the current schedule
+      operationId: listServiceAlerts
+      responses:
+        '200':
+          description: Resolved service alerts or an unavailable result when no matching feed snapshot exists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, alerts]
+                properties:
+                  status:
+                    type: string
+                    enum: [available, unavailable]
+                  source:
+                    type: string
+                    enum: [live, simulated]
+                  checkedAt:
+                    type: string
+                    format: date-time
+                  alerts:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, scope]
+                      properties:
+                        id:
+                          type: string
+                        scope:
+                          type: string
+                          enum: [resolved, broad, unresolved]
+                        tripIds:
+                          type: array
+                          items: {type: string}
+                        stopIds:
+                          type: array
+                          items: {type: string}
+                        selectors:
+                          type: array
+                          items: {type: object}
+                        periods:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              start: {type: string, format: date-time}
+                              end: {type: string, format: date-time}
+                        title:
+                          type: array
+                          items:
+                            type: object
+                            required: [text]
+                            properties:
+                              language: {type: string}
+                              text: {type: string}
+                        description:
+                          type: array
+                          items:
+                            type: object
+                            required: [text]
+                            properties:
+                              language: {type: string}
+                              text: {type: string}
   /health:
     get:
       summary: Liveness probe
@@ -451,7 +606,40 @@ paths:
                     type: string
                     format: date-time
 components:
+  requestBodies:
+    SearchLocation:
+      required: true
+      description: Approximate foreground coordinates. Responses use Cache-Control no-store.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [lat, lon]
+            properties:
+              lat: { type: number, minimum: -90, maximum: 90 }
+              lon: { type: number, minimum: -180, maximum: 180 }
   schemas:
+    PlannedItinerary:
+      type: object
+      properties:
+        id: { type: string }
+        legs:
+          type: array
+          items:
+            type: object
+            properties:
+              mode: { type: string }
+              routeId:
+                type: string
+                minLength: 1
+                description: Opaque GTFS route ID for /lines/{id} and /lines/{id}/stops. Omitted for unlinked legs.
+              headsign:
+                type: string
+                description: Passenger-facing service destination, independent of the rider's exit stop.
+              routeShortName:
+                type: string
+                description: Display label only. Multiple routes can share this label.
     ReadinessResponse:
       type: object
       required: [status, dependencies]

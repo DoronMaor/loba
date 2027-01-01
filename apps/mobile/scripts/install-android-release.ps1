@@ -54,8 +54,10 @@ if (-not $BuildOnly) {
 }
 
 $previousApiUrl = $env:EXPO_PUBLIC_LOBA_API_URL
+$previousApiToken = $env:EXPO_PUBLIC_LOBA_API_TOKEN
 $previousJavaHome = $env:JAVA_HOME
 $env:EXPO_PUBLIC_LOBA_API_URL = $uri.AbsoluteUri.TrimEnd('/')
+$env:EXPO_PUBLIC_LOBA_API_TOKEN = $null
 $studioJava = Join-Path $env:ProgramFiles 'Android\Android Studio\jbr'
 if (-not $env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $studioJava 'bin\java.exe'))) {
     $env:JAVA_HOME = $studioJava
@@ -85,5 +87,6 @@ try {
 } finally {
     Pop-Location
     $env:EXPO_PUBLIC_LOBA_API_URL = $previousApiUrl
+    $env:EXPO_PUBLIC_LOBA_API_TOKEN = $previousApiToken
     $env:JAVA_HOME = $previousJavaHome
 }

@@ -198,3 +198,21 @@ func TestDirectLookupAndPlaceSearchValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchLocation(t *testing.T) {
+	router := NewRouter(Dependencies{})
+	for _, path := range []string{"/lines?q=6", "/stops/search?mode=rail", "/places/search?q=park"} {
+		for _, body := range []string{"{}", `{"lat":32}`, `{"lon":35,"lat":91}`, `{"lon":181,"lat":0}`, `{"lat":0,"lon":0}{}`, `{"lat":0,"lon":0,"extra":1}`} {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1"+path, bytes.NewBufferString(body)))
+			if rec.Code != http.StatusBadRequest || rec.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("%s expected private validation error, got %d", path, rec.Code)
+			}
+		}
+	}
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/lines?q=6", bytes.NewBufferString(`{"lat":0,"lon":0}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("valid location rejected with %d", rec.Code)
+	}
+}

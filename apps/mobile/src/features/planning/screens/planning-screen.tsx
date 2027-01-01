@@ -1,11 +1,14 @@
+import { CloseButton } from '@/components/ui/close-button';
+import * as gps from 'expo-location';
+import { useSearchLocation } from '../../home/hooks/search-location';
 import { OpenFreeMap } from '../../home/components/open-free-map';
 import { israelCenter } from '../../home/lib/initial-camera';
-import { retainPin, validPoint, type Point } from '@/lib/geo/map-pins';
+import { makePin, restorePin, retainPin, validPoint, type Point } from '@/lib/geo/map-pins';
 import { useInputTypeface } from '@/components/ui/app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { type SavedPlaces, type SavedPlaceSlot } from '@/services/places/saved-place-store';
-import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
-import { atlas, buttons, colors, radii, spacing, typography } from '@/theme/index';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { radii, spacing, useTheme, themedStyles } from '@/theme/index';
 import { AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { TimeForm } from '../components/trip-time-picker';
 import { fieldLabel, savedLabel, scheduleLabel } from '../lib/planning-labels';
@@ -16,7 +19,7 @@ import { BackButton } from '@/components/ui/back-button';
 import { SheetInput } from '../lib/planning-sheet-controls';
 import { savedPlacesQuery } from '@/services/places/saved-places-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { confirmSelection } from '@/components/ui/selection-feedback';
+import { confirmSelection, playHaptic } from '@/components/ui/selection-feedback';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { AccessibilityInfo, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -33,7 +36,6 @@ import { useDeviceLocation, useLocationStatus } from '../../home/hooks/use-devic
 import { rememberFix } from '../lib/planning-location-handoff';
 import { Icon } from '@/components/icons/icon';
 import { BrandBadge } from '@/components/brand/wordmark';
-import { PrivateRideControl } from '../components/private-ride-control';
 import { PlanningButton, PlanningTop, PlanningViewport, SavedPlaceShortcuts } from '../components/planning-ui';
 
 type Place = Awaited<ReturnType<typeof placesClient.searchPlaces>>[number];
@@ -45,17 +47,43 @@ type Endpoint = { manual?: Place; shortcut?: { slot: SavedPlaceSlot; place: Plac
 type Mode = 'form' | 'search' | 'map' | 'time';
 type Filter = 'All' | 'Places' | 'Addresses' | 'Stations';
 
+const locationMaxAgeMs = 30_000;
+const locationMaxAccuracyM = 75;
+const locationTimeoutMs = 10_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Location request timed out')), ms);
+    promise.then(
+      value => { clearTimeout(timer); resolve(value); },
+      error => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+function usableFix(fix: gps.LocationObject | null | undefined): Point | undefined {
+  if (!fix?.coords) return;
+  const age = Date.now() - fix.timestamp;
+  const fresh = !Number.isFinite(fix.timestamp) || (age >= 0 && age <= locationMaxAgeMs);
+  const accurate = fix.coords.accuracy == null || (fix.coords.accuracy >= 0 && fix.coords.accuracy <= locationMaxAccuracyM);
+  const point: Point = [fix.coords.longitude, fix.coords.latitude];
+  return fresh && accurate && validPoint(point) ? point : undefined;
+}
+
 const filters: Filter[] = ['All', 'Places', 'Addresses', 'Stations'];
 
 
-export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onExpandedChange, backActionRef, onClose }: {
-  picker?: { field: 'origin' | 'destination'; selectedId?: string; otherEndpoint?: EndpointIdentity; onChoose: (place: Place) => void; onBack: () => void };
-  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onExpandedChange?: (expanded: boolean) => void; backActionRef?: Ref<() => boolean>; onClose?: () => void } = {}) {
+export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, nativeSheet = false, onExpandedChange, onTimeHeightChange, backActionRef, onClose }: {
+  picker?: { field: 'origin' | 'destination'; savedSlot?: SavedPlaceSlot; selectedId?: string; otherEndpoint?: EndpointIdentity; onChoose: (place: Place) => void; onBack: () => void };
+  sheetVisible?: boolean; inSheet?: boolean; nativeSheet?: boolean; onExpandedChange?: (expanded: boolean) => void;
+  onTimeHeightChange?: (height: number | undefined) => void; backActionRef?: Ref<() => boolean>; onClose?: () => void } = {}) {
+  const { colors, atlas } = useTheme();
+  const styles = useStyles();
   const { top, bottom } = useSafeAreaInsets();
   const [schedule,setSchedule] = useState<TripTime>();
   const [mode, setMode] = useState<Mode>(picker ? 'search' : 'form');
   const [setup, setSetup] = useState<{ slot: SavedPlaceSlot; fromForm: boolean }>();
-  const setupSlot = setup?.slot;
+  const setupSlot = picker?.savedSlot ?? setup?.slot;
   const [sessionOnly, setSessionOnly] = useState<Place>();
   const heading = useRef<React.ComponentRef<typeof View>>(null);
   const requestedHeadingFocus = useRef(false);
@@ -71,11 +99,20 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   const lastSubmitAt = useRef(0);
   const [openFailed, setOpenFailed] = useState(false);
   const saveToken = useRef(0);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState(false);
+  function cancelLocation() {
+    if (locating) saveToken.current += 1;
+    setLocating(false);
+    setLocationError(false);
+  }
   const lastSaveTap = useRef<{ slot: SavedPlaceSlot; id: string; at: number } | undefined>(undefined);
   useEffect(() => () => { saveToken.current += 1; }, []);
   const [saveFailed, setSaveFailed] = useState(false);
   const stepBack = useCallback(() => {
     if (mode === 'form') return false;
+    setLocating(false);
+    setLocationError(false);
     saveToken.current += 1;
     setSaveFailed(false);
     Keyboard.dismiss();
@@ -143,9 +180,6 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   }, [mode, mapPoint, attempt]);
   const settled = addressLookup?.point === mapPoint ? addressLookup : undefined;
   const [filter, setFilter] = useState<Filter>('All');
-  const [pickup, setPickup] = useState(false);
-  const [dropoff, setDropoff] = useState(false);
-  const [minutes, setMinutes] = useState(15);
   const reducedMotion = useReducedMotion();
   const swapTurns = useRef(0);
   const swapRotation = useSharedValue(0);
@@ -154,18 +188,30 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   }));
   const morph = useMorph();
 
+  const usesCurrentLocation = picker
+    ? picker.selectedId === currentLocation.id || picker.otherEndpoint?.id === currentLocation.id
+    : origin.id === currentLocation.id || destination?.id === currentLocation.id;
+  const near = useSearchLocation(usesCurrentLocation && sheetVisible && mode === 'search');
+  const term = query.trim();
+  const [settledTerm, setSettledTerm] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledTerm(term), 250);
+    return () => clearTimeout(timer);
+  }, [term]);
   const searchResults = useQuery({
-    queryKey: ['planning-places', query.trim()],
-    queryFn: () => placesClient.searchPlaces(query.trim()),
-    enabled: mode === 'search',
+    queryKey: ['planning-places', term, near?.key],
+    queryFn: ({signal}) => placesClient.searchPlaces(term, near, signal),
+    ...(near && {gcTime: 120_000, staleTime: 120_000, meta: {searchRevision: near.key}}),
+    enabled: sheetVisible && mode === 'search' && (!term || term === settledTerm),
   });
   const places = searchResults.data ?? [];
   const loading = searchResults.isPending;
   const error = searchResults.isError;
 
   useLayoutEffect(() => {
-    onExpandedChange?.(mode !== 'form');
-  }, [mode, onExpandedChange]);
+    if (mode !== 'time') onTimeHeightChange?.(undefined);
+    onExpandedChange?.(mode !== 'form' && mode !== 'time');
+  }, [mode, onExpandedChange, onTimeHeightChange]);
 
   function search(nextField: typeof field) {
     saveToken.current += 1;
@@ -179,6 +225,7 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   function choose(place: Place, target = field, slot?: SavedPlaceSlot) {
     const resolved = resolveIdentity(place);
     if (picker && samePlace(resolved, picker.otherEndpoint)) {
+      playHaptic('error');
       setConflictingChoice(true);
       Keyboard.dismiss();
       return;
@@ -277,9 +324,77 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   const fieldName=fieldLabel(field);
   const setupLabel = setupSlot ? savedLabel(setupSlot) : undefined;
   const hasQuery = Boolean(query.trim());
-  const selectedId = picker ? picker.selectedId : from ? origin.id : destination?.id;
+  const selectedId = picker?.savedSlot ? saved?.[picker.savedSlot]?.id
+    : picker ? picker.selectedId : from ? origin.id : destination?.id;
+
+  async function saveCurrentLocation() {
+    if (!setupSlot || locating) return;
+    const slot = setupSlot;
+    Keyboard.dismiss();
+    const token = ++saveToken.current;
+    setLocating(true);
+    setLocationError(false);
+    setSaveFailed(false);
+    setSessionOnly(undefined);
+    try {
+      let permission = typeof gps.getForegroundPermissionsAsync === 'function'
+        ? await gps.getForegroundPermissionsAsync()
+        : undefined;
+      if (token !== saveToken.current) return;
+      if (!permission || (!permission.granted && permission.canAskAgain !== false)) {
+        permission = await gps.requestForegroundPermissionsAsync();
+        if (token !== saveToken.current) return;
+      }
+      if (!permission.granted || permission.android?.accuracy === 'coarse' || permission.ios?.accuracy === 'reduced') {
+        setLocationError(true);
+        return;
+      }
+      let point: Point | undefined = deviceFix && locationStatus !== 'approximate' && validPoint(deviceFix)
+        ? deviceFix
+        : undefined;
+      if (!point && typeof gps.getLastKnownPositionAsync === 'function') {
+        const cached = await gps.getLastKnownPositionAsync({
+          maxAge: locationMaxAgeMs,
+          requiredAccuracy: locationMaxAccuracyM,
+        }).catch(() => null);
+        if (token !== saveToken.current) return;
+        point = usableFix(cached);
+      }
+      if (!point) {
+        const accuracy = gps.Accuracy.Balanced ?? gps.Accuracy.High;
+        const { coords } = await withTimeout(
+          gps.getCurrentPositionAsync({ accuracy, mayShowUserSettingsDialog: false }),
+          locationTimeoutMs,
+        );
+        if (token !== saveToken.current) return;
+        const candidate: Point = [coords.longitude, coords.latitude];
+        if (!validPoint(candidate)) { setLocationError(true); return; }
+        point = candidate;
+      }
+      const pin = makePin(point, t('Saved location', 'מיקום שמור'));
+      if (!pin) { setLocationError(true); return; }
+      setLocating(false);
+      await chooseResult(pin);
+      // Enrich the saved pin label in the background without blocking the save.
+      void placesClient.resolveMapPoint(point).then(resolved => {
+        if (!resolved?.name.trim() || resolved.name === pin.name) return;
+        const current = client.getQueryData<SavedPlaces>(savedPlacesQuery.queryKey)?.[slot];
+        if (current?.id !== pin.id) return;
+        const updated = restorePin(pin.id, point, resolved.name);
+        if (!updated) return;
+        client.setQueryData<SavedPlaces>(savedPlacesQuery.queryKey, previous =>
+          previous?.[slot]?.id === pin.id ? { ...previous, [slot]: updated } : previous);
+        void placesClient.setSavedPlace(slot, updated.id).catch(() => {});
+      }).catch(() => {});
+    } catch {
+      if (token === saveToken.current) setLocationError(true);
+    } finally {
+      if (token === saveToken.current) setLocating(false);
+    }
+  }
 
   function openMap() {
+    cancelLocation();
     setConflictingChoice(false);
     Keyboard.dismiss();
     setMapPoint(undefined);
@@ -290,8 +405,20 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   }
 
   if (mode==='time') return <PlanningViewport neutral>
-    <View style={[styles.pickerTop,{paddingTop:nativeSheet ? 0 : top}]}><BackButton floating={false} onPress={stepBack}/></View>
-    <TimeForm inPlanner schedule={schedule} stage={setSchedule} dismiss={()=>setMode('form')}/>
+    <ScrollView
+      testID="new-ride-time-content"
+      nestedScrollEnabled
+      alwaysBounceVertical={false}
+      onContentSizeChange={(_, height) => { if (height > 0) onTimeHeightChange?.(height); }}
+    >
+      <View style={[styles.pickerTop, { paddingTop: nativeSheet ? 0 : top }]}>
+        <BackButton floating={false} onPress={stepBack} />
+        <View style={styles.headingWrap}>
+          <AtlasHeading title={t('Trip time', 'זמן הנסיעה')} />
+        </View>
+      </View>
+      <TimeForm inPlanner schedule={schedule} stage={setSchedule} dismiss={()=>setMode('form')}/>
+    </ScrollView>
   </PlanningViewport>;
   return (
     <PlanningViewport neutral={mode !== 'form' || inSheet}>
@@ -306,7 +433,7 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
                 {setupLabel ? t(`Set ${setupLabel}`, `הגדרת ${setupLabel}`) : from ? t('Starting point','נקודת מוצא') : t('Destination','יעד')}
               </Text>
             ) : (
-              <AtlasHeading compact eyebrow={from ? t('Field notes / From','אטלס / מוצא') : t('Field notes / To','אטלס / יעד')}
+              <AtlasHeading compact eyebrow={picker?.savedSlot ? undefined : from ? t('Field notes / From','אטלס / מוצא') : t('Field notes / To','אטלס / יעד')}
                 title={setupLabel ? t(`Set ${setupLabel}`, `הגדרת ${setupLabel}`) : from ? t('Starting point','נקודת מוצא') : t('Destination','יעד')} />
             )}
           </View>
@@ -354,28 +481,26 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
               placeholderTextColor={colors.inkMuted}
               returnKeyType="search"
               value={query}
-              onChangeText={(text: string) => { setConflictingChoice(false); setQuery(text); if (!text.trim()) setFilter('All'); }}
+              onChangeText={(text: string) => { cancelLocation(); setConflictingChoice(false); setQuery(text); if (!text.trim()) setFilter('All'); }}
               style={[styles.input, inputFace]}
             />
             {query.length > 0 && (
-              <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Clear search','ניקוי החיפוש')} onPress={() => { setQuery(''); setFilter('All'); }} style={styles.clearSearch}>
-                <View style={styles.clearSearchBadge}>
-                  <Icon name="close" size={15} color={colors.inkMuted} />
-                </View>
-              </FeedbackPressable>
+              <CloseButton accessibilityLabel={t('Clear search','ניקוי החיפוש')} onPress={() => { setQuery(''); setFilter('All'); }} />
             )}
           </View>
         )}
-        <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}>
+        <ScrollView
+          key={mode}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, searchMode && styles.searchContent, { paddingBottom: Math.max(bottom + 14, 24) }]}
+        >
           {mode === 'form' ? <>
             <View style={styles.row}>
               <View ref={heading} onLayout={focusNewRideHeading} accessible accessibilityRole="header" accessibilityLabel={t('New ride','נסיעה חדשה')} style={styles.headingWrap}>
                 <AtlasHeading title={t('Where to?', 'לאן נוסעים?')} />
               </View>
               {inSheet && onClose && (
-                <FeedbackPressable accessibilityRole="button" accessibilityLabel={t('Close','סגירה')} onPress={onClose} style={styles.closeButton}>
-                  <Icon name="close" size={18} color={atlas.ink} />
-                </FeedbackPressable>
+                <CloseButton accessibilityLabel={t('Close','סגירה')} onPress={onClose} />
               )}
             </View>
             <View style={styles.endpointLedger}>
@@ -386,15 +511,15 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
                     <Text style={styles.label}>{t('FROM','מוצא')}</Text>
                     <View style={styles.originValue}>
                       {origin.id === currentLocation.id && <Icon name="locate" size={16} color={colors.accent} />}
-                      <Text style={styles.value}>{origin.id==='current-location' ? t(origin.name,'המיקום הנוכחי') : origin.name}</Text>
+                      <Text numberOfLines={1} style={styles.value}>{origin.id==='current-location' ? t(origin.name,'המיקום הנוכחי') : origin.name}</Text>
                     </View>
                   </View>
                 </FeedbackPressable>
                 <View style={styles.shortcutIndent}>
-                  <PrivateRideControl direction="to" enabled={pickup} onToggle={setPickup} timing={{ minutes, onChange: setMinutes }}>
+                  <Animated.View layout={morph.layout} style={styles.chipRow}>
                     <SavedPlaceShortcuts field="origin" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.origin.shortcut?.slot} choose={(slot) => shortcut(slot, 'origin')}
                       setup={(slot) => beginSetup(slot, 'origin')} />
-                  </PrivateRideControl>
+                  </Animated.View>
                 </View>
               </Animated.View>
               <View style={styles.swapRow}>
@@ -417,14 +542,14 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
                   <View style={styles.rail}><Icon name="pin" size={21} color={colors.accent} /></View>
                   <View style={styles.fieldBody}>
                     <Text style={styles.label}>{t('TO','יעד')}</Text>
-                    <Text style={[styles.value, !destination && styles.placeholder]}>{destination?.name ?? t('Choose destination','בחירת יעד')}</Text>
+                    <Text numberOfLines={1} style={[styles.value, !destination && styles.placeholder]}>{destination?.name ?? t('Choose destination','בחירת יעד')}</Text>
                   </View>
                 </FeedbackPressable>
                 <View style={styles.shortcutIndent}>
-                  <PrivateRideControl direction="from" enabled={dropoff} onToggle={setDropoff}>
+                  <Animated.View layout={morph.layout} style={styles.chipRow}>
                     <SavedPlaceShortcuts field="destination" iconOnly saved={saved} retry={savedError ? () => void retrySaved() : undefined} activeSlot={endpoints.destination.shortcut?.slot} choose={(slot) => shortcut(slot, 'destination')}
                       setup={(slot) => beginSetup(slot, 'destination')} />
-                  </PrivateRideControl>
+                  </Animated.View>
                 </View>
               </Animated.View>
             </View>
@@ -445,9 +570,10 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
                   const now = Date.now();
                   if (now - lastSubmitAt.current < 300) return;
                   lastSubmitAt.current = now;
+                  playHaptic('light');
                   setOpenFailed(false);
                   try {
-                  router.push({ pathname: '/plan/results', params: { ...(schedule ? {timeMode:schedule.mode,timeAt:String(schedule.at)} : {}), ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name, pickup: pickup ? String(minutes) : '', dropoff: dropoff ? '1' : '' } });
+                  router.push({ pathname: '/plan/results', params: { ...(schedule ? {timeMode:schedule.mode,timeAt:String(schedule.at)} : {}), ...(deviceFix && (origin.id === 'current-location' || destination.id === 'current-location') ? { fixKey: rememberFix(deviceFix) } : {}), destinationId: destination.id, originId: origin.id, origin: origin.id.startsWith('pin-') ? '' : origin.name } });
                   } catch { lastSubmitAt.current = 0; setOpenFailed(true); }
                 }}
               />
@@ -455,16 +581,17 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
           </> : null}
           {mode === 'search' ? <>
             {setupLabel && <Text style={styles.muted}>{t(`Choose a place to save as ${setupLabel}.`,`בחרו מקום לשמירה בתור ${setupLabel}.`)}</Text>}
-            {!hasQuery && !setupLabel && (
+            {!hasQuery && (
               <View style={styles.shortcuts}>
-                {from && (
-                  <FeedbackPressable accessibilityRole="button" onPress={() => choose(currentLocation)} style={styles.action}>
+                {(from || setupSlot) && (
+                  <FeedbackPressable accessibilityRole="button" disabled={locating} onPress={() => setupSlot ? void saveCurrentLocation() : choose(currentLocation)} style={styles.action}>
                     <Icon name="locate" size={22} color={colors.accent} />
-                    <Text style={styles.actionText}>{t('Current location','המיקום הנוכחי')}</Text>
+                    <Text style={styles.actionText}>{locating ? t('Locating…','מאתר מיקום…') : t('Current location','המיקום הנוכחי')}</Text>
                   </FeedbackPressable>
                 )}
-                <SavedPlaceShortcuts field={field} saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={picker?.selectedId} activeSlot={endpoints[field].shortcut?.slot}
-                  choose={(slot) => shortcut(slot, field)} setup={beginSetup} />
+                {locationError && <Text accessibilityRole="alert" style={styles.muted}>{t('Couldn’t get your precise location. Check permissions or choose on map.', 'לא ניתן לאתר את המיקום המדויק. בדקו הרשאות או בחרו במפה.')}</Text>}
+                {!setupSlot && <SavedPlaceShortcuts field={field} saved={saved} retry={savedError ? () => void retrySaved() : undefined} selectedId={picker?.selectedId} activeSlot={endpoints[field].shortcut?.slot}
+                  choose={(slot) => shortcut(slot, field)} setup={beginSetup} />}
               </View>
             )}
             <FeedbackPressable accessibilityRole="button" onPress={openMap} style={styles.action}>
@@ -472,13 +599,11 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
               <Text style={styles.actionText}>{t('Choose on map','בחירה במפה')}</Text>
             </FeedbackPressable>
             {hasQuery && (
-              <SelectionGroup value={filter} style={styles.filters}>
-                {filters.map((item) => (
-                  <SelectionOption key={item} optionKey={item} selected={filter === item} onPress={() => setFilter(item)} style={styles.chip}>
-                    {(color) => <Text style={[styles.muted, { color }]}>{t(item,{All:'הכול',Places:'מקומות',Addresses:'כתובות',Stations:'תחנות'}[item])}</Text>}
-                  </SelectionOption>
-                ))}
-              </SelectionGroup>
+              <SegmentedControl<Filter> role="button" size="compact" wrap value={filter} onChange={setFilter}
+                options={filters.map(item => ({
+                  value: item,
+                  label: t(item, {All:'הכול', Places:'מקומות', Addresses:'כתובות', Stations:'תחנות'}[item]),
+                }))} />
             )}
             <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.sectionTitle}>
               {loading ? t('Searching…','בחיפוש…') : error ? t('Search unavailable','החיפוש אינו זמין') : hasQuery ? t(`${matching.length} matching ${matching.length === 1 ? 'place' : 'places'}`,`תוצאות מתאימות: ${matching.length}`) : t('Suggested places','מקומות מוצעים')}
@@ -515,7 +640,7 @@ export function PlanningScreen({ picker, sheetVisible = true, inSheet = false, n
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ atlas, colors, buttons, typography }) => StyleSheet.create({
   saveNotice: { gap: 8, padding: 12 },
   noticeActions: { flexDirection: 'row', gap: 20 },
   pickerTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: atlas.gutter, gap: 8, paddingBottom: 10, backgroundColor:atlas.paper },
@@ -553,26 +678,22 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', minHeight: atlas.touch, paddingVertical: spacing.xs, paddingEnd: 48, gap: spacing.sm },
   fieldBody: { flex: 1, gap: 2, minWidth: 0 },
   shortcutIndent: { paddingStart: 28, paddingEnd: 48 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   actionsFrame: { gap: spacing.md },
   schedulePill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: atlas.soft },
   scheduleText: { ...typography.body, fontSize: typeSize.description, color: atlas.ink, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   headingWrap: { flex: 1, minWidth: 0 },
-  closeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: atlas.soft, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: typeSize.display, fontWeight: typeWeight.extrabold, color: colors.ink },
   label: { ...typography.atlasKicker, color: atlas.muted },
-  value: { ...typography.atlasFact, flexShrink: 1, color: atlas.ink },
+  value: { ...typography.atlasFact, lineHeight: 22, flexShrink: 1, color: atlas.ink },
   placeholder: { color: atlas.muted, fontWeight: typeWeight.medium },
-  input: { flex: 1, minHeight: 45, color: colors.ink, fontSize: typeSize.cardTitle },
-  searchField: { marginHorizontal: atlas.gutter, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: atlas.radius, borderWidth: 1, borderColor: atlas.rule, backgroundColor: colors.surface },
-  clearSearch: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  clearSearchBadge: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minWidth: 0, minHeight: 46, color: colors.ink, fontSize: typeSize.cardTitle },
+  searchField: { marginHorizontal: atlas.gutter, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingStart: 14, paddingEnd: 4, borderRadius: atlas.radius, borderWidth: 1, borderColor: atlas.rule, backgroundColor: colors.surface },
   muted: { fontSize: typeSize.label, color: colors.inkSubtle },
-  chip: { borderRadius: 22, paddingHorizontal: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: atlas.soft },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule },
   marker: { backgroundColor: atlas.soft, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  originValue: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  originValue: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 22 },
   resultBody: { flex: 1, gap: 3 },
   mapTarget: { position: 'absolute', top: '47%', right: 20, borderRadius: 24, backgroundColor: colors.surface, width: 48, height: 48, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
-});
+}));

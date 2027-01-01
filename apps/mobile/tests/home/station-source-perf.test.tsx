@@ -8,6 +8,44 @@ import {NativeStationSymbols} from '@/features/home/components/native-station-sy
 import {getJourneyPreview} from '@/services/journey/journey';
 import {journeyMap} from '@/features/journey/lib/ride-guidance';
 
+jest.mock('@/animations/motion-preferences', () => ({useReducedMotion: () => false}));
+
+test('new bus signs fade in at fixed zoom while existing signs keep their opacity', async () => {
+  jest.useFakeTimers();
+  const layer = jest.fn((_props: {id:string; paint?: Record<string,unknown>}) => null);
+  const library = {GeoJSONSource:View, Images:()=>null, Layer:layer} as unknown as typeof import('@maplibre/maplibre-react-native');
+  const partition = createStationPartition();
+  const signs = (ids: number[]) => <NativeStationSymbols grouped library={library}
+    data={partition(ids.map(id => ({...station(id), stationMode:'bus'}))).data}/>;
+  function opacity(stationId:string, zoom = 15) {
+    const paint = layer.mock.calls.filter(([props]) => props.id === 'loba-station-signs').at(-1)?.[0].paint;
+    const expression = createPropertyExpression(paint?.['icon-opacity'], 'icon-opacity', latest.paint_symbol['icon-opacity']);
+    if (expression.result !== 'success') throw new Error(JSON.stringify(expression.value));
+    return expression.value.evaluate({zoom}, {type:1, properties:{stationId, sprite:'loba-sign-bus'}});
+  }
+  try {
+    const view = await render(signs([1]));
+    await act(() => jest.advanceTimersByTime(180));
+    await view.rerender(signs([1,2]));
+    expect(opacity('2')).toBe(0);
+    await act(() => jest.advanceTimersByTime(90));
+    expect(opacity('1')).toBe(1);
+    expect(opacity('2')).toBeCloseTo(0.5);
+    expect(opacity('2', 14.375)).toBeCloseTo(0.25);
+    await act(() => jest.advanceTimersByTime(90));
+    expect(opacity('2', 14.25)).toBe(0);
+    expect(opacity('2', 14.5)).toBe(1);
+    await view.rerender(signs([]));
+    await view.rerender(signs([2,3]));
+    expect(opacity('2')).toBe(1);
+    expect(opacity('2', 14.375)).toBeCloseTo(0.5);
+    expect(opacity('3')).toBe(0);
+    await view.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 const station = (index:number):MapStop => ({id:String(index),name:'Station '+index,stationMode:'train',coordinates:[34.8+index/100000,32]});
 const vehicle = (x:number):MapStop => ({id:'vehicle', name:'Sample vehicle',busLine:'51',coordinates:[x,32]});
 

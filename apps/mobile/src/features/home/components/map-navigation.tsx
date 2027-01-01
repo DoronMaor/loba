@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { Icon } from '@/components/icons/icon';
 import { playHaptic } from '@/components/ui/selection-feedback';
-import { colors } from '@/theme/index';
+import { useTheme, themedStyles } from '@/theme/index';
 
 type Destination = 'profile' | 'search';
 
@@ -135,6 +135,7 @@ export function useNavigationWidths() {
 export function NavigationHighlight({active, sideWidth, primaryWidth}: {
   active?: Destination; sideWidth: number; primaryWidth: number;
 }) {
+  const styles = useStyles();
   const reduced = useReducedMotion();
   const target = active === 'search' ? 1 : active === 'profile' ? 0 : 0.5;
   const position = useSharedValue(target);
@@ -155,6 +156,8 @@ export function NavigationHighlight({active, sideWidth, primaryWidth}: {
 }
 
 export function RideDetailsChevron({ visible, expanded }: { visible: boolean; expanded: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const reduced = useReducedMotion();
   const opacity = useSharedValue(visible ? 1 : 0);
   useEffect(() => {
@@ -171,6 +174,8 @@ export function RideDetailsChevron({ visible, expanded }: { visible: boolean; ex
 }
 
 function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   useLanguage();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -179,7 +184,7 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
     return <FeedbackPressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: active === destination}}
       style={[styles.action, {width: sideWidth}]}
       onPress={() => { if (active !== destination) { playHaptic('selection'); onDestination(destination); } }}>
-      <Icon name={destination} size={22} color={colors.ink} />
+      <Icon name={destination} size={22} color={active === destination ? colors.darkElevated : colors.ink} />
     </FeedbackPressable>;
   }
   return (
@@ -190,20 +195,21 @@ function MapNavigation({active, onDestination, onNewRide, onHeight}: NavigationP
       <NavigationHighlight active={active} sideWidth={sideWidth} primaryWidth={primaryWidth} />
       {destinationButton('profile', message('profile'))}
       <FeedbackPressable testID="home-new-ride" accessibilityRole="button" accessibilityLabel={message('newRide')} onPress={onNewRide} style={[styles.primary, {width: primaryWidth}]}>
-        <Icon name="plus" size={21} strokeWidth={2.1} color={colors.ink} />
-        <Text maxFontSizeMultiplier={1.25} style={styles.primaryLabel}>{message('newRide')}</Text>
+        <Icon name="plus" size={21} strokeWidth={2.1} color={!active ? colors.darkElevated : colors.ink} />
+        <Text maxFontSizeMultiplier={1.25} style={[styles.primaryLabel, !active && styles.onHighlight]}>{message('newRide')}</Text>
       </FeedbackPressable>
       {destinationButton('search', message('search'))}
     </Animated.View>
   );
 }
 
-export function MapDestination({ children }: {children: ReactNode}) {
+export function MapDestination({ children }: {children: (bottomPadding: number) => ReactNode}) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
-  return <View style={[styles.destination, {paddingBottom: insets.bottom + 88}]}>{children}</View>;
+  return <View style={styles.destination}>{children(insets.bottom + 88)}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ colors }) => StyleSheet.create({
   openChevron: { transform: [{ rotate: '180deg' }] },
   destination: {flex: 1, backgroundColor: colors.bg},
   bar: {direction: 'ltr', position: 'absolute', alignSelf: 'center', borderWidth: barBorder, borderRadius: 34,
@@ -215,4 +221,5 @@ const styles = StyleSheet.create({
   primary: {minHeight: 54, paddingHorizontal: 8, borderRadius: 28,
     flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center'},
   primaryLabel: {flexShrink: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.ink},
-});
+  onHighlight: {color: colors.darkElevated},
+}));

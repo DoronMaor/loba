@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import { colors } from '@/theme';
+import { themedStyles } from '@/theme';
 
 type FeedbackProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle> |
@@ -17,6 +17,7 @@ export function FeedbackPressable({
   onHoverOut,
   ...props
 }: FeedbackProps) {
+  const styles = useStyles();
   const dynamicStyle = typeof style === 'function';
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -38,7 +39,7 @@ export function FeedbackPressable({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ colors }) => StyleSheet.create({
   pressed: { opacity: 0.78 },
   focused: { outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2, outlineColor: colors.inkMuted },
-});
+}));

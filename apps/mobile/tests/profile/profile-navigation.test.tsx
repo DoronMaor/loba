@@ -1,4 +1,3 @@
-import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -115,7 +114,7 @@ test('returning to Home keeps its settled camera until the rider recenters', asy
   try {
     const map = mockMap.mock.lastCall?.[0];
     expect(map?.zoom).toBe(15);
-    await act(() => map?.onViewportSettled?.([34.74, 32.01, 34.88, 32.17], 10.8, center));
+    await act(() => map?.onViewportChange?.([34.74, 32.01, 34.88, 32.17], 10.8, center));
 
     mockFocused = false;
     mockPoint = undefined;
@@ -155,7 +154,7 @@ test('a rotated map uses the location control to point north', async () => {
   }
 });
 
-test('Home puts GTFS train and light rail stops under their own filters', async () => {
+test('Home displays all loaded station types without a filter button', async () => {
   mockPoint = [34.8,32.1];
   const fetch = jest.spyOn(backendClient, 'fetchStops').mockResolvedValue([
     {id:'bus', name:'Bus stop', lat:32.1, lon:34.8, mode:'bus'},
@@ -164,16 +163,20 @@ test('Home puts GTFS train and light rail stops under their own filters', async 
   ]);
   const home = await render(<HomeScreen />, {wrapper: ApiQueryProvider});
   try {
-    await act(() => mockMap.mock.lastCall?.[0].onViewportSettled?.([34.79,32.09,34.81,32.11], 15, [34.8,32.1]));
+    await act(() => mockMap.mock.lastCall?.[0].onViewportChange?.([34.79,32.09,34.81,32.11], 15, [34.8,32.1]));
     const stops = () => mockMap.mock.lastCall?.[0].stops?.map(({id, stationMode}) => ({id, stationMode}));
     await waitFor(() => expect(stops()).toEqual([
       {id:'bus', stationMode:'bus'}, {id:'rail', stationMode:'train'}, {id:'tram', stationMode:'lightRail'},
     ]));
-    for (const [label, id, stationMode] of [['Train','rail','train'], ['Light rail','tram','lightRail']]) {
-      await fireEvent.press(screen.getByRole('button', {name:'Station filters'}));
-      await fireEvent.press(screen.getByText(label));
-      expect(stops()).toEqual([{id, stationMode}]);
-    }
+    const loaded = mockMap.mock.lastCall?.[0].stops;
+    await act(() => mockMap.mock.lastCall?.[0].onViewportChange?.([35,32,35.1,32.1], 15, [35.05,32.05]));
+    expect(mockMap.mock.lastCall?.[0].stops).toBe(loaded);
+    await act(() => mockMap.mock.lastCall?.[0].onViewportChange?.([34,31,36,33], 8, [35,32]));
+    expect(mockMap.mock.lastCall?.[0].stops).toBe(loaded);
+    expect(screen.queryByRole('button', {name:'Station filters'})).toBeNull();
+    expect(stops()).toEqual([
+      {id:'bus', stationMode:'bus'}, {id:'rail', stationMode:'train'}, {id:'tram', stationMode:'lightRail'},
+    ]);
   } finally {
     await home.unmount();
     mockPoint = undefined;
@@ -278,6 +281,10 @@ test('opening Profile and returning from a child reuse the startup saved-place r
     await client.prefetchQuery(savedPlacesQuery);
     const view = await render(<QueryClientProvider client={client}><ProfileScreen /></QueryClientProvider>);
     expect(screen.getByText('Saved home')).toBeTruthy();
+    for (const slot of ['home', 'work']) {
+      await fireEvent.press(screen.getByRole('button', {name: new RegExp('^' + slot, 'i')}));
+      expect(router.push).toHaveBeenLastCalledWith({pathname: '/profile/place', params: {slot}});
+    }
     await act(async () => { for (const focus of mockRefocus) focus(); });
     expect(reads).toHaveBeenCalledTimes(1);
     // The planner publishes a new place to this same query before returning.
@@ -301,12 +308,30 @@ test('missing favorite records keep their identity without opening a dead detail
   } finally { read.mockRestore(); }
 });
 
-test('Profile switches both languages without leaving preferences', async () => {
+test('Profile keeps language buttons in place while the selection changes', async () => {
   const app = await render(<ProfileScreen />, {wrapper: ApiQueryProvider});
+  const checkOrder = (name: string) => {
+    const group = screen.getByLabelText(name);
+    expect(group).toHaveStyle({direction: 'ltr', flexDirection: 'row'});
+    expect(group).toHaveTextContent(/English.*עברית/);
+  };
+  checkOrder('Language');
+  for (const [index, name] of ['English', 'עברית'].entries()) {
+    await fireEvent(screen.getByRole('radio', {name}), 'layout', {
+      nativeEvent: {layout: {x: 3 + index * 140, y: 3, width: 140, height: 44}},
+    });
+  }
+  const fill = screen.getAllByTestId('selection-fill', {includeHiddenElements: true})[1];
+  expect(fill).toHaveStyle({start: 3});
   await fireEvent.press(screen.getByRole('radio', {name: 'עברית'}));
+  expect(fill).toHaveStyle({start: 143});
+  checkOrder('שפה');
   expect(screen.getByText('העדפות')).toBeVisible();
   expect(screen.getByRole('radio', {name: 'עברית', checked: true})).toBeVisible();
   await fireEvent.press(screen.getByRole('radio', {name: 'English'}));
+  expect(fill).toHaveStyle({start: 3});
+  checkOrder('Language');
+  expect(screen.getByRole('radio', {name: 'English', checked: true})).toBeVisible();
   expect(screen.getByText('Preferences')).toBeVisible();
   await app.unmount();
 });
@@ -343,17 +368,16 @@ test('End ride waits for explicit confirmation', async () => {
   const endJourney = jest.fn();
   mockRide = { status: 'active', journey: await getJourneyPreview('home', 'recommended'),
     currentStepIndex: 0, remainingMinutes: 18, feedStatus: 'scheduled', endJourney };
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   try {
     await render(<HomeScreen />, {wrapper: ApiQueryProvider});
     await fireEvent.press(screen.getByRole('button', {name: 'End ride'}));
-    const [, , buttons] = alert.mock.calls[0];
-    expect(buttons?.[0]).toMatchObject({text: 'Cancel', style: 'cancel'});
+    expect(screen.getByText('End this ride?')).toBeVisible();
+    await fireEvent.press(screen.getByRole('button', {name: 'Close'}));
     expect(endJourney).not.toHaveBeenCalled();
-    buttons?.[1].onPress?.();
+    await fireEvent.press(screen.getByRole('button', {name: 'End ride'}));
+    await fireEvent.press(screen.getByTestId('confirmation-action'));
     expect(endJourney).toHaveBeenCalledTimes(1);
   } finally {
-    alert.mockRestore();
     mockRide = { status: 'idle' };
   }
 });

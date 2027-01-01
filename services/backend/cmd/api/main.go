@@ -67,7 +67,11 @@ func main() {
 
 	var planner *routing.Service
 	if os.Getenv("LOBA_ENABLE_SIMULATED_ROUTING") == "true" {
-		planner = routing.NewService(routing.NewSimulatedProvider(), "simulated", appCache)
+		provider := routing.NewSimulatedProvider()
+		if transitStore != nil {
+			provider = routing.NewCatalogSimulator(transitStore)
+		}
+		planner = routing.NewService(provider, "simulated", appCache)
 	}
 	tracker := realtime.NewTracker(3 * time.Minute)
 	realtimeMode := os.Getenv("LOBA_REALTIME_MODE")
@@ -91,20 +95,35 @@ func main() {
 		}
 	}
 
+	devToken := os.Getenv("LOBA_DEV_API_TOKEN")
+	if cfg.Environment == "production" && devToken != "" {
+		logger.Error("invalid_config", slog.String("error", "LOBA_DEV_API_TOKEN must not be set in production"))
+		os.Exit(1)
+	}
+
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpserver.NewRouter(httpserver.Dependencies{
-			Logger:         logger,
-			Version:        "0.1.0",
-			Checks:         checks,
-			TransitStore:   transitStore,
-			Planner:        planner,
-			VehicleTracker: tracker,
-			RealtimeMode:   realtimeMode,
-			DevAPIToken:    os.Getenv("LOBA_DEV_API_TOKEN"),
+			Logger:             logger,
+			Version:            "0.1.0",
+			Environment:        cfg.Environment,
+			Checks:             checks,
+			TransitStore:       transitStore,
+			Planner:            planner,
+			VehicleTracker:     tracker,
+			RealtimeCache:      appCache,
+			RealtimeMode:       realtimeMode,
+			DevAPIToken:        devToken,
+			CORSAllowedOrigins: cfg.CORSAllowedOrigins,
+			RateLimitRPM:       cfg.RateLimitRPM,
+			TrustProxyHeaders:  cfg.TrustProxyHeaders,
+			RequireAuth:        cfg.Environment == "production",
 		}),
-		ReadTimeout:  cfg.ReadTimeout,
-		WriteTimeout: cfg.WriteTimeout,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 
 	errCh := make(chan error, 1)

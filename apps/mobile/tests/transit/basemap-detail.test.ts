@@ -1,6 +1,6 @@
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
-import { colors } from '@/theme/index';
-import { getNativeThemedMapStyle, getThemedMapStyle, openFreeMapStyle, themeBasemap } from '@/features/home/lib/open-free-map-config';
+import { colors, themes } from '@/theme/index';
+import { getNativeThemedMapStyle, getThemedMapStyle, themeBasemap } from '@/features/home/lib/open-free-map-config';
 
 type Layer = StyleSpecification['layers'][number];
 const source = 'openmaptiles';
@@ -46,22 +46,26 @@ test('tighter upstream limits and similarly named layers from other sources are 
   expect(optimized.layers.map(l => l.minzoom)).toEqual([16, undefined, undefined]);
 });
 
-test('native maps share the themed web style and serialize once, while a failed first load retries', async () => {
+test('native maps cache light and dark styles separately and retry a failed base style request', async () => {
   const saved = globalThis.fetch;
   const fetcher = jest.fn()
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValue({ ok:true, json: async () => fixture });
   globalThis.fetch = fetcher;
   try {
-    expect(await getNativeThemedMapStyle()).toBe(openFreeMapStyle);
-    const [web, first, second] = await Promise.all([getThemedMapStyle(), getNativeThemedMapStyle(), getNativeThemedMapStyle()]);
-    expect(await getThemedMapStyle()).toBe(web);
-    expect(JSON.parse(first)).toEqual(JSON.parse(JSON.stringify(web)));
+    await expect(getNativeThemedMapStyle()).rejects.toThrow('offline');
+    const [light, first, second, dark] = await Promise.all([
+      getThemedMapStyle(), getNativeThemedMapStyle(), getNativeThemedMapStyle(), getNativeThemedMapStyle('dark'),
+    ]);
+    expect(await getThemedMapStyle()).toBe(light);
+    expect(JSON.parse(first)).toEqual(JSON.parse(JSON.stringify(light)));
     expect(second).toBe(first);
+    expect(JSON.parse(dark).layers.find((layer: Layer) => layer.id === 'building')?.paint)
+      .toMatchObject({ 'fill-color': themes.dark.colors.building });
     const stringify = jest.spyOn(JSON,'stringify');
     try {
       await getNativeThemedMapStyle();
-      expect(stringify).not.toHaveBeenCalledWith(web);
+      expect(stringify).not.toHaveBeenCalled();
     } finally { stringify.mockRestore(); }
     expect(fetcher).toHaveBeenCalledTimes(2);
   } finally { globalThis.fetch = saved; }
@@ -82,12 +86,12 @@ test('country labels exclude Palestinian Territories while retaining rank filter
   expect(shown({ rank: 3, iso_a2: 'IL' })).toBe(false);
 });
 
-test('filters bilingual regional labels', () => {
+test.each(['light', 'dark'] as const)('filters bilingual regional labels in %s mode', scheme => {
   const region: Layer = {
     id: 'label_state', source, type: 'symbol', 'source-layer': 'place',
     layout: { 'text-field': ['get', 'name'] },
   };
-  const [layer] = themeBasemap({ ...fixture, layers: [region] }).layers;
+  const [layer] = themeBasemap({ ...fixture, layers: [region] }, scheme).layers;
   if (layer.type !== 'symbol') throw new Error('Missing regional label');
   const { filter } = require('@maplibre/maplibre-gl-style-spec').featureFilter(layer.filter, 'layers[0].filter');
   const shown = (properties: object) => filter({ zoom: 5 }, { type: 1, properties });

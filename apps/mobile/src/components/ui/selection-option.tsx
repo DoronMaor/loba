@@ -1,6 +1,6 @@
 import { useReducedMotion } from '@/animations/motion-preferences';
 import { springConfig, useMorph } from '@/animations/use-morph';
-import { colors } from '@/theme';
+import { useTheme, themedStyles } from '@/theme';
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutRectangle, type PressableProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -24,6 +24,7 @@ export function SelectionGroup({ value, highlightStyle, children, ...props }: Vi
   value: OptionKey | undefined;
   highlightStyle?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const [surfaces, setSurfaces] = useState(() => new Map<OptionKey, Surface>());
   const { layout } = useMorph();
   const report = useCallback((key: OptionKey, surface?: Surface) => {
@@ -70,6 +71,8 @@ type Props = Omit<PressableProps, 'children' | 'style' | 'accessibilityState'> &
 };
 
 export function SelectionOption({ selected, optionKey, disabled, style, surfaceStyle, surfaceTestID, children, accessibilityRole = 'button', onLayout, ...props }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const reducedMotion = useReducedMotion();
   const previous = useRef(selected);
   const scale = useSharedValue(1);
@@ -96,7 +99,7 @@ export function SelectionOption({ selected, optionKey, disabled, style, surfaceS
   }, [disabled, reducedMotion, report, scale, selected]);
 
   const motion = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const foreground = selected ? colors.white : colors.ink;
+  const foreground = selected ? colors.selectionInk : colors.ink;
   const target = [styles.target, !surfaceStyle && styles.option, style, report && measured && styles.clearSurface];
   const content = <>
     {selected && !sharedHighlight && <Animated.View testID="selection-fill" pointerEvents="none" accessible={false}
@@ -114,18 +117,21 @@ export function SelectionOption({ selected, optionKey, disabled, style, surfaceS
         });
         onLayout?.(event);
       } : onLayout}
-      accessibilityState={{ selected, disabled: !!disabled }} style={disabled ? () => [...target, styles.disabled] : target}>
+      accessibilityState={accessibilityRole === 'radio'
+        ? { checked: selected, disabled: !!disabled }
+        : { selected, disabled: !!disabled }}
+       style={disabled ? () => [...target, styles.disabled] : target}>
       {surfaceStyle ? <View testID={surfaceTestID} pointerEvents="none" style={surfaceStyle}>{content}</View> : content}
     </FeedbackPressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ colors }) => StyleSheet.create({
   target: { justifyContent: 'center', alignItems: 'center', minHeight: 44 },
   option: { backgroundColor: colors.surfaceMuted },
   clearSurface: { backgroundColor: 'transparent' },
   track: { ...StyleSheet.absoluteFill, direction: 'ltr' },
-  ink: { backgroundColor: colors.dark },
-  selection: { ...StyleSheet.absoluteFill, backgroundColor: colors.dark },
+  ink: { backgroundColor: colors.selectionSurface },
+  selection: { ...StyleSheet.absoluteFill, backgroundColor: colors.selectionSurface },
   disabled: { opacity: 0.5 },
-});
+}));

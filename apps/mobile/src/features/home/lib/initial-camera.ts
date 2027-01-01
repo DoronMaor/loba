@@ -35,3 +35,22 @@ export const israelCenter: Point = [(west+east)/2, Math.atan(Math.sinh((my(north
 export function israelZoom(width:number, height:number) {
   return Math.max(0, Math.min(12, Math.log2(Math.min(Math.max(1,width)/(512*((east-west)/360)), Math.max(1,height)/(512*(my(north)-my(south)))))));
 }
+
+/** Estimate Web Mercator viewport bounds (512px tile scale) before MapLibre reports its first frame. */
+export function viewportBounds(center: Point, zoom: number, width: number, height: number): [number, number, number, number] | undefined {
+  const [lng, lat] = center;
+  if (!Number.isFinite(lng) || !Number.isFinite(lat) || !Number.isFinite(zoom) || width <= 0 || height <= 0) return;
+  const clampedLat = Math.max(-85, Math.min(85, lat));
+  const worldSize = 512 * 2 ** zoom;
+  const halfLng = (width / 2 / worldSize) * 360;
+  const centerY = 0.5 - my(clampedLat);
+  const halfY = height / 2 / worldSize;
+  const latFromY = (y: number) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * (180 / Math.PI);
+  const bounds: [number, number, number, number] = [
+    Math.max(-180, lng - halfLng),
+    Math.max(-85, latFromY(centerY + halfY)),
+    Math.min(180, lng + halfLng),
+    Math.min(85, latFromY(centerY - halfY)),
+  ];
+  return bounds[0] < bounds[2] && bounds[1] < bounds[3] ? bounds : undefined;
+}

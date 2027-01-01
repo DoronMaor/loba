@@ -2,6 +2,8 @@ package transit
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"math"
 	"strings"
@@ -25,6 +27,8 @@ type Store struct {
 	stationModesMu      sync.Mutex
 	stationModesDataset int64
 	stationModes        map[string]Mode
+	railGraphMu         sync.Mutex
+	railGraph           *railGraph
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
@@ -79,8 +83,9 @@ const (
 
 // ListStopsByBBox queries active GTFS stops inside [west, south, east, north].
 // Mode-aware requests prioritize rail stops before filling the viewport budget with bus stops.
+// The 40,000 cap matches the mobile client's full Israel station catalog bootstrap.
 func (s *Store) ListStopsByBBox(ctx context.Context, west, south, east, north float64, limit int, includeMode bool, filter StopModeFilter) ([]Stop, error) {
-	if limit <= 0 || limit > 50000 {
+	if limit <= 0 || limit > 40000 {
 		limit = 200
 	}
 	ds, err := s.ActiveDataset(ctx)
@@ -263,8 +268,21 @@ func (s *Store) ListStopMap(ctx context.Context, west, south, east, north float6
 	return result, rows.Err()
 }
 
+// SearchPoint is optional. A nil point leaves distance ordering disabled.
+type SearchPoint struct {
+	Lat float64
+	Lon float64
+}
+
+func (p *SearchPoint) coordinates() (any, any) {
+	if p == nil {
+		return nil, nil
+	}
+	return p.Lon, p.Lat
+}
+
 // SearchStops looks up public stop names and codes across the active feed.
-func (s *Store) SearchStops(ctx context.Context, query string, limit int, mode Mode) ([]Stop, error) {
+func (s *Store) SearchStops(ctx context.Context, query string, limit int, mode Mode, near *SearchPoint) ([]Stop, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 40
 	}
@@ -273,10 +291,16 @@ func (s *Store) SearchStops(ctx context.Context, query string, limit int, mode M
 	if err != nil || ds == nil {
 		return out, err
 	}
+	return s.searchDatasetStops(ctx, ds, query, limit, mode, near)
+}
+
+func (s *Store) searchDatasetStops(ctx context.Context, ds *ActiveDatasetInfo, query string, limit int, mode Mode, near *SearchPoint) ([]Stop, error) {
+	out := make([]Stop, 0)
 	modes, err := s.railStationModes(ctx, ds.ID)
 	if err != nil {
 		return nil, err
 	}
+	lon, lat := near.coordinates()
 	var matchingIDs []string
 	if mode != "" {
 		for id, actual := range modes {
@@ -290,22 +314,26 @@ func (s *Store) SearchStops(ctx context.Context, query string, limit int, mode M
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT stop_id, COALESCE(stop_code, ''), stop_name,
-		       ST_Y(location::geometry), ST_X(location::geometry), COALESCE(parent_station, '')
+		       ST_Y(location::geometry), ST_X(location::geometry), COALESCE(parent_station, ''), COALESCE(city,''),
+               location <-> ST_SetSRID(ST_MakePoint($7,$8),4326)::geography
 		FROM stops
 		WHERE dataset_version_id = $1
-		  AND ($2 = '' OR stop_code = $2 OR stop_id = $2 OR stop_name ILIKE $3)
+		  AND ($2 = '' OR stop_code = $2 OR stop_id = $2 OR city ILIKE $3 OR
+		       CASE WHEN lower($2) = upper($2) THEN stop_name LIKE $3 ELSE stop_name ILIKE $3 END)
 		  AND (NOT $5 OR stop_id = ANY($6::text[]))
 		ORDER BY CASE WHEN stop_code = $2 OR stop_id = $2 THEN 0
-		              WHEN lower(stop_name) = lower($2) THEN 1 ELSE 2 END,
+		              WHEN CASE WHEN lower($2) = upper($2) THEN stop_name = $2
+		                        ELSE lower(stop_name) = lower($2) END THEN 1 ELSE 2 END,
+		         location <-> ST_SetSRID(ST_MakePoint($7, $8), 4326)::geography,
 		         stop_name, stop_id
 		LIMIT $4
-	`, ds.ID, query, containsPattern(query), limit, mode != "", matchingIDs)
+	`, pgx.QueryExecModeCacheDescribe, ds.ID, query, containsPattern(query), limit, mode != "", matchingIDs, lon, lat)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var stop Stop
-		if err := rows.Scan(&stop.ID, &stop.Code, &stop.Name, &stop.Lat, &stop.Lon, &stop.ParentStation); err != nil {
+		if err := rows.Scan(&stop.ID, &stop.Code, &stop.Name, &stop.Lat, &stop.Lon, &stop.ParentStation, &stop.City, &stop.DistanceMeters); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -328,7 +356,7 @@ func containsPattern(query string) string {
 }
 
 // ListLines searches active GTFS routes by short/long name.
-func (s *Store) ListLines(ctx context.Context, query string, limit int) ([]Route, error) {
+func (s *Store) ListLines(ctx context.Context, query string, limit int, near *SearchPoint) ([]Route, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -337,15 +365,26 @@ func (s *Store) ListLines(ctx context.Context, query string, limit int) ([]Route
 		return []Route{}, nil
 	}
 
+	lon, lat := near.coordinates()
 	rows, err := s.pool.Query(ctx, `
-		SELECT route_id, agency_id, route_short_name, route_long_name, route_type, mode
-		FROM routes
+		SELECT route_id, agency_id, route_short_name, route_long_name, route_type, mode,
+		       COALESCE(origin_name, ''), COALESCE(origin_city, ''), COALESCE(terminal_name, ''), COALESCE(destination_name, ''), COALESCE(destination_city, ''), display_direction, COALESCE(agency_name, ''), boarding_points <-> ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography AS distance,
+               CASE WHEN $5::float8 IS NOT NULL THEN COALESCE((
+                 SELECT boarding_names[p.path[1]] FROM ST_Dump(boarding_points::geometry) p
+                 ORDER BY p.geom::geography <-> ST_SetSRID(ST_MakePoint($5,$6),4326)::geography, p.path
+                 LIMIT 1
+               ), '') ELSE '' END
+		FROM routes LEFT JOIN agencies USING (dataset_version_id, agency_id)
 		WHERE dataset_version_id = $1
-		  AND ($2 = '' OR route_id = $2 OR route_short_name ILIKE $3 OR route_long_name ILIKE $3)
-		ORDER BY CASE WHEN route_id = $2 THEN 0 WHEN route_short_name = $2 THEN 1 ELSE 2 END,
-		         route_short_name, route_id
+		  AND CASE WHEN $2::text ~ '^[0-9]+[א-תA-Za-z]*$' THEN lower(route_short_name) LIKE lower($2) || '%'
+		           ELSE $2 = '' OR route_id = $2 OR route_short_name ILIKE $3 OR route_long_name ILIKE $3
+              OR concat_ws(' ',origin_name,origin_city,terminal_name,destination_name,destination_city) ILIKE $3 END
+		ORDER BY CASE WHEN lower(route_short_name) = lower($2) THEN 0
+		              WHEN starts_with(lower(route_short_name), lower($2)) THEN 1
+		              ELSE 2 END,
+		         distance NULLS LAST, route_short_name, route_id
 		LIMIT $4
-	`, ds.ID, query, containsPattern(query), limit)
+	`, pgx.QueryExecModeCacheDescribe, ds.ID, query, containsPattern(query), limit, lon, lat)
 	if err != nil {
 		return nil, err
 	}
@@ -355,7 +394,7 @@ func (s *Store) ListLines(ctx context.Context, query string, limit int) ([]Route
 	for rows.Next() {
 		var r Route
 		var mode string
-		if err := rows.Scan(&r.ID, &r.AgencyID, &r.ShortName, &r.LongName, &r.RouteType, &mode); err != nil {
+		if err := rows.Scan(&r.ID, &r.AgencyID, &r.ShortName, &r.LongName, &r.RouteType, &mode, &r.OriginName, &r.OriginCity, &r.TerminalName, &r.DestinationName, &r.DestinationCity, &r.DirectionID, &r.AgencyName, &r.DistanceMeters, &r.NearestStopName); err != nil {
 			return nil, err
 		}
 		r.Mode = Mode(mode)
@@ -371,23 +410,21 @@ func (s *Store) LineStops(ctx context.Context, routeID string) ([]RouteDirection
 	if err != nil || ds == nil {
 		return out, err
 	}
-	cacheKey := fmt.Sprintf("gtfs:%d:line_stops:%s", ds.ID, routeID)
+	cacheKey := fmt.Sprintf("gtfs:%d:line_stops:v5:%s", ds.ID, routeID)
 	if s.cacheStore().GetJSON(ctx, cacheKey, &out) {
 		return out, nil
 	}
 	rows, err := s.pool.Query(ctx, `
 		WITH representative AS (
-		  SELECT DISTINCT ON (direction_id) direction_id, trip_id, shape_id
-		  FROM trips t
-		  WHERE dataset_version_id = $1 AND route_id = $2
-		    AND EXISTS (SELECT 1 FROM stop_times st WHERE st.dataset_version_id = $1 AND st.trip_id = t.trip_id)
-		  ORDER BY direction_id, (NULLIF(shape_id, '') IS NOT NULL) DESC, trip_id
+		  SELECT direction_id, trip_id, shape_id, mode FROM display_trips JOIN routes USING (dataset_version_id, route_id)
+          WHERE dataset_version_id = $1 AND route_id = $2
 		)
 		SELECT r.direction_id, COALESCE(r.shape_id, ''), s.stop_id, COALESCE(s.stop_code, ''), s.stop_name,
-		       ST_Y(s.location::geometry), ST_X(s.location::geometry)
+		       ST_Y(s.location::geometry), ST_X(s.location::geometry), COALESCE(s.city,''), COALESCE(a.restriction,''), st.stop_sequence, st.pickup_type = 1, r.mode
 		FROM representative r
 		JOIN stop_times st ON st.dataset_version_id = $1 AND st.trip_id = r.trip_id
 		JOIN stops s ON s.dataset_version_id = $1 AND s.stop_id = st.stop_id
+		LEFT JOIN display_stop_access a ON a.dataset_version_id = $1 AND a.trip_id = r.trip_id AND a.stop_sequence = st.stop_sequence
 		ORDER BY r.direction_id, st.stop_sequence
 	`, ds.ID, routeID)
 	if err != nil {
@@ -395,11 +432,12 @@ func (s *Store) LineStops(ctx context.Context, routeID string) ([]RouteDirection
 	}
 	defer rows.Close()
 	var shapeIDs []string
+	var mode Mode
 	for rows.Next() {
 		var direction int
 		var stop Stop
 		var shapeID string
-		if err := rows.Scan(&direction, &shapeID, &stop.ID, &stop.Code, &stop.Name, &stop.Lat, &stop.Lon); err != nil {
+		if err := rows.Scan(&direction, &shapeID, &stop.ID, &stop.Code, &stop.Name, &stop.Lat, &stop.Lon, &stop.City, &stop.Restriction, &stop.StopSequence, &stop.NoPickup, &mode); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != direction {
@@ -410,6 +448,9 @@ func (s *Store) LineStops(ctx context.Context, routeID string) ([]RouteDirection
 	}
 	if err := rows.Err(); err != nil || len(shapeIDs) == 0 {
 		return out, err
+	}
+	for i := range out {
+		normalizeTerminalAccess(mode, out[i].Stops)
 	}
 	points, err := s.pool.Query(ctx, `SELECT shape_id, longitude, latitude FROM gtfs_shape_points
 		WHERE dataset_version_id = $1 AND shape_id = ANY($2) ORDER BY shape_id, point_sequence`, ds.ID, shapeIDs)
@@ -429,6 +470,10 @@ func (s *Store) LineStops(ctx context.Context, routeID string) ([]RouteDirection
 	for i, id := range shapeIDs {
 		if len(shapes[id]) >= 2 {
 			out[i].Shape = shapes[id]
+		} else if mode == ModeRail {
+			if reconstructed, recErr := s.reconstructRailShape(ctx, out[i].Stops); recErr == nil && len(reconstructed) >= 2 {
+				out[i].Shape = reconstructed
+			}
 		}
 	}
 	if err := points.Err(); err != nil {
@@ -487,10 +532,10 @@ func (s *Store) GetLine(ctx context.Context, routeID string) (*Route, error) {
 	var r Route
 	var mode string
 	err = s.pool.QueryRow(ctx, `
-		SELECT route_id, agency_id, route_short_name, route_long_name, route_type, mode
-		FROM routes
+		SELECT route_id, agency_id, route_short_name, route_long_name, route_type, mode, COALESCE(origin_name, ''), COALESCE(origin_city, ''), COALESCE(terminal_name, ''), COALESCE(destination_name, ''), COALESCE(destination_city, ''), display_direction, COALESCE(agency_name,'')
+		FROM routes LEFT JOIN agencies USING (dataset_version_id,agency_id)
 		WHERE dataset_version_id = $1 AND route_id = $2
-	`, ds.ID, routeID).Scan(&r.ID, &r.AgencyID, &r.ShortName, &r.LongName, &r.RouteType, &mode)
+	`, ds.ID, routeID).Scan(&r.ID, &r.AgencyID, &r.ShortName, &r.LongName, &r.RouteType, &mode, &r.OriginName, &r.OriginCity, &r.TerminalName, &r.DestinationName, &r.DestinationCity, &r.DirectionID, &r.AgencyName)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, nil
@@ -514,7 +559,7 @@ type Place struct {
 }
 
 // SearchPlaces performs forward place search over active GTFS stops (Hebrew and English names/codes).
-func (s *Store) SearchPlaces(ctx context.Context, query string, limit int) ([]Place, error) {
+func (s *Store) SearchPlaces(ctx context.Context, query string, limit int, near *SearchPoint) ([]Place, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
@@ -523,11 +568,12 @@ func (s *Store) SearchPlaces(ctx context.Context, query string, limit int) ([]Pl
 	if err != nil || ds == nil {
 		return out, err
 	}
-	cacheKey := fmt.Sprintf("gtfs:%d:places:%s:%d", ds.ID, strings.ToLower(strings.TrimSpace(query)), limit)
-	if s.cacheStore().GetJSON(ctx, cacheKey, &out) {
+	queryHash := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(query))))
+	cacheKey := fmt.Sprintf("gtfs:%d:places:%s:%d", ds.ID, hex.EncodeToString(queryHash[:12]), limit)
+	if near == nil && s.cacheStore().GetJSON(ctx, cacheKey, &out) {
 		return out, nil
 	}
-	stops, err := s.SearchStops(ctx, query, limit, "")
+	stops, err := s.searchDatasetStops(ctx, ds, query, limit, "", near)
 	if err != nil {
 		return nil, err
 	}
@@ -546,6 +592,8 @@ func (s *Store) SearchPlaces(ctx context.Context, query string, limit int) ([]Pl
 			Mode:   st.Mode,
 		})
 	}
-	s.cacheStore().SetJSON(ctx, cacheKey, out, 2*time.Minute)
+	if near == nil {
+		s.cacheStore().SetJSON(ctx, cacheKey, out, 2*time.Minute)
+	}
 	return out, nil
 }

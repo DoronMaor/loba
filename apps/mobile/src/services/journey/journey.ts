@@ -25,7 +25,9 @@ export interface JourneyStep {
   detail: string;
   stopName: string;
   line?: string;
+  headsign?: string;
   stops?: number;
+  boardAt?: string;
   alightAt?: string;
   kind: 'walk' | 'private' | TransportMode | 'transfer' | 'arrived';
   minutes: number;
@@ -111,8 +113,10 @@ export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; d
       detail: `Departs at ${leg.boardAt}`,
       stopName: leg.from,
       line: leg.line,
+      headsign: leg.headsign,
+      boardAt: leg.boardAt,
       kind: leg.kind,
-      minutes: leg.kind === 'bus' ? Math.max(0, route.nextBusMinutes - route.pickupMinutes - route.walkMinutes) : 0,
+      minutes: steps.some(step => step.line) ? 0 : Math.max(0, route.nextBusMinutes - route.pickupMinutes - route.walkMinutes),
       coordinates: coordsFor(leg.from),
     });
     steps.push({
@@ -137,6 +141,7 @@ export function buildJourneySteps(route: PreviewRoute, trip: { origin: string; d
     detail: `Planned arrival ${route.arrivalAt}`,
     stopName: trip.destination.name,
     kind: 'arrived',
+    alightAt: route.arrivalAt,
     minutes: 0,
     coordinates: coordsFor(trip.destination.name),
   });

@@ -17,7 +17,7 @@
 - **Daily Israeli MOT GTFS Ingester (`services/backend/internal/transit/ingest.go`, `cmd/ingest/main.go`)**:
   - Downloads `israel-public-transportation.zip` (~160 MB) from Ministry of Transport GTFS.
   - Atomically imports agencies, stops (PostGIS `GEOGRAPHY(POINT, 4326)`), routes, trips, timed stop times, and service calendars and exceptions into PostgreSQL. It also preserves the original compressed archive in database chunks.
-  - Runs at startup and every 24 hours by default in the `ingest` Docker Compose service. Set `LOBA_GTFS_REFRESH_INTERVAL_HOURS` to change the cadence.
+  - Runs at startup and daily at 04:00 Israel time by default in the `ingest` Docker Compose service. Set `LOBA_GTFS_REFRESH_TIME` in 24-hour `HH:MM` format to change the time.
   - **Currently active dataset:** 37 agencies, **35,399 Israeli stops**, **7,981 routes**, **358,156 trips**, and **13,947,295 timed stop records**.
 - **Contracts & Infra**:
   - OpenAPI spec: `contracts/openapi/loba-v1.yaml`
@@ -39,6 +39,9 @@
 ## 2. How to Run the Backend Stack
 
 ### Start all services (Docker Compose)
+
+The development overlay supplies a local Postgres password when the shell and `.env` omit it. The production overlay requires an explicit `POSTGRES_PASSWORD`.
+
 ```powershell
 cd D:\Doron\loba
 docker compose -f compose.yaml -f compose.dev.yaml up -d
@@ -62,7 +65,7 @@ docker compose -f compose.yaml -f compose.dev.yaml up -d --no-deps api ingest
 |---|---|---|
 | `loba-api-1` | `127.0.0.1:8080` | Go Core API (`/api/v1/*`) |
 | `loba-prediction-1` | internal (8090) | Python FastAPI prediction service |
-| `loba-ingest-1` | — | Daily Israeli MOT GTFS ingester (24h schedule) |
+| `loba-ingest-1` | — | Daily Israeli MOT GTFS ingester (04:00 Israel time by default) |
 | `loba-postgres-1` | internal (5432) | PostgreSQL + PostGIS + TimescaleDB |
 | `loba-redis-1` | internal (6379) | Redis cache |
 | `loba-nats-1` | internal (4222) | NATS JetStream |

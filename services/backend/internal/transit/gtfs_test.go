@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -184,7 +186,55 @@ func TestDeparturesCacheKeyScopingAndBucketing(t *testing.T) {
 	if departuresCacheKey(7, "s1", "", t1, r51d0) == departuresCacheKey(7, "s1", "", t1, r51d1) {
 		t.Fatalf("expected different key for different directionId filters")
 	}
-	if got := departuresCacheKey(7, "s1", "2026-12-26", t1, r51d0); got != "gtfs:7:departures:s1:51:0:2026-12-26" {
+	if got := departuresCacheKey(7, "s1", "2026-12-26", t1, r51d0); got != "gtfs:7:departures:v3:s1:51:0:2026-12-26" {
 		t.Fatalf("unexpected dated key: %s", got)
+	}
+}
+
+func TestGTFSLastModifiedCheck(t *testing.T) {
+	t1 := time.Date(2026, 12, 29, 17, 44, 12, 0, time.UTC)
+	t2 := t1.Add(time.Minute)
+
+	if shouldDownloadGTFS(&t1, &t1) {
+		t.Fatal("expected identical Last-Modified to skip download")
+	}
+	if !shouldDownloadGTFS(&t2, &t1) {
+		t.Fatal("expected newer Last-Modified to trigger download")
+	}
+	if !shouldDownloadGTFS(nil, &t1) || !shouldDownloadGTFS(&t1, nil) {
+		t.Fatal("expected missing Last-Modified to trigger download")
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			t.Errorf("expected HEAD request, got %s", r.Method)
+		}
+		switch r.URL.Path {
+		case "/ok":
+			w.Header().Set("Last-Modified", t1.Format(http.TimeFormat))
+			w.WriteHeader(http.StatusOK)
+		case "/missing":
+			w.WriteHeader(http.StatusOK)
+		case "/bad":
+			w.Header().Set("Last-Modified", "not-a-date")
+			w.WriteHeader(http.StatusOK)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	defer server.Close()
+
+	got, err := headGTFSLastModified(context.Background(), server.Client(), server.URL+"/ok")
+	if err != nil || got == nil || !got.Equal(t1) {
+		t.Fatalf("expected parsed Last-Modified %v, got %v (err=%v)", t1, got, err)
+	}
+	if got, err := headGTFSLastModified(context.Background(), server.Client(), server.URL+"/missing"); err != nil || got != nil {
+		t.Fatalf("expected nil header with nil err, got %v (err=%v)", got, err)
+	}
+	if got, err := headGTFSLastModified(context.Background(), server.Client(), server.URL+"/bad"); err != nil || got != nil {
+		t.Fatalf("expected unparseable header to return nil, got %v (err=%v)", got, err)
+	}
+	if _, err := headGTFSLastModified(context.Background(), server.Client(), server.URL+"/unsupported"); err == nil {
+		t.Fatal("expected error for non-200 HEAD response")
 	}
 }

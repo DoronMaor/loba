@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -31,11 +32,51 @@ type IngestResult struct {
 	Routes    int
 }
 
-// IngestGTFSFromURL downloads the Israeli GTFS zip, validates checksum, bulk-loads static transit data
-// into a new dataset_version, and atomically activates it.
-func IngestGTFSFromURL(ctx context.Context, pool *pgxpool.Pool, url string, logger *slog.Logger) (IngestResult, error) {
-	if url == "" {
-		url = DefaultIsraelGTFSURL
+// IngestGTFSFromURL checks the feed's HTTP Last-Modified header before downloading
+// the archive, then validates checksum, bulk-loads static transit data into a new
+// dataset_version, and atomically activates it.
+func IngestGTFSFromURL(ctx context.Context, pool *pgxpool.Pool, rawURL string, logger *slog.Logger) (IngestResult, error) {
+	if rawURL == "" {
+		rawURL = DefaultIsraelGTFSURL
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+		return IngestResult{}, fmt.Errorf("gtfs url must use https with a valid host")
+	}
+
+	client := &http.Client{
+		Timeout: 5 * time.Minute,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return fmt.Errorf("too many redirects")
+			}
+			if req.URL.Scheme != "https" {
+				return fmt.Errorf("refusing redirect to non-https url")
+			}
+			return nil
+		},
+	}
+
+	var activeID int64
+	var activeChecksum string
+	var activeMod *time.Time
+	lookupErr := pool.QueryRow(ctx, `
+		SELECT v.id, v.checksum_sha256, v.source_last_modified
+		FROM dataset_versions v
+		WHERE v.source_name = 'mot_israel_gtfs' AND v.status = 'active'
+		  AND v.shapes_imported = true
+		  AND EXISTS (SELECT 1 FROM routes r WHERE r.dataset_version_id = v.id AND r.display_direction IS NOT NULL)
+		  AND EXISTS (SELECT 1 FROM gtfs_archive_parts WHERE dataset_version_id = v.id)
+		ORDER BY v.id DESC LIMIT 1
+	`).Scan(&activeID, &activeChecksum, &activeMod)
+	if lookupErr == nil && activeMod != nil {
+		if remoteMod, headErr := headGTFSLastModified(ctx, client, parsed.String()); headErr == nil && !shouldDownloadGTFS(remoteMod, activeMod) {
+			logger.Info("gtfs_download_skipped_not_modified",
+				slog.Int64("version_id", activeID),
+				slog.Time("last_modified", *remoteMod),
+			)
+			return IngestResult{VersionID: activeID, Checksum: activeChecksum, Skipped: true}, nil
+		}
 	}
 
 	tmpFile, err := os.CreateTemp("", "loba-gtfs-*.zip")
@@ -45,15 +86,14 @@ func IngestGTFSFromURL(ctx context.Context, pool *pgxpool.Pool, url string, logg
 	tmpPath := tmpFile.Name()
 	defer os.Remove(tmpPath)
 
-	client := &http.Client{Timeout: 5 * time.Minute}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		tmpFile.Close()
 		return IngestResult{}, err
 	}
 	req.Header.Set("User-Agent", "loba-transit-ingest/0.1")
 
-	logger.Info("gtfs_download_started", slog.String("url", url))
+	logger.Info("gtfs_download_started", slog.String("host", parsed.Host))
 	resp, err := client.Do(req)
 	if err != nil {
 		tmpFile.Close()
@@ -65,6 +105,8 @@ func IngestGTFSFromURL(ctx context.Context, pool *pgxpool.Pool, url string, logg
 		tmpFile.Close()
 		return IngestResult{}, fmt.Errorf("download gtfs: unexpected status %d", resp.StatusCode)
 	}
+
+	sourceLastModified := parseHTTPLastModified(resp.Header.Get("Last-Modified"))
 
 	hasher := sha256.New()
 	// Cap archive size to 512 MiB to protect against decompression/download bombs.
@@ -84,11 +126,54 @@ func IngestGTFSFromURL(ctx context.Context, pool *pgxpool.Pool, url string, logg
 		return IngestResult{}, fmt.Errorf("gtfs archive exceeds %d bytes", maxArchiveBytes)
 	}
 
-	return IngestGTFSZip(ctx, pool, tmpPath, checksum, logger)
+	return ingestGTFSZip(ctx, pool, tmpPath, checksum, sourceLastModified, logger)
+}
+
+func parseHTTPLastModified(raw string) *time.Time {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil
+	}
+	t, err := http.ParseTime(s)
+	if err != nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
+func shouldDownloadGTFS(remoteMod, activeMod *time.Time) bool {
+	if remoteMod == nil || activeMod == nil {
+		return true
+	}
+	return !remoteMod.UTC().Equal(activeMod.UTC())
+}
+
+func headGTFSLastModified(ctx context.Context, client *http.Client, rawURL string) (*time.Time, error) {
+	headCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(headCtx, http.MethodHead, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "loba-transit-ingest/0.1")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("head status %d", resp.StatusCode)
+	}
+	return parseHTTPLastModified(resp.Header.Get("Last-Modified")), nil
 }
 
 // IngestGTFSZip stores the original feed and atomically activates its normalized rows.
 func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum string, logger *slog.Logger) (IngestResult, error) {
+	return ingestGTFSZip(ctx, pool, zipPath, checksum, nil, logger)
+}
+
+func ingestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum string, sourceLastModified *time.Time, logger *slog.Logger) (IngestResult, error) {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return IngestResult{}, fmt.Errorf("open gtfs zip: %w", err)
@@ -123,17 +208,31 @@ func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum st
 		return IngestResult{}, err
 	}
 	var existingID int64
-	var shapesImported bool
+	var shapesImported, labelsImported bool
 	err = tx.QueryRow(ctx, `
-    SELECT v.id, v.shapes_imported FROM dataset_versions v
+    SELECT v.id, v.shapes_imported,
+      EXISTS (SELECT 1 FROM routes r WHERE r.dataset_version_id=v.id AND r.display_direction IS NOT NULL)
+    FROM dataset_versions v
     WHERE v.source_name = 'mot_israel_gtfs' AND v.checksum_sha256 = $1 AND v.status = 'active'
       AND EXISTS (SELECT 1 FROM gtfs_archive_parts WHERE dataset_version_id = v.id)
-  `, checksum).Scan(&existingID, &shapesImported)
+  `, checksum).Scan(&existingID, &shapesImported, &labelsImported)
 	if err == nil {
 		if !shapesImported {
 			if err := copyShapes(ctx, tx, existingID, files["shapes.txt"]); err != nil {
 				return IngestResult{}, err
 			}
+		}
+		if !labelsImported {
+			if err := populateLabels(ctx, tx, existingID, files); err != nil {
+				return IngestResult{}, err
+			}
+		}
+		if sourceLastModified != nil {
+			if _, err := tx.Exec(ctx, `UPDATE dataset_versions SET source_last_modified = $2 WHERE id = $1`, existingID, sourceLastModified); err != nil {
+				return IngestResult{}, err
+			}
+		}
+		if !labelsImported || !shapesImported || sourceLastModified != nil {
 			if err := tx.Commit(ctx); err != nil {
 				return IngestResult{}, err
 			}
@@ -147,9 +246,9 @@ func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum st
 	versionTag := fmt.Sprintf("mot-gtfs-%s-%s", time.Now().UTC().Format("20060102-150405"), checksumPrefix(checksum, 8))
 	var versionID int64
 	err = tx.QueryRow(ctx,
-		`INSERT INTO dataset_versions (source_name, version_tag, checksum_sha256, status)
-		 VALUES ('mot_israel_gtfs', $1, $2, 'staging') RETURNING id`,
-		versionTag, checksum,
+		`INSERT INTO dataset_versions (source_name, version_tag, checksum_sha256, status, source_last_modified)
+		 VALUES ('mot_israel_gtfs', $1, $2, 'staging', $3) RETURNING id`,
+		versionTag, checksum, sourceLastModified,
 	).Scan(&versionID)
 	if err != nil {
 		return IngestResult{}, fmt.Errorf("create dataset_version: %w", err)
@@ -178,6 +277,16 @@ func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum st
 	if err != nil {
 		return IngestResult{}, err
 	}
+	// Autovacuum cannot see the staged rows until this transaction commits.
+	// Label selection and boarding-point generation both need current estimates.
+	if _, err := tx.Exec(ctx, "ANALYZE stops, routes, trips, stop_times"); err != nil {
+		return IngestResult{}, fmt.Errorf("analyze staged transit tables: %w", err)
+	}
+	logger.Info("gtfs_schedule_loaded", slog.Int64("version_id", versionID), slog.Int64("trips", counts.trips), slog.Int64("stop_times", counts.stopTimes))
+	if err := populateLabels(ctx, tx, versionID, files); err != nil {
+		return IngestResult{}, fmt.Errorf("prepare transit labels: %w", err)
+	}
+	logger.Info("gtfs_labels_prepared", slog.Int64("version_id", versionID))
 	if err := copyShapes(ctx, tx, versionID, files["shapes.txt"]); err != nil {
 		return IngestResult{}, err
 	}
@@ -224,12 +333,15 @@ func IngestGTFSZip(ctx context.Context, pool *pgxpool.Pool, zipPath, checksum st
 	}, nil
 }
 
+const maxUncompressedEntryBytes = 2 * 1024 * 1024 * 1024
+
 func openCSV(f *zip.File) (*csv.Reader, io.Closer, map[string]int, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	r := csv.NewReader(rc)
+	limited := io.LimitReader(rc, maxUncompressedEntryBytes+1)
+	r := csv.NewReader(limited)
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
 	header, err := r.Read()
@@ -267,37 +379,38 @@ func copyAgencies(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) 
 	}
 	defer rc.Close()
 
-	var rows [][]any
 	seen := make(map[string]struct{})
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return 0, err
-		}
-		id := colVal(rec, idx, "agency_id")
-		if id == "" {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		seen[id] = struct{}{}
-		tz := colVal(rec, idx, "agency_timezone")
-		if tz == "" {
-			tz = "Asia/Jerusalem"
-		}
-		rows = append(rows, []any{versionID, id, colVal(rec, idx, "agency_name"), tz})
-	}
-
+	count := 0
 	_, err = tx.CopyFrom(ctx,
 		pgx.Identifier{"agencies"},
 		[]string{"dataset_version_id", "agency_id", "agency_name", "agency_timezone"},
-		pgx.CopyFromRows(rows),
+		pgx.CopyFromFunc(func() ([]any, error) {
+			for {
+				rec, readErr := r.Read()
+				if readErr == io.EOF {
+					return nil, nil
+				}
+				if readErr != nil {
+					return nil, readErr
+				}
+				id := colVal(rec, idx, "agency_id")
+				if id == "" {
+					continue
+				}
+				if _, dup := seen[id]; dup {
+					continue
+				}
+				seen[id] = struct{}{}
+				tz := colVal(rec, idx, "agency_timezone")
+				if tz == "" {
+					tz = "Asia/Jerusalem"
+				}
+				count++
+				return []any{versionID, id, colVal(rec, idx, "agency_name"), tz}, nil
+			}
+		}),
 	)
-	return len(rows), err
+	return count, err
 }
 
 func copyStops(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) (int, error) {
@@ -322,52 +435,53 @@ func copyStops(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) (in
 		return 0, err
 	}
 
-	var rows [][]any
 	seen := make(map[string]struct{})
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return 0, err
-		}
-		id := colVal(rec, idx, "stop_id")
-		if id == "" {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		lat, err1 := strconv.ParseFloat(colVal(rec, idx, "stop_lat"), 64)
-		lon, err2 := strconv.ParseFloat(colVal(rec, idx, "stop_lon"), 64)
-		if err1 != nil || err2 != nil || math.IsNaN(lat) || math.IsNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
-			continue
-		}
-		locType := 0
-		if raw := colVal(rec, idx, "location_type"); raw != "" {
-			parsed, err := strconv.Atoi(raw)
-			if err != nil || parsed < 0 || parsed > 4 {
-				return 0, fmt.Errorf("stop %s has invalid location_type %q", id, raw)
-			}
-			locType = parsed
-		}
-		seen[id] = struct{}{}
-		rows = append(rows, []any{
-			id,
-			colVal(rec, idx, "stop_code"),
-			colVal(rec, idx, "stop_name"),
-			lat,
-			lon,
-			int16(locType),
-			colVal(rec, idx, "parent_station"),
-		})
-	}
-
+	count := 0
 	if _, err := tx.CopyFrom(ctx,
 		pgx.Identifier{"tmp_stops"},
 		[]string{"stop_id", "stop_code", "stop_name", "lat", "lon", "location_type", "parent_station"},
-		pgx.CopyFromRows(rows),
+		pgx.CopyFromFunc(func() ([]any, error) {
+			for {
+				rec, readErr := r.Read()
+				if readErr == io.EOF {
+					return nil, nil
+				}
+				if readErr != nil {
+					return nil, readErr
+				}
+				id := colVal(rec, idx, "stop_id")
+				if id == "" {
+					continue
+				}
+				if _, dup := seen[id]; dup {
+					continue
+				}
+				lat, err1 := strconv.ParseFloat(colVal(rec, idx, "stop_lat"), 64)
+				lon, err2 := strconv.ParseFloat(colVal(rec, idx, "stop_lon"), 64)
+				if err1 != nil || err2 != nil || math.IsNaN(lat) || math.IsNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
+					continue
+				}
+				locType := 0
+				if raw := colVal(rec, idx, "location_type"); raw != "" {
+					parsed, err := strconv.Atoi(raw)
+					if err != nil || parsed < 0 || parsed > 4 {
+						return nil, fmt.Errorf("stop %s has invalid location_type %q", id, raw)
+					}
+					locType = parsed
+				}
+				seen[id] = struct{}{}
+				count++
+				return []any{
+					id,
+					colVal(rec, idx, "stop_code"),
+					colVal(rec, idx, "stop_name"),
+					lat,
+					lon,
+					int16(locType),
+					colVal(rec, idx, "parent_station"),
+				}, nil
+			}
+		}),
 	); err != nil {
 		return 0, err
 	}
@@ -379,7 +493,7 @@ func copyStops(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) (in
 		       location_type, NULLIF(parent_station, '')
 		FROM tmp_stops
 	`, versionID)
-	return len(rows), err
+	return count, err
 }
 
 func copyRoutes(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) (int, error) {
@@ -389,44 +503,45 @@ func copyRoutes(ctx context.Context, tx pgx.Tx, versionID int64, f *zip.File) (i
 	}
 	defer rc.Close()
 
-	var rows [][]any
 	seen := make(map[string]struct{})
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return 0, err
-		}
-		id := colVal(rec, idx, "route_id")
-		if id == "" {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		rawType := colVal(rec, idx, "route_type")
-		rt, err := strconv.Atoi(rawType)
-		if rawType == "" || err != nil || rt < 0 {
-			return 0, fmt.Errorf("route %s has invalid route_type %q", id, rawType)
-		}
-		seen[id] = struct{}{}
-		rows = append(rows, []any{
-			versionID,
-			id,
-			colVal(rec, idx, "agency_id"),
-			colVal(rec, idx, "route_short_name"),
-			colVal(rec, idx, "route_long_name"),
-			int16(rt),
-			string(MapGTFSRouteType(rt)),
-		})
-	}
-
+	count := 0
 	_, err = tx.CopyFrom(ctx,
 		pgx.Identifier{"routes"},
 		[]string{"dataset_version_id", "route_id", "agency_id", "route_short_name", "route_long_name", "route_type", "mode"},
-		pgx.CopyFromRows(rows),
+		pgx.CopyFromFunc(func() ([]any, error) {
+			for {
+				rec, readErr := r.Read()
+				if readErr == io.EOF {
+					return nil, nil
+				}
+				if readErr != nil {
+					return nil, readErr
+				}
+				id := colVal(rec, idx, "route_id")
+				if id == "" {
+					continue
+				}
+				if _, dup := seen[id]; dup {
+					continue
+				}
+				rawType := colVal(rec, idx, "route_type")
+				rt, err := strconv.Atoi(rawType)
+				if rawType == "" || err != nil || rt < 0 {
+					return nil, fmt.Errorf("route %s has invalid route_type %q", id, rawType)
+				}
+				seen[id] = struct{}{}
+				count++
+				return []any{
+					versionID,
+					id,
+					colVal(rec, idx, "agency_id"),
+					colVal(rec, idx, "route_short_name"),
+					colVal(rec, idx, "route_long_name"),
+					int16(rt),
+					string(MapGTFSRouteType(rt)),
+				}, nil
+			}
+		}),
 	)
-	return len(rows), err
+	return count, err
 }

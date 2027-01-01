@@ -53,7 +53,20 @@ interface ActiveJourneyContextValue {
   dismissArrival: () => void;
 }
 
+interface ActiveJourneyActions {
+  startJourney: (params: StartJourneyParams) => Promise<boolean>;
+  setMode: (mode: JourneyMode) => void;
+  advanceStep: () => void;
+  triggerDisruption: () => void;
+  acknowledgeDisruption: (applyChange?: boolean) => void;
+  setFeedStatus: (feedStatus: JourneyFeedStatus) => void;
+  setAutoSimulate: (enabled: boolean) => void;
+  endJourney: () => void;
+  dismissArrival: () => void;
+}
+
 const ActiveJourneyContext = createContext<ActiveJourneyContextValue | null>(null);
+const ActiveJourneyActionsContext = createContext<ActiveJourneyActions | null>(null);
 
 export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<JourneyStatus>('idle');
@@ -123,6 +136,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
 
   const triggerDisruption = useCallback(() => {
     if (status !== 'active') return;
+    playHaptic('warning');
     setStatus('disrupted');
     setMode('updates');
   }, [status]);
@@ -206,6 +220,25 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
   const remainingMinutes = countdown?.(currentStepIndex,
     cursor.exiting ? guidedJourney?.steps[currentStepIndex].minutes : undefined) ?? 0;
 
+  const actions = useMemo<ActiveJourneyActions>(() => ({
+    startJourney,
+    setMode,
+    advanceStep,
+    triggerDisruption,
+    acknowledgeDisruption,
+    setFeedStatus,
+    setAutoSimulate,
+    endJourney,
+    dismissArrival,
+  }), [
+    startJourney,
+    advanceStep,
+    triggerDisruption,
+    acknowledgeDisruption,
+    endJourney,
+    dismissArrival,
+  ]);
+
   const value = useMemo<ActiveJourneyContextValue>(() => ({
     status,
     mode,
@@ -219,15 +252,7 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     acknowledgedUpdate,
     feedStatus,
     autoSimulate,
-    startJourney,
-    setMode,
-    advanceStep,
-    triggerDisruption,
-    acknowledgeDisruption,
-    setFeedStatus,
-    setAutoSimulate,
-    endJourney,
-    dismissArrival,
+    ...actions,
   }), [
     status,
     mode,
@@ -240,19 +265,22 @@ export function ActiveJourneyProvider({ children }: { children: ReactNode }) {
     acknowledgedUpdate,
     feedStatus,
     autoSimulate,
-    startJourney,
-    advanceStep,
-    triggerDisruption,
-    acknowledgeDisruption,
-    endJourney,
-    dismissArrival,
+    actions,
   ]);
 
   return (
-    <ActiveJourneyContext.Provider value={value}>
-      {children}
-    </ActiveJourneyContext.Provider>
+    <ActiveJourneyActionsContext.Provider value={actions}>
+      <ActiveJourneyContext.Provider value={value}>
+        {children}
+      </ActiveJourneyContext.Provider>
+    </ActiveJourneyActionsContext.Provider>
   );
+}
+
+export function useActiveJourneyActions() {
+  const ctx = useContext(ActiveJourneyActionsContext);
+  if (!ctx) throw new Error('useActiveJourneyActions must be used within ActiveJourneyProvider');
+  return ctx;
 }
 
 export function useActiveJourney() {

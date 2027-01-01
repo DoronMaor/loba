@@ -5,12 +5,17 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/DoronMaor/loba/services/backend/internal/auth"
+	"github.com/DoronMaor/loba/services/backend/internal/platform/cache"
 	"github.com/DoronMaor/loba/services/backend/internal/realtime"
 	"github.com/DoronMaor/loba/services/backend/internal/routing"
 	"github.com/DoronMaor/loba/services/backend/internal/transit"
@@ -23,14 +28,21 @@ type ReadinessCheck func(ctx context.Context) error
 
 // Dependencies wires optional health/readiness probes, transit store, planner, tracker, and logger.
 type Dependencies struct {
-	Logger         *slog.Logger
-	Version        string
-	Checks         map[string]ReadinessCheck
-	TransitStore   *transit.Store
-	Planner        *routing.Service
-	VehicleTracker *realtime.Tracker
-	RealtimeMode   string
-	DevAPIToken    string
+	Logger             *slog.Logger
+	Version            string
+	Environment        string
+	Checks             map[string]ReadinessCheck
+	TransitStore       *transit.Store
+	Planner            *routing.Service
+	VehicleTracker     *realtime.Tracker
+	RealtimeCache      cache.Cache
+	RealtimeMode       string
+	DevAPIToken        string
+	CORSAllowedOrigins []string
+	RateLimitRPM       int
+	TrustProxyHeaders  bool
+	AuthVerifier       auth.TokenVerifier
+	RequireAuth        bool
 }
 
 // ProblemDetails follows RFC 9457 for API error responses.
@@ -55,12 +67,20 @@ func NewRouter(deps Dependencies) http.Handler {
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	if deps.TrustProxyHeaders {
+		r.Use(middleware.RealIP)
+	}
 	r.Use(middleware.Recoverer)
-	r.Use(middleware.Timeout(15 * time.Second))
+	r.Use(middleware.Timeout(12 * time.Second))
 	r.Use(middleware.Compress(5))
-	r.Use(corsMiddleware)
+	r.Use(corsMiddleware(deps.Environment, deps.CORSAllowedOrigins))
 	r.Use(requestLogger(logger))
+	if deps.RateLimitRPM > 0 {
+		r.Use(rateLimitMiddleware(deps.RateLimitRPM))
+	}
+	if deps.AuthVerifier != nil {
+		r.Use(auth.Middleware(deps.AuthVerifier))
+	}
 	if deps.DevAPIToken != "" {
 		r.Use(devTokenMiddleware(deps.DevAPIToken))
 	}
@@ -110,8 +130,10 @@ func NewRouter(deps Dependencies) http.Handler {
 				"status":  "unloaded",
 				"version": nil,
 			}
+			var datasetID int64
 			if deps.TransitStore != nil {
 				if ds, err := deps.TransitStore.ActiveDataset(r.Context()); err == nil && ds != nil {
+					datasetID = ds.ID
 					staticStatus["status"] = "active"
 					staticStatus["version"] = ds.VersionTag
 					staticStatus["activatedAt"] = ds.ActivatedAt
@@ -127,21 +149,28 @@ func NewRouter(deps Dependencies) http.Handler {
 			} else if deps.VehicleTracker != nil && rtMode == string(realtime.StateSimulated) {
 				rtStatus = "simulated"
 			}
+			feeds := map[string]any{"siri": map[string]any{"mode": rtMode, "status": rtStatus}}
+			if snapshot, ok := realtime.ReadSnapshot(r.Context(), deps.RealtimeCache, datasetID); ok {
+				status := "active"
+				if snapshot.Mode == realtime.StateSimulated {
+					status = "simulated"
+				}
+				feeds["gtfsRt"] = map[string]any{"mode": snapshot.Mode, "status": status, "checkedAt": snapshot.CheckedAt}
+			}
 			writeJSON(w, http.StatusOK, map[string]any{
 				"staticDataset": staticStatus,
-				"realtimeFeeds": map[string]any{
-					"siri": map[string]any{
-						"mode":   rtMode,
-						"status": rtStatus,
-					},
-				},
-				"checkedAt": time.Now().UTC().Format(time.RFC3339),
+				"realtimeFeeds": feeds,
+				"checkedAt":     time.Now().UTC().Format(time.RFC3339),
 			})
 		})
 
 		r.Get("/stops", func(w http.ResponseWriter, r *http.Request) {
 			west, south, east, north, ok := parseBBox(w, r)
 			if !ok {
+				return
+			}
+			if (east-west) > 5.0 || (north-south) > 5.0 {
+				WriteProblem(w, r, http.StatusBadRequest, "Invalid bbox", "Bounding box span must not exceed 5 degrees")
 				return
 			}
 			if r.URL.Query().Get("group") == "true" {
@@ -173,7 +202,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			writeJSON(w, http.StatusOK, map[string]any{"stops": stops})
 		})
 
-		r.Get("/stops/search", func(w http.ResponseWriter, r *http.Request) {
+		registerSearch(r, "/stops/search", func(w http.ResponseWriter, r *http.Request, near *transit.SearchPoint) {
 			q := strings.TrimSpace(r.URL.Query().Get("q"))
 			mode := transit.Mode(r.URL.Query().Get("mode"))
 			if mode != "" && mode != transit.ModeRail && mode != transit.ModeLightRail {
@@ -189,7 +218,7 @@ func NewRouter(deps Dependencies) http.Handler {
 				return
 			}
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-			stops, err := deps.TransitStore.SearchStops(r.Context(), q, limit, mode)
+			stops, err := deps.TransitStore.SearchStops(r.Context(), q, limit, mode, near)
 			if err != nil {
 				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to search stops")
 				return
@@ -274,7 +303,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			writeJSON(w, http.StatusOK, map[string]any{"directions": directions})
 		})
 
-		r.Get("/lines", func(w http.ResponseWriter, r *http.Request) {
+		registerSearch(r, "/lines", func(w http.ResponseWriter, r *http.Request, near *transit.SearchPoint) {
 			if deps.TransitStore == nil {
 				writeJSON(w, http.StatusOK, map[string]any{"lines": []transit.Route{}})
 				return
@@ -285,7 +314,7 @@ func NewRouter(deps Dependencies) http.Handler {
 				return
 			}
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-			lines, err := deps.TransitStore.ListLines(r.Context(), q, limit)
+			lines, err := deps.TransitStore.ListLines(r.Context(), q, limit, near)
 			if err != nil {
 				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to query lines")
 				return
@@ -293,7 +322,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			writeJSON(w, http.StatusOK, map[string]any{"lines": lines})
 		})
 
-		r.Get("/places/search", func(w http.ResponseWriter, r *http.Request) {
+		registerSearch(r, "/places/search", func(w http.ResponseWriter, r *http.Request, near *transit.SearchPoint) {
 			q := strings.TrimSpace(r.URL.Query().Get("q"))
 			if q == "" || len(q) > 256 {
 				WriteProblem(w, r, http.StatusBadRequest, "Invalid search", "Expected a place search query of 1 to 256 bytes")
@@ -304,7 +333,7 @@ func NewRouter(deps Dependencies) http.Handler {
 				return
 			}
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-			places, err := deps.TransitStore.SearchPlaces(r.Context(), q, limit)
+			places, err := deps.TransitStore.SearchPlaces(r.Context(), q, limit, near)
 			if err != nil {
 				WriteProblem(w, r, http.StatusInternalServerError, "Database Error", "Failed to search places")
 				return
@@ -313,6 +342,13 @@ func NewRouter(deps Dependencies) http.Handler {
 		})
 
 		r.Post("/routes/plan", func(w http.ResponseWriter, r *http.Request) {
+			if deps.RequireAuth {
+				p, ok := auth.PrincipalFromContext(r.Context())
+				if !ok || p.Anonymous || p.Subject == "" {
+					WriteProblem(w, r, http.StatusUnauthorized, "Unauthorized", "Authentication required for route planning.")
+					return
+				}
+			}
 			if deps.Planner == nil {
 				WriteProblem(w, r, http.StatusServiceUnavailable, "Routing unavailable", "Route planning is not configured")
 				return
@@ -328,13 +364,25 @@ func NewRouter(deps Dependencies) http.Handler {
 					WriteProblem(w, r, http.StatusServiceUnavailable, "Routing unavailable", "No routing candidate provider is configured")
 					return
 				}
-				WriteProblem(w, r, http.StatusBadRequest, "Routing failed", err.Error())
+				if errors.Is(err, routing.ErrInvalidInput) {
+					WriteProblem(w, r, http.StatusBadRequest, "Invalid route request", err.Error())
+					return
+				}
+				logger.Error("routing_plan_failed", slog.String("error", err.Error()), slog.String("request_id", middleware.GetReqID(r.Context())))
+				WriteProblem(w, r, http.StatusBadGateway, "Routing failed", "Unable to compute routes right now")
 				return
 			}
 			writeJSON(w, http.StatusOK, res)
 		})
 
 		r.Get("/itineraries/{id}", func(w http.ResponseWriter, r *http.Request) {
+			if deps.RequireAuth {
+				p, ok := auth.PrincipalFromContext(r.Context())
+				if !ok || p.Anonymous || p.Subject == "" {
+					WriteProblem(w, r, http.StatusUnauthorized, "Unauthorized", "Authentication required to access itineraries.")
+					return
+				}
+			}
 			if deps.Planner == nil {
 				WriteProblem(w, r, http.StatusServiceUnavailable, "Routing unavailable", "Route planning is not configured")
 				return
@@ -347,6 +395,27 @@ func NewRouter(deps Dependencies) http.Handler {
 			writeJSON(w, http.StatusOK, it)
 		})
 
+		readRealtime := func(ctx context.Context) (realtime.Snapshot, bool) {
+			if deps.RealtimeCache == nil || deps.TransitStore == nil {
+				return realtime.Snapshot{}, false
+			}
+			active, _ := deps.TransitStore.ActiveDataset(ctx)
+			if active == nil {
+				return realtime.Snapshot{}, false
+			}
+			return realtime.ReadSnapshot(ctx, deps.RealtimeCache, active.ID)
+		}
+		r.Get("/alerts", func(w http.ResponseWriter, r *http.Request) {
+			snapshot, ok := readRealtime(r.Context())
+			if !ok {
+				writeJSON(w, http.StatusOK, map[string]any{"status": "unavailable", "alerts": []realtime.Alert{}})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"status": "available", "source": snapshot.Mode, "checkedAt": snapshot.CheckedAt,
+				"alerts": snapshot.ActiveAlerts(time.Now().UTC()),
+			})
+		})
 		r.Get("/vehicles", func(w http.ResponseWriter, r *http.Request) {
 			west, south, east, north, ok := parseBBox(w, r)
 			if !ok {
@@ -359,7 +428,12 @@ func NewRouter(deps Dependencies) http.Handler {
 			now := time.Now().UTC()
 			vehicles := []realtime.VehicleObservation{}
 			status := "unavailable"
-			if deps.VehicleTracker != nil {
+			checkedAt := now
+			if snapshot, ok := readRealtime(r.Context()); ok {
+				vehicles = snapshot.Viewport(west, south, east, north, now)
+				mode, checkedAt = string(snapshot.Mode), snapshot.CheckedAt
+				status = "available"
+			} else if deps.VehicleTracker != nil && mode != string(realtime.StateUnavailable) {
 				vehicles = deps.VehicleTracker.QueryViewport(west, south, east, north, now)
 				status = "available"
 			}
@@ -367,7 +441,7 @@ func NewRouter(deps Dependencies) http.Handler {
 				"source":    mode,
 				"status":    status,
 				"vehicles":  vehicles,
-				"checkedAt": now.Format(time.RFC3339),
+				"checkedAt": checkedAt.Format(time.RFC3339),
 			})
 		})
 	})
@@ -431,17 +505,86 @@ func parseBBox(w http.ResponseWriter, r *http.Request) (west, south, east, north
 	return west, south, east, north, true
 }
 
-func corsMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type, Authorization, X-Device-Id")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+func corsMiddleware(env string, allowedOrigins []string) func(http.Handler) http.Handler {
+	allowSet := make(map[string]struct{}, len(allowedOrigins))
+	for _, o := range allowedOrigins {
+		allowSet[o] = struct{}{}
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			origin := r.Header.Get("Origin")
+			if len(allowSet) > 0 {
+				if _, ok := allowSet[origin]; ok {
+					w.Header().Set("Access-Control-Allow-Origin", origin)
+					w.Header().Add("Vary", "Origin")
+				}
+			} else if env != "production" {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+			}
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type, Authorization, X-Device-Id")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func rateLimitMiddleware(rpm int) func(http.Handler) http.Handler {
+	type bucket struct {
+		count   int
+		resetAt time.Time
+	}
+	const maxBuckets = 10000
+	var mu sync.Mutex
+	buckets := make(map[string]*bucket)
+
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1/health" || r.URL.Path == "/api/v1/ready" || r.Method == http.MethodOptions {
+				next.ServeHTTP(w, r)
+				return
+			}
+			ip := r.RemoteAddr
+			if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+				ip = host
+			}
+			now := time.Now()
+			mu.Lock()
+			b, ok := buckets[ip]
+			if !ok {
+				if len(buckets) >= maxBuckets {
+					for k, existing := range buckets {
+						if now.After(existing.resetAt) {
+							delete(buckets, k)
+						}
+					}
+					if len(buckets) >= maxBuckets {
+						mu.Unlock()
+						WriteProblem(w, r, http.StatusTooManyRequests, "Too Many Requests", "Rate limit exceeded.")
+						return
+					}
+				}
+				b = &bucket{resetAt: now.Add(time.Minute)}
+				buckets[ip] = b
+			}
+			if now.After(b.resetAt) {
+				b.count = 0
+				b.resetAt = now.Add(time.Minute)
+			}
+			b.count++
+			allowed := b.count <= rpm
+			mu.Unlock()
+			if !allowed {
+				w.Header().Set("Retry-After", "60")
+				WriteProblem(w, r, http.StatusTooManyRequests, "Too Many Requests", "Rate limit exceeded.")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func devTokenMiddleware(token string) func(http.Handler) http.Handler {
@@ -470,11 +613,30 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			next.ServeHTTP(ww, r)
 			logger.Info("http_request",
 				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+				slog.String("route", chi.RouteContext(r.Context()).RoutePattern()),
 				slog.Int("status", ww.Status()),
 				slog.Int64("duration_ms", time.Since(start).Milliseconds()),
 				slog.String("request_id", middleware.GetReqID(r.Context())),
 			)
 		})
 	}
+}
+
+func registerSearch(router chi.Router, path string, handler func(http.ResponseWriter, *http.Request, *transit.SearchPoint)) {
+	router.Get(path, func(w http.ResponseWriter, r *http.Request) { handler(w, r, nil) })
+	router.Post(path, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		var point struct {
+			Lat *float64 `json:"lat"`
+			Lon *float64 `json:"lon"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&point) != nil || decoder.Decode(new(any)) != io.EOF ||
+			point.Lat == nil || point.Lon == nil || *point.Lat < -90 || *point.Lat > 90 || *point.Lon < -180 || *point.Lon > 180 {
+			WriteProblem(w, r, http.StatusBadRequest, "Invalid location", "Expected latitude and longitude")
+			return
+		}
+		handler(w, r, &transit.SearchPoint{Lat: *point.Lat, Lon: *point.Lon})
+	})
 }

@@ -3,19 +3,17 @@ import { walkingInstruction } from '@/i18n/transport-copy';
 import { sameLocalDay } from '@/lib/time/trip-time';
 import { forwardChevron, interfaceDirection } from '@/i18n/interface-locale';
 import { typeWeight } from '@/theme/typography';
-import { transportColors } from '@/services/transit/transport-mode';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppText, type AppTextProps } from '@/components/ui/app-text';
 import type { PreviewRoute, RouteLeg } from '@/services/planning/planning';
 import { getConnectionWindow } from '@/lib/time/connection-window';
-import { AtlasFact, AtlasHeading, AtlasNote, atlasLeadingTextAlign, atlasCopy as t } from '@/components/ui/fold-atlas';
+import { AtlasFact, AtlasHeading, AtlasNote, atlasLeadingTextAlign, isolateTransitValue, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { modeName, routeFareLabel, transitDay } from '../lib/planning-labels';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { Icon } from '@/components/icons/icon';
-import { atlas, colors, radii, spacing, typography } from '@/theme/index';
-import { JourneyMapPreview } from './route-map-preview';
+import { colors, radii, spacing, useTheme, themedStyles } from '@/theme/index';
 
 function Text({ style, ...props }: AppTextProps) {
   return <AppText {...props} style={[style, { textAlign: atlasLeadingTextAlign() }]} />;
@@ -30,6 +28,7 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
   color?: string;
   endpoint: 'start' | 'board' | 'exit' | 'end';
 }) {
+  const styles = useStyles();
   return (
     <View accessible accessibilityLabel={`${action} ${name}, ${time}`} style={styles.row}>
       <View style={styles.track}>
@@ -46,43 +45,61 @@ function Stop({ action, name, time, color = colors.ink, endpoint }: {
   );
 }
 
+function lineParams(leg: Transit, route: PreviewRoute) {
+  if (!route.source) return { id: leg.line, routeId: route.id, legId: leg.legId };
+  if (!leg.gtfsRouteId) return;
+  return {
+    id: leg.gtfsRouteId, source: 'gtfs',
+    ...(leg.fromStopId && leg.toStopId && {
+      fromStopId: leg.fromStopId, toStopId: leg.toStopId,
+      boardAt: leg.boardAt, alightAt: leg.alightAt,
+      ...(leg.stops != null && { stopCount: String(leg.stops) }),
+    }),
+  };
+}
+
 function TransitStep({ leg, route }: { leg: Transit; route: PreviewRoute }) {
-  const color = transportColors[leg.kind];
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const color = colors.transit[leg.kind];
   const service = modeName(leg.kind);
-  if (route.source) return (
+  const params = lineParams(leg, route);
+  const toward = leg.headsign ? t('Toward ', 'לכיוון ') + isolateTransitValue(leg.headsign) : '';
+  const stops = leg.stops == null ? '' : leg.stops === 1 ? t('1 stop', 'תחנה אחת') : t(`${leg.stops} stops`, `${leg.stops} תחנות`);
+  const duration = t(`${leg.minutes} min`, `${leg.minutes} דק׳`);
+  const range = isolateTransitValue(leg.boardAt + '–' + leg.alightAt);
+  const description = [service + ' ' + leg.line, toward, range, t(`${leg.minutes} minutes`, `${leg.minutes} דקות`), stops].filter(Boolean).join(', ');
+  const summary = (
     <>
-      {!!leg.from && <Stop endpoint="board" action={t('Board at','עלייה בתחנת')} name={leg.from} time={leg.boardAt} color={color} />}
-      <View style={styles.row}>
-        <ServiceBadge mode={leg.kind} line={leg.line} decorative />
-        <Text style={styles.rideTime}>{service} · {leg.boardAt}–{leg.alightAt} · {t(`${leg.minutes} min`, `${leg.minutes} דק׳`)}</Text>
+      <ServiceBadge mode={leg.kind} line={leg.line} decorative />
+      <View style={styles.rideInfo}>
+        {!!toward && <Text style={styles.rideTitle}>{toward}</Text>}
+        <Text style={styles.rideTime}>{[duration, stops, (!leg.from || !leg.to) && range].filter(Boolean).join(' · ')}</Text>
       </View>
-      {!!leg.to && <Stop endpoint="exit" action={t('Get off at','ירידה בתחנת')} name={leg.to} time={leg.alightAt} color={color} />}
     </>
   );
   return (
     <>
-      <Stop endpoint="board" action={t('Board at','עלייה בתחנת')} name={leg.from} time={leg.boardAt} color={color} />
+      {!!leg.from && <Stop endpoint="board" action={t('Board at','עלייה בתחנת')} name={leg.from} time={leg.boardAt} color={color} />}
       <View style={styles.row}>
         <View style={styles.track}><View style={[styles.line, { backgroundColor: color }]} /></View>
-        <FeedbackPressable
-          accessibilityRole="button"
-          accessibilityLabel={t(`${service} ${leg.line}, ${leg.minutes} minutes, ${leg.stops} stops. View line details`, `${service} ${leg.line}, ${leg.minutes} דקות, ${leg.stops} תחנות. הצגת פרטי הקו`)}
-          onPress={() => router.push({ pathname: '/lines/[id]', params: {
-            id: leg.line, routeId: route.id, legId: leg.legId,
-          } })}
-          style={styles.service}
-        >
-          <ServiceBadge mode={leg.kind} line={leg.line} decorative />
-          <Text style={styles.rideTime}>{service} · {t(`${leg.minutes} min · ${leg.stops} stops`, `${leg.minutes} דק׳ · ${leg.stops} תחנות`)}</Text>
-          <Text style={styles.chevron}>{forwardChevron()}</Text>
-        </FeedbackPressable>
+        {params ? (
+          <FeedbackPressable accessibilityRole="button" style={styles.service}
+            accessibilityLabel={description + t('. View line details', '. הצגת פרטי הקו')}
+            onPress={() => router.push({ pathname: '/lines/[id]', params })}>
+            {summary}
+            <Text style={styles.chevron}>{forwardChevron()}</Text>
+          </FeedbackPressable>
+        ) : <View accessible accessibilityLabel={description} style={styles.service}>{summary}</View>}
       </View>
-      <Stop endpoint="exit" action={t('Get off at','ירידה בתחנת')} name={leg.to} time={leg.alightAt} color={color} />
+      {!!leg.to && <Stop endpoint="exit" action={t('Get off at','ירידה בתחנת')} name={leg.to} time={leg.alightAt} color={color} />}
     </>
   );
 }
 
 function Connection({ leg }: { leg: Exclude<RouteLeg, Transit> }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const transfer = leg.kind === 'transfer';
   const label = walkingInstruction(leg.label);
   return (
@@ -101,6 +118,7 @@ export function RouteItinerary({ origin, destination, route }: {
   destination: string;
   route: PreviewRoute;
 }) {
+  const styles = useStyles();
   const textAlign = atlasLeadingTextAlign();
   const overnight = !sameLocalDay(route.departure, route.arrival);
   const access = route.pickupMinutes + route.walkMinutes;
@@ -109,10 +127,9 @@ export function RouteItinerary({ origin, destination, route }: {
   const tight = !route.source && !!first && access >= route.nextBusMinutes;
   return (
     <>
-      {route.geometry.length === 0 ? <AtlasNote>{t('Route geometry unavailable','תוואי המסלול אינו זמין')}</AtlasNote>
-        : <View style={styles.map}><JourneyMapPreview route={route} origin={origin} destination={destination} /></View>}
       <View style={[styles.card, { direction: interfaceDirection() }]}>
         <AtlasHeading textAlign={textAlign} title={destination} detail={transitDay(route.departure)} />
+        {!route.geometry.length && <AtlasNote>{t('Route geometry unavailable','תוואי המסלול אינו זמין')}</AtlasNote>}
         <View style={styles.summary}>
           <Text style={styles.duration}>{t(`${route.minutes} min`, `${route.minutes} דק׳`)}</Text>
           <Text style={styles.arrival}>{t('Arrive ','הגעה ')}{overnight ? transitDay(route.arrival) + t(' at ',' בשעה ') : ''}{route.arrivalAt}</Text>
@@ -137,8 +154,7 @@ export function RouteItinerary({ origin, destination, route }: {
   );
 }
 
-const styles = StyleSheet.create({
-  map: { height: 190, borderRadius: atlas.radius, overflow: 'hidden', backgroundColor: colors.mapBg },
+const useStyles = themedStyles(({ atlas, colors, typography }) => StyleSheet.create({
   card: { paddingVertical:spacing.sm, gap:spacing.xs, backgroundColor:atlas.paper },
   meta: typography.hint,
   destination: { ...typography.sectionTitle, marginTop: 4 },
@@ -161,11 +177,13 @@ const styles = StyleSheet.create({
   service: { flex: 1, flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
   badge: { flexDirection: 'row', alignItems: 'center', borderRadius: radii.sm, paddingHorizontal: 8, paddingVertical: 5, gap: 4 },
   lineName: { ...typography.body, color: colors.white, writingDirection: 'ltr' },
-  rideTime: { ...typography.description, flex: 1 },
+  rideInfo: { flex: 1, gap: 2 },
+  rideTitle: { ...typography.body, fontWeight: typeWeight.semibold },
+  rideTime: typography.description,
   chevron: { ...typography.sectionTitle, color: colors.inkMuted },
   connection: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs },
   transfer: { backgroundColor: colors.accentSoft, paddingHorizontal: spacing.sm, borderRadius: radii.sm, marginVertical: 4 },
   note: { ...typography.description, flex: 1 },
   transferText: { color: colors.accent, fontWeight: typeWeight.semibold },
   delay: { ...typography.hint, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
-});
+}));

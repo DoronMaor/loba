@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+	_ "time/tzdata" // Keep the schedule available in containers without system zoneinfo.
 
 	"github.com/DoronMaor/loba/services/backend/internal/platform/config"
 	"github.com/DoronMaor/loba/services/backend/internal/platform/logging"
@@ -33,15 +34,6 @@ func main() {
 		gtfsURL = transit.DefaultIsraelGTFSURL
 	}
 
-	intervalHours := 24
-	if raw := os.Getenv("LOBA_GTFS_REFRESH_INTERVAL_HOURS"); raw != "" {
-		if h, err := strconv.Atoi(raw); err == nil && h > 0 {
-			intervalHours = h
-		} else {
-			logger.Warn("invalid_gtfs_refresh_interval", slog.String("value", raw), slog.Int("default_hours", intervalHours))
-		}
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -52,6 +44,16 @@ func main() {
 	}
 	defer pool.Close()
 
+	if len(os.Args) == 2 && os.Args[1] == "--backfill-labels" {
+		runCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+		defer cancel()
+		if err := transit.BackfillActiveLabels(runCtx, pool); err != nil {
+			logger.Error("gtfs_label_backfill_failed", slog.String("error", err.Error()))
+			os.Exit(1)
+		}
+		logger.Info("gtfs_label_backfill_complete")
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--backfill-shapes" {
 		runCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 		defer cancel()
@@ -63,8 +65,17 @@ func main() {
 		return
 	}
 
+	importTimeout := 60 * time.Minute
+	if raw := os.Getenv("LOBA_GTFS_IMPORT_TIMEOUT_MINUTES"); raw != "" {
+		if minutes, parseErr := strconv.Atoi(raw); parseErr == nil && minutes > 0 && minutes <= 1440 {
+			importTimeout = time.Duration(minutes) * time.Minute
+		} else {
+			logger.Warn("invalid_gtfs_import_timeout", slog.Int("default_minutes", 60))
+		}
+	}
 	runOnce := func() {
-		runCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+		transit.RefreshRailStrategic(ctx, pool, logger)
+		runCtx, cancel := context.WithTimeout(ctx, importTimeout)
 		defer cancel()
 		res, err := transit.IngestGTFSFromURL(runCtx, pool, gtfsURL, logger)
 		if err != nil {
@@ -79,19 +90,53 @@ func main() {
 		)
 	}
 
-	logger.Info("gtfs_scheduler_started", slog.Int("interval_hours", intervalHours), slog.String("url", gtfsURL))
+	location, err := time.LoadLocation("Asia/Jerusalem")
+	if err != nil {
+		logger.Error("gtfs_scheduler_timezone_failed", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	refreshTime := os.Getenv("LOBA_GTFS_REFRESH_TIME")
+	if refreshTime == "" {
+		refreshTime = defaultRefreshTime
+	}
+	daily, ok := parseRefreshTime(refreshTime)
+	if !ok {
+		logger.Warn("invalid_gtfs_refresh_time", slog.String("value", refreshTime), slog.String("default", defaultRefreshTime))
+		refreshTime = defaultRefreshTime
+		daily, _ = parseRefreshTime(refreshTime)
+	}
+
+	logger.Info("gtfs_scheduler_started", slog.String("refresh_time", refreshTime), slog.String("timezone", location.String()))
 	runOnce()
 
-	ticker := time.NewTicker(time.Duration(intervalHours) * time.Hour)
-	defer ticker.Stop()
-
-	for {
+	for ctx.Err() == nil {
+		next := nextRefresh(time.Now().In(location), daily)
+		logger.Info("gtfs_refresh_scheduled", slog.Time("next_run", next))
+		timer := time.NewTimer(time.Until(next))
 		select {
 		case <-ctx.Done():
-			logger.Info("gtfs_scheduler_stopped")
-			return
-		case <-ticker.C:
+			timer.Stop()
+		case <-timer.C:
 			runOnce()
 		}
 	}
+	logger.Info("gtfs_scheduler_stopped")
+}
+
+const defaultRefreshTime = "04:00"
+
+func parseRefreshTime(value string) (time.Time, bool) {
+	clock, err := time.Parse("15:04", value)
+	return clock, err == nil && clock.Format("15:04") == value
+}
+
+// nextRefresh calculates the next local calendar occurrence, including across DST.
+func nextRefresh(now, clock time.Time) time.Time {
+	y, m, d := now.Date()
+	loc := now.Location()
+	today := time.Date(y, m, d, clock.Hour(), clock.Minute(), 0, 0, loc)
+	if today.After(now) {
+		return today
+	}
+	return time.Date(y, m, d+1, clock.Hour(), clock.Minute(), 0, 0, loc)
 }

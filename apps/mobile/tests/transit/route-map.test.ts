@@ -1,6 +1,9 @@
+import { loadTestCatalog } from '../helpers/transit-catalog';
 import { listPreviewRoutes } from '../../src/services/planning/planning';
 import { transitApi } from '../../src/services/transit/transit';
 import { createRouteMapStyle, getSampleRouteBuses } from '../../src/services/transit/route-map';
+
+beforeAll(loadTestCatalog);
 
 test('the selected itinerary supplies the geometry for the offline map', async () => {
   const preview = await listPreviewRoutes('azrieli', { pickupMinutes: 0, dropoff: false });

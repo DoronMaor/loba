@@ -18,7 +18,10 @@ const (
 	maxInMemoryItineraries = 500
 )
 
-var ErrNoProvider = errors.New("no routing candidate provider configured")
+var (
+	ErrNoProvider   = errors.New("no routing candidate provider configured")
+	ErrInvalidInput = errors.New("invalid route planning request")
+)
 
 // PlanResponse is returned by POST /api/v1/routes/plan.
 type PlanResponse struct {
@@ -61,14 +64,23 @@ func NewService(provider CandidateProvider, source string, c cache.Cache) *Servi
 func (s *Service) Plan(ctx context.Context, req PlanRequest) (PlanResponse, error) {
 	if !validCoord(req.OriginLat, -90, 90) || !validCoord(req.OriginLon, -180, 180) ||
 		!validCoord(req.DestinationLat, -90, 90) || !validCoord(req.DestinationLon, -180, 180) {
-		return PlanResponse{}, fmt.Errorf("invalid origin or destination coordinates")
+		return PlanResponse{}, fmt.Errorf("%w: invalid origin or destination coordinates", ErrInvalidInput)
 	}
 	if !req.DepartAt.IsZero() && !req.ArriveBy.IsZero() {
-		return PlanResponse{}, fmt.Errorf("provide departAt or arriveBy")
+		return PlanResponse{}, fmt.Errorf("%w: provide departAt or arriveBy", ErrInvalidInput)
 	}
 	if req.BuildingExitSeconds < 0 || req.BuildingExitSeconds > 2100 ||
 		req.DestinationAccessSeconds < 0 || req.DestinationAccessSeconds > 600 {
-		return PlanResponse{}, fmt.Errorf("invalid access time")
+		return PlanResponse{}, fmt.Errorf("%w: invalid access time", ErrInvalidInput)
+	}
+	if req.WalkingSpeedMPS != 0 && (math.IsNaN(req.WalkingSpeedMPS) || math.IsInf(req.WalkingSpeedMPS, 0) ||
+		req.WalkingSpeedMPS < 0.4 || req.WalkingSpeedMPS > 3.5) {
+		return PlanResponse{}, fmt.Errorf("%w: walkingSpeedMps must be between 0.4 and 3.5", ErrInvalidInput)
+	}
+	if req.ServiceDate != "" {
+		if day, err := time.Parse(time.DateOnly, req.ServiceDate); err != nil || day.Format(time.DateOnly) != req.ServiceDate {
+			return PlanResponse{}, fmt.Errorf("%w: serviceDate must be YYYY-MM-DD", ErrInvalidInput)
+		}
 	}
 	if req.DepartAt.IsZero() {
 		req.DepartAt = time.Now().UTC()
@@ -84,7 +96,11 @@ func (s *Service) Plan(ctx context.Context, req PlanRequest) (PlanResponse, erro
 	for i := range ranked {
 		ranked[i].Source = s.source
 		if ranked[i].ID == "" {
-			ranked[i].ID = newItineraryID()
+			id, err := newItineraryID()
+			if err != nil {
+				return PlanResponse{}, fmt.Errorf("generate itinerary id: %w", err)
+			}
+			ranked[i].ID = id
 		}
 		s.save(ctx, ranked[i])
 	}
@@ -135,10 +151,10 @@ func validCoord(v, minV, maxV float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= minV && v <= maxV
 }
 
-func newItineraryID() string {
-	var b [8]byte
+func newItineraryID() (string, error) {
+	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("it-%d", time.Now().UnixNano())
+		return "", err
 	}
-	return "it-" + hex.EncodeToString(b[:])
+	return "it-" + hex.EncodeToString(b[:]), nil
 }

@@ -4,7 +4,7 @@ import { router, type Href } from 'expo-router';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { buttons, colors, typography } from '@/theme';
+import { themedStyles } from '@/theme';
 import { FeedbackPressable } from './feedback-pressable';
 
 export function BackButton({
@@ -22,6 +22,7 @@ export function BackButton({
   dark?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   // LRM pins the punctuation direction: bidi must not mirror the arrow again.
   const backGlyph = backChevron();
   const { top } = useSafeAreaInsets();
@@ -54,7 +55,7 @@ export function BackButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ buttons, colors, typography }) => StyleSheet.create({
   floating: {
     ...buttons.iconCircle,
     position: 'absolute',
@@ -89,4 +90,4 @@ const styles = StyleSheet.create({
   darkText: {
     color: colors.white,
   },
-});
+}));

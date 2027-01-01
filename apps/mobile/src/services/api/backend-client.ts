@@ -27,7 +27,17 @@ const DEFAULT_HOST = resolveDefaultHost();
 const DEFAULT_API_BASE = `http://${DEFAULT_HOST}:8080/api/v1`;
 
 export function getBackendApiBaseUrl(): string {
-  return process.env.EXPO_PUBLIC_LOBA_API_URL?.replace(/\/+$/, '') || DEFAULT_API_BASE;
+  const configured = process.env.EXPO_PUBLIC_LOBA_API_URL?.replace(/\/+$/, '');
+  if (!configured) {
+    if (!__DEV__) {
+      throw new Error('EXPO_PUBLIC_LOBA_API_URL must be set to an HTTPS URL in release builds.');
+    }
+    return DEFAULT_API_BASE;
+  }
+  if (!__DEV__ && !configured.startsWith('https://')) {
+    throw new Error('EXPO_PUBLIC_LOBA_API_URL must use https:// in release builds.');
+  }
+  return configured;
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3000): Promise<T | null> {
@@ -38,7 +48,7 @@ async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3000): 
   signal?.addEventListener('abort', abort, { once: true });
   const timer = setTimeout(abort, timeoutMs);
   try {
-    const devToken = process.env.EXPO_PUBLIC_LOBA_API_TOKEN;
+    const devToken = __DEV__ ? process.env.EXPO_PUBLIC_LOBA_API_TOKEN : undefined;
     const res = await fetch(url, {
       ...init,
       headers: {
@@ -61,7 +71,12 @@ async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3000): 
 
 export type StopBounds = [west: number, south: number, east: number, north: number];
 
+export type StopRestriction = 'pickup_only' | 'dropoff_only' | 'no_service';
+export type BackendLineStop = BackendStop & { noPickup?: boolean; stopSequence?: number; restriction?: StopRestriction };
+
 export interface BackendStop {
+  city?: string;
+  distanceMeters?: number;
   id: string;
   code?: string;
   name: string;
@@ -72,6 +87,7 @@ export interface BackendStop {
 }
 
 export interface ScheduledDeparture {
+  directionId?: 0 | 1;
   tripId: string;
   stopId: string;
   stopSequence: number;
@@ -89,7 +105,23 @@ export interface DepartureBoard {
   departures: ScheduledDeparture[];
 }
 
+export type SearchPoint = {lon: number; lat: number};
+
+function searchRequest(signal?: AbortSignal, near?: SearchPoint): RequestInit {
+  if (!near) return {signal};
+  return {signal, method: 'POST', body: JSON.stringify({lat: near.lat, lon: near.lon})};
+}
+
 export interface BackendLine {
+  nearestStopName?: string;
+  originName?: string;
+  originCity?: string;
+  terminalName?: string;
+  destinationName?: string;
+  destinationCity?: string;
+  directionId?: number;
+  agencyName?: string;
+  distanceMeters?: number;
   id: string;
   agencyId: string;
   shortName: string;
@@ -118,7 +150,9 @@ export interface BackendItinerary {
   fare?: { currency: string; amountMinor: number; basis: 'sample' | 'estimate' | 'quoted' };
   legs: {
     mode: string;
+    routeId?: string;
     routeShortName?: string;
+    headsign?: string;
     fromStopId?: string;
     toStopId?: string;
     fromStopName?: string;
@@ -182,26 +216,26 @@ export const backendClient = {
     if (requireResponse && !res) throw new Error('Stop data unavailable');
     return res?.stops ?? [];
   },
-  async searchStops(query: string, signal: AbortSignal, mode?: 'rail' | 'light_rail'): Promise<BackendStop[]> {
+  async searchStops(query: string, signal: AbortSignal, mode?: 'rail' | 'light_rail', near?: SearchPoint): Promise<BackendStop[]> {
     const params = new URLSearchParams({q: query, limit: '40'});
     if (mode) params.set('mode', mode);
     const response = await fetchJson<{stops: BackendStop[]}>(
-      `${getBackendApiBaseUrl()}/stops/search?${params}`, {signal}, 8000,
+      `${getBackendApiBaseUrl()}/stops/search?${params}`, searchRequest(signal, near), 8000,
     );
     if (!Array.isArray(response?.stops)) throw new Error('Station search unavailable');
     return response.stops;
   },
   async fetchLineStops(id: string, signal: AbortSignal) {
-    const result = await fetchJson<{directions: {id: number; stops: BackendStop[]; shape?: [number, number][]}[]}>(
+    const result = await fetchJson<{directions: {id: number; stops: BackendLineStop[]; shape?: [number, number][]}[]}>(
       `${getBackendApiBaseUrl()}/lines/${encodeURIComponent(id)}/stops`, {signal}, 8000,
     );
     if (!Array.isArray(result?.directions)) throw new Error('Line stops unavailable');
     return result.directions;
   },
-  async fetchLines(query = '', limit = 100, signal?: AbortSignal): Promise<BackendLine[]> {
+  async fetchLines(query = '', limit = 100, signal?: AbortSignal, near?: SearchPoint): Promise<BackendLine[]> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (query.trim()) params.set('q', query.trim());
-    const res = await fetchJson<{ lines: BackendLine[] }>(`${getBackendApiBaseUrl()}/lines?${params.toString()}`, {signal}, 8000);
+    const res = await fetchJson<{ lines: BackendLine[] }>(`${getBackendApiBaseUrl()}/lines?${params.toString()}`, searchRequest(signal, near), 8000);
     if (signal && !Array.isArray(res?.lines)) throw new Error('Line search unavailable');
     return res?.lines ?? [];
   },
@@ -211,9 +245,9 @@ export const backendClient = {
   fetchLine(id: string, signal?: AbortSignal): Promise<BackendLine | null> {
     return fetchJson<BackendLine>(`${getBackendApiBaseUrl()}/lines/${encodeURIComponent(id)}`, { signal }, 5000);
   },
-  async searchPlaces(query: string, limit = 20, signal?: AbortSignal): Promise<BackendPlace[] | null> {
+  async searchPlaces(query: string, limit = 20, signal?: AbortSignal, near?: SearchPoint): Promise<BackendPlace[] | null> {
     const params = new URLSearchParams({ q: query.trim(), limit: String(limit) });
-    const res = await fetchJson<{ places: BackendPlace[] }>(`${getBackendApiBaseUrl()}/places/search?${params}`, { signal }, 5000);
+    const res = await fetchJson<{ places: BackendPlace[] }>(`${getBackendApiBaseUrl()}/places/search?${params}`, searchRequest(signal, near), 5000);
     return Array.isArray(res?.places) ? res.places : null;
   },
   planRoutes(req: {

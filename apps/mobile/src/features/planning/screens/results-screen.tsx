@@ -2,7 +2,7 @@ import { privateRideRequest } from '@/entities/private-ride-params';
 import { currentMinute, minute, type TripTime } from '@/lib/time/trip-time';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { StatusBar, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import { GhostRouteList } from '@/components/ui/ghost-loader';
 import { TripTimePicker } from '../components/trip-time-picker';
@@ -12,7 +12,7 @@ import { placesClient } from '@/services/places/places-client';
 import { retainPin } from '@/lib/geo/map-pins';
 import { readFix, rememberFix } from '../lib/planning-location-handoff';
 import { RouteOption } from '../components/route-option';
-import { atlas, spacing, typography } from '@/theme/index';
+import { spacing, themedStyles } from '@/theme/index';
 import { runWhileForeground } from '@/lib/lifecycle/foreground-work';
 import { listPreviewRoutes } from '@/services/planning/planning';
 import { AtlasAction, AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
@@ -20,6 +20,7 @@ import { Screen } from '@/components/ui/screen';
 
 type Preview = Awaited<ReturnType<typeof listPreviewRoutes>>;
 export function ResultsScreen() {
+  const styles = useStyles();
   const params = useLocalSearchParams();
   const scalar = (key: string) => typeof params[key] === 'string' ? params[key] : undefined;
   const ambiguous = ['destinationId', 'originId', 'fixKey', 'origin', 'pickup', 'dropoff'].some(key => Array.isArray(params[key]));
@@ -116,7 +117,6 @@ export function ResultsScreen() {
       <View style={styles.results} pointerEvents={covered ? 'none' : 'auto'}
         accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
         <Screen showBack={!trip} title={trip ? undefined : t('Choose a route','בחירת מסלול')} backFallback="/plan" contentStyle={styles.content}>
-          <StatusBar barStyle="dark-content" />
           {!destinationId ? <Text style={styles.muted}>{t('Choose a destination to find routes.','בחרו יעד כדי לחפש מסלולים.')}</Text> : !trip ? (pending
             ? <GhostRouteList count={3} accessibilityLabel={t('Finding routes','בחיפוש מסלולים')} />
             : failed ? <View><Text accessibilityRole="alert" style={styles.muted}>{t('Couldn’t load routes.','לא ניתן לטעון את המסלולים.')}</Text>
@@ -169,10 +169,10 @@ export function ResultsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ atlas, typography }) => StyleSheet.create({
   results: { flex: 1 },
   editor: { backgroundColor: atlas.paper },
   cards: { backgroundColor:atlas.paper, borderBottomWidth:1, borderBottomColor:atlas.rule },
   content: { backgroundColor:atlas.paper, paddingHorizontal:atlas.gutter, gap:spacing.md },
   muted: typography.description,
-});
+}));

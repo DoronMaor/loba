@@ -1,0 +1,86 @@
+extensions:
+  file_storage:
+    directory: "${env:LOBA_OTEL_STORAGE}"
+  basicauth/grafana:
+    client_auth:
+      username: "${env:GRAFANA_CLOUD_INSTANCE_ID}"
+      password: "${file:/run/secrets/grafana_cloud_logs_token}"
+
+receivers:
+  filelog/docker:
+    include: ["${env:LOBA_DOCKER_LOG_DIR}/*/*-json.log"]
+    start_at: beginning
+    storage: file_storage
+    max_log_size: 256KiB
+    operators:
+      - type: json_parser
+        on_error: drop
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05.999999999Z07:00"
+      - type: move
+        from: attributes["attrs"]["com.loba.otel.service"]
+        to: resource["service.name"]
+        if: 'attributes.attrs != nil && attributes.attrs["com.loba.otel.service"] != nil'
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 180
+    spike_limit_mib: 40
+  filter/loba:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'resource.attributes["service.name"] == nil'
+        - 'not IsMatch(resource.attributes["service.name"], "^loba-(api|ingest|worker|migrate|prediction|caddy|postgres|redis|nats)$")'
+        - 'not IsString(attributes["log"])'
+  transform/sanitize:
+    error_mode: silent
+    log_statements:
+      - context: log
+        statements:
+          - 'set(resource.attributes["service.namespace"], "loba")'
+          - 'set(resource.attributes["deployment.environment.name"], "${env:LOBA_OTEL_ENVIRONMENT}")'
+          - 'set(log.cache["event"], ParseJSON(log.attributes["log"])) where IsMatch(log.attributes["log"], "^\\s*\\{")'
+          - 'set(log.body, "container_event")'
+          - 'set(log.body, "http_access") where resource.attributes["service.name"] == "loba-caddy" and (IsInt(log.cache["event"]["status"]) or IsDouble(log.cache["event"]["status"]))'
+          - 'set(log.body, log.cache["event"]["msg"]) where IsMatch(resource.attributes["service.name"], "^loba-(api|ingest|worker|migrate)$") and IsString(log.cache["event"]["msg"]) and IsMatch(log.cache["event"]["msg"], "^[a-z][a-z0-9_]{2,63}$")'
+          - 'set(log.severity_text, "INFO")'
+          - 'set(log.severity_text, "DEBUG") where log.cache["event"]["level"] == "DEBUG" or log.cache["event"]["level"] == "debug"'
+          - 'set(log.severity_text, "WARN") where log.cache["event"]["level"] == "WARN" or log.cache["event"]["level"] == "warn" or IsMatch(log.attributes["log"], "(^WARNING:|\\[WRN\\]| WARNING:)")'
+          - 'set(log.severity_text, "ERROR") where log.cache["event"]["level"] == "ERROR" or log.cache["event"]["level"] == "error" or IsMatch(log.attributes["log"], "(^ERROR:|\\[ERR\\]| (ERROR|FATAL|PANIC):)")'
+          - 'set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_text == "INFO"'
+          - 'set(log.severity_number, SEVERITY_NUMBER_DEBUG) where log.severity_text == "DEBUG"'
+          - 'set(log.severity_number, SEVERITY_NUMBER_WARN) where log.severity_text == "WARN"'
+          - 'set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.severity_text == "ERROR"'
+          - 'keep_keys(log.attributes, [])'
+          - 'set(log.attributes["http.status_code"], Int(log.cache["event"]["status"])) where (log.body == "http_request" or log.body == "http_access") and (IsInt(log.cache["event"]["status"]) or IsDouble(log.cache["event"]["status"]))'
+          - 'set(log.attributes["duration_ms"], Int(log.cache["event"]["duration_ms"])) where log.body == "http_request" and (IsInt(log.cache["event"]["duration_ms"]) or IsDouble(log.cache["event"]["duration_ms"]))'
+          - 'set(log.attributes["route"], log.cache["event"]["route"]) where log.body == "http_request" and IsString(log.cache["event"]["route"]) and IsMatch(log.cache["event"]["route"], "^(/[a-z0-9_{}-]+)+$")'
+          - 'set(log.attributes["version_id"], Int(log.cache["event"]["version_id"])) where resource.attributes["service.name"] == "loba-ingest" and (IsInt(log.cache["event"]["version_id"]) or IsDouble(log.cache["event"]["version_id"]))'
+          - 'set(log.attributes["not_modified"], log.cache["event"]["not_modified"]) where log.body == "realtime_checked" and IsBool(log.cache["event"]["not_modified"])'
+  batch:
+    timeout: 2s
+    send_batch_size: 512
+    send_batch_max_size: 1024
+
+exporters:
+  otlphttp/grafana:
+    endpoint: "${env:GRAFANA_CLOUD_OTLP_ENDPOINT}"
+    auth:
+      authenticator: basicauth/grafana
+    sending_queue:
+      storage: file_storage
+      queue_size: 100
+    retry_on_failure:
+      max_elapsed_time: 10m
+
+service:
+  extensions: [file_storage, basicauth/grafana]
+  pipelines:
+    logs:
+      receivers: [filelog/docker]
+      processors: [memory_limiter, filter/loba, transform/sanitize, batch]
+      exporters: [otlphttp/grafana]

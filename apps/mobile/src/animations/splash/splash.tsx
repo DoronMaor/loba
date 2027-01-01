@@ -10,10 +10,11 @@ import { Wordmark } from '@/components/brand/wordmark';
 
 import { getSplashKeyframes, splashTiming } from './keyframes';
 
-export function Splash({ width, height, top, onFinish }: {
+export function Splash({ width, height, top, ready = true, onFinish }: {
   width: number;
   height: number;
   top: number;
+  ready?: boolean;
   onFinish: () => void;
 }) {
   const progress = useSharedValue(0);
@@ -27,6 +28,10 @@ export function Splash({ width, height, top, onFinish }: {
   useEffect(() => {
     if (!artworkReady || reducedMotion === null) return;
     SplashScreen.hide();
+  }, [artworkReady, reducedMotion]);
+
+  useEffect(() => {
+    if (!artworkReady || reducedMotion === null || !ready) return;
     if (reducedMotion) {
       onFinish();
       return;
@@ -41,7 +46,7 @@ export function Splash({ width, height, top, onFinish }: {
       clearTimeout(timer);
       cancelAnimation(progress);
     };
-  }, [artworkReady, onFinish, progress, reducedMotion]);
+  }, [artworkReady, onFinish, progress, ready, reducedMotion]);
 
   const frames = useMemo(() => {
     const keyframes = getSplashKeyframes(width, height, top);

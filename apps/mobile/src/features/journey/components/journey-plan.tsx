@@ -1,5 +1,4 @@
 import { TimelineStroke } from '@/components/transit/timeline-stroke';
-import { walkingInstruction } from '@/i18n/transport-copy';
 import { interfaceDirection } from '@/i18n/interface-locale';
 import { AnimatedAppText } from '@/components/ui/animated-app-text';
 import { typeSize, typeWeight } from '@/theme/typography';
@@ -10,13 +9,13 @@ import { AppText as Text } from '@/components/ui/app-text';
 import Animated, { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, FadeOutDown, LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { springConfig, useMorph } from '@/animations/use-morph';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { atlas, colors, radii, spacing, typography } from '@/theme/index';
+import { colors, radii, spacing, useTheme, themedStyles } from '@/theme/index';
 import type { JourneyStep } from '@/services/journey/journey';
 import { atlasCopy as t, isolateTransitValue as iso } from '@/components/ui/fold-atlas';
 import { Icon } from '@/components/icons/icon';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { confirmSelection } from '@/components/ui/selection-feedback';
-import { foldStepLabel } from '../lib/fold-step-label';
+import { foldStepDetail, foldStepLabel } from '../lib/fold-step-label';
 import { rideIcon } from '../lib/ride-guidance';
 
 const itineraryTravel = LinearTransition.duration(220).easing(Easing.out(Easing.cubic));
@@ -43,6 +42,8 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, expanded
   onHeight?: (height: number) => void;
   busLine?: string;
 }) {
+  const { colors, atlas } = useTheme();
+  const styles = useStyles();
   const [inlineExpanded, setInlineExpanded] = useState(false);
   const expanded = controlledExpanded ?? inlineExpanded;
   const setExpanded = onExpandedChange ?? setInlineExpanded;
@@ -167,7 +168,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, expanded
           </View>
           <View style={styles.itineraryCopy}>
             <Text style={[styles.itineraryTitle, entryIndex < currentStepIndex && styles.completed]}>{foldStepLabel(entry, busLine)}</Text>
-            <Text style={styles.description}>{walkingInstruction(entry.detail)}</Text>
+            <Text style={styles.description}>{foldStepDetail(entry)}</Text>
           </View>
           {!preview && entryIndex === currentStepIndex && <Text style={styles.controlText}>{t('Now','כעת')}</Text>}
         </FeedbackPressable>
@@ -264,7 +265,7 @@ export function JourneyPlan({ steps, currentStepIndex, preview = false, expanded
             accessibilityRole="button" accessibilityState={{ expanded }}
             accessibilityLabel={disclosureLabel}
             accessibilityHint={expanded ? t('Collapses the itinerary', 'כיווץ המסלול') : t('Expands the itinerary', 'הרחבת המסלול')}
-            onPress={() => setExpanded(!expanded)}
+            onPress={() => { confirmSelection(); setExpanded(!expanded); }}
             style={styles.disclosure}
           >
             <View pointerEvents="none" style={styles.disclosureFill} />
@@ -283,7 +284,7 @@ function tone(step: JourneyStep) {
   return step.kind === 'bus' || isRail(step.kind) ? transportColors[step.kind] : colors.accent;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ colors, atlas, typography }) => StyleSheet.create({
   plan: { flexShrink: 1 },
   panel: { zIndex: 1, backgroundColor: colors.glassSurface, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: atlas.radius, overflow: 'hidden', boxShadow: `0px 5px 16px ${colors.shadow}` },
   viewport: { alignSelf: 'stretch', direction: 'ltr' },
@@ -332,4 +333,4 @@ const styles = StyleSheet.create({
   itineraryCopy: { flex: 1, gap: 3, paddingVertical: 8 },
   itineraryTitle: typography.body,
   completed: { color: colors.inkMuted },
-});
+}));

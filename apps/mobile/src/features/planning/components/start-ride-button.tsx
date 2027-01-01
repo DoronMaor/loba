@@ -15,14 +15,16 @@ import Animated, {
 import { AppText as Text } from '@/components/ui/app-text';
 import { AtlasAction, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { playHaptic } from '@/components/ui/selection-feedback';
-import { useActiveJourney, type StartJourneyParams } from '@/features/journey/hooks/active-journey-context';
+import { useActiveJourneyActions, type StartJourneyParams } from '@/features/journey/hooks/active-journey-context';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { atlas, colors, typography } from '@/theme/index';
+import { useTheme, themedStyles } from '@/theme/index';
 import { RideNavigationMark } from './ride-navigation-mark';
 
 export function StartRideButton({ params }: { params: StartJourneyParams }) {
+  const { atlas } = useTheme();
+  const styles = useStyles();
   const navigation = useNavigation();
-  const { startJourney } = useActiveJourney();
+  const { startJourney } = useActiveJourneyActions();
   const reducedMotion = useReducedMotion();
   const locked = useRef(false);
   const mounted = useRef(true);
@@ -66,6 +68,7 @@ export function StartRideButton({ params }: { params: StartJourneyParams }) {
       // Unexpected start errors use the same retry state as an unavailable ride.
     }
     if (started) {
+      playHaptic('success');
       try {
         const stack = navigation.getState();
         const prefix = stack?.routes.slice(0, stack.index);
@@ -95,7 +98,7 @@ export function StartRideButton({ params }: { params: StartJourneyParams }) {
     locked.current = false;
     if (mounted.current) {
       setState('failed');
-      playHaptic('warning');
+      playHaptic('error');
     }
   }
 
@@ -115,6 +118,6 @@ export function StartRideButton({ params }: { params: StartJourneyParams }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ typography, colors }) => StyleSheet.create({
   error: { ...typography.description, color: colors.warning, textAlign: 'center', marginBottom: 6 },
-});
+}));

@@ -4,7 +4,7 @@ import { Icon } from '@/components/icons/icon';
 import { rideChipHeight, rideChipTopInset, rideChipTouchSize } from '../lib/ride-chip-metrics';
 import { ExpandableRideChip } from './expandable-ride-chip';
 import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
-import { atlas, colors } from '@/theme/index';
+import { useTheme, themedStyles } from '@/theme/index';
 import { fieldLabel, savedLabel } from '../lib/planning-labels';
 import { AtlasAction, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
@@ -15,10 +15,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RideNavigationMark } from './ride-navigation-mark';
 
 export function PlanningViewport({ children, neutral = false }: { children: ReactNode; neutral?: boolean }) {
+  const { atlas } = useTheme();
+  const styles = useStyles();
   return <View style={[styles.viewport, neutral && { backgroundColor: atlas.paper }]}>{children}</View>;
 }
 
 export function PlanningTop({ children, inline = false, style }: { children: ReactNode; inline?: boolean; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   const { top } = useSafeAreaInsets();
   return <View style={[styles.top, { top: inline ? undefined : top + 16 }, inline && styles.inlineTop, inline && { marginTop: top + 3 }, style]}>{children}</View>;
 }
@@ -26,6 +29,7 @@ export function PlanningTop({ children, inline = false, style }: { children: Rea
 export function PlanningButton({ label, onPress, disabled, busy, showNavigationMark }: {
   label: string; onPress: () => void; disabled?: boolean; busy?: boolean; showNavigationMark?: boolean;
 }) {
+  const { colors, atlas } = useTheme();
   return (
     <AtlasAction onPress={onPress} busy={busy} disabled={disabled} label={label}
       leading={showNavigationMark ? <RideNavigationMark color={disabled ? colors.inkMuted : atlas.onAction} /> : undefined} />
@@ -42,6 +46,8 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
   setup: (slot: SavedPlaceSlot) => void;
   iconOnly?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const fieldName = fieldLabel(field);
   const selectedSlots = savedPlaceSlots.filter(slot => {
     const place = saved?.[slot];
@@ -93,7 +99,7 @@ export function SavedPlaceShortcuts({ field, saved, retry, selectedId, activeSlo
   return iconOnly ? <>{choices}</> : <SelectionGroup value={groupValue} style={styles.pickerChoices}>{choices}</SelectionGroup>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ colors, atlas }) => StyleSheet.create({
   iconTarget: { width: 32, height: rideChipTouchSize, alignItems: 'center', justifyContent: 'flex-start', paddingTop: rideChipTopInset },
   iconSurface: { width: rideChipHeight, height: rideChipHeight, borderRadius: rideChipHeight / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.surfaceMuted },
@@ -106,4 +112,4 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', zIndex:1, start:atlas.gutter, flexDirection:'row', alignItems:'center' },
   viewport: { width: '100%', maxWidth: 480, flex: 1, alignSelf: 'center', backgroundColor: colors.mapBg },
   inlineTop: { position: 'relative', minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
-});
+}));

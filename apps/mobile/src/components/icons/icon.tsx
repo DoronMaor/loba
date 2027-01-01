@@ -1,6 +1,6 @@
 import { railGlyphs } from '../transit/station-sign-art';
 import { glyphAccessibility } from './icon-accessibility';
-import { colors } from '@/theme';
+import { useTheme } from '@/theme';
 import Svg, { Path } from 'react-native-svg';
 
 import {baseIconPaths} from './icon-art';
@@ -13,16 +13,17 @@ export function iconPaint(name: keyof typeof iconPaths, color: string) {
     : { fill: 'none', stroke: color };
 }
 
-export function Icon({ name, size, color = colors.dark, accessibilityLabel, strokeWidth }: {
+export function Icon({ name, size, color, accessibilityLabel, strokeWidth }: {
   name: keyof typeof iconPaths;
   size: number;
   color?: string;
   accessibilityLabel?: string;
   strokeWidth?: number;
 }) {
+  const { colors } = useTheme();
   return (
     <Svg {...glyphAccessibility(accessibilityLabel)} width={size} height={size} viewBox="0 0 32 32">
-      <Path d={iconPaths[name]} {...iconPaint(name, color)} strokeWidth={strokeWidth ?? (name === 'plus' ? 4.5 : 2.1)} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={iconPaths[name]} {...iconPaint(name, color ?? colors.ink)} strokeWidth={strokeWidth ?? (name === 'plus' ? 4.5 : 2.1)} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

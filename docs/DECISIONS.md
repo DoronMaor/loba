@@ -2,7 +2,10 @@
 
 | Status | Decision | Source |
 | --- | --- | --- |
-| Implemented | Keep the app light regardless of device appearance, including Home's floating navigation bar, map and station filters. Retain the green New Ride pill. | [Design](DESIGN.md) |
+| Implemented | Bus, train and light rail use one itinerary row. Use published train numbers for display and route IDs for navigation. Keep rail terminal rules separate from restriction headings. | [Transit data](TRANSIT_DATA.md) · Owner request |
+| Implemented | Station Details prioritizes upcoming vehicles and opens the selected line directly. Retire the timetable tab and its deep links. | [Station Details](DESIGN.md#station-details) · Owner request |
+| Implemented | Line and Station Details share a fixed-size map with a three-position overlay sheet and pinned header. Dragging updates transforms only. | [Line Details](DESIGN.md#line-details) · Owner request |
+| Superseded | Keep the app light regardless of device appearance. | [App appearance](#app-appearance) |
 | Implemented | Use immediate Pressable feedback and MapLibre default frame pacing. Retain focus indicators, reduced-motion support and covered-map interaction guards. | [Design](DESIGN.md#motion-and-press-feedback) · [Native checks](NATIVE-RELEASE-CHECKS.md) |
 | Implemented | Use interactive MapLibre previews and native paging. Follow every precise position and valid heading without app throttling or interpolation. Keep idle GPS, approximate permission limits, clustering and foreground safeguards. | [Mobile frontend](FRONTEND.md) · [Native checks](NATIVE-RELEASE-CHECKS.md) |
 | Confirmed | Prioritize real-time visibility, realistic routing, meaningful alternatives, and mid-trip recovery. | [Product chat](https://chatgpt.com/c/6b204a82-21a8-83ed-b6f7-424e09ec32a2) |
@@ -13,6 +16,10 @@
 | Open | Integrations, legal publication, retention periods, data transfers, and release order beyond the core trip. | [Partnerships](PARTNERSHIPS.md) · [Legal](LEGAL.md) |
 
 For each new decision, record the date, owner, context, outcome, trade-offs, and source. Link superseded decisions to their replacements.
+
+### App appearance
+
+The project owner requested implementing the existing Profile appearance setting. System follows the device by default. Light and Dark are saved locally and applied across app surfaces and the basemap. The shared palettes preserve the green New Ride highlight and the dark branded splash. [Design](DESIGN.md) · [Mobile frontend](FRONTEND.md#app-appearance)
 
 ### 2026-12-23 — Rider-facing terminology
 
@@ -48,11 +55,21 @@ Home requests train stations at overview zooms and merges trains below zoom 8. L
 
 Light rail signs remain individual. They load from zoom 11.5 and fade out down to zoom 11, so they remain visible at wider zooms than bus signs. [Mobile behavior](FRONTEND.md)
 
+### Home station loading during gestures
+
+Home samples the viewport during a map gesture and checks the final viewport on release so station loading can start before the gesture ends. Keep the existing zoom thresholds and request limits. [Mobile behavior](FRONTEND.md)
+
 ### Home station zoom fades
 
-Home shows individual stations with zoom-based fades. Trains stay visible at the widest zoom, followed by light rail and buses. Train signs are largest, followed by light rail and buses. [Mobile behavior](FRONTEND.md)
+Home shows individual stations with zoom-based fades. Home keeps loaded stations in the native map source while exploring and trims them to the current neighborhood when Home loses focus. Only first appearances trigger the arrival fade. [Mobile behavior](FRONTEND.md)
+
+### Passenger-facing GTFS labels
+
+Use the existing MOT archive for route and station labels. Keep raw long names for compatibility and search. Prefer the representative trip headsign and published stop localities for display. Show operator text with existing mode badges. Omit uncertain cities and never persist proximity labels. Boarding directions and rider exit stops have distinct meanings.
 
 ### Backend transit search
+
+Rank by public number or name relevance before proximity. Use the nearest boarding stop across directions, excluding drop-off-only stops. Distance is straight-line, independent of live vehicle availability. [Backend plan](BACKEND_PLAN.md#proximity-ranking)
 
 Search uses active GTFS data with a bounded, debounced request and a session-only result cache. GTFS line results open a metadata summary until the backend provides verified route stop sequences. [Mobile behavior](FRONTEND.md) · [API contract](../contracts/openapi/loba-v1.yaml)
 

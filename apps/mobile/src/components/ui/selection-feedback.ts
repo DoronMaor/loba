@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { AppState, Platform } from 'react-native';
 
-type Feedback = 'selection' | 'light' | 'warning' | 'success';
+type Feedback = 'selection' | 'light' | 'warning' | 'success' | 'error';
 
 const androidFeedback = {
   selection: Haptics.AndroidHaptics.Segment_Tick,
   light: Haptics.AndroidHaptics.Virtual_Key,
   warning: Haptics.AndroidHaptics.Context_Click,
   success: Haptics.AndroidHaptics.Confirm,
+  error: Haptics.AndroidHaptics.Reject,
 };
 
 const iosFeedback = {
@@ -15,6 +16,7 @@ const iosFeedback = {
   light: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft),
   warning: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
   success: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+  error: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
 };
 
 export function playHaptic(feedback: Feedback) {

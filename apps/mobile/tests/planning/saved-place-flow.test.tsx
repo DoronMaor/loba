@@ -2,12 +2,14 @@ import { AccessibilityInfo } from 'react-native';
 import { MotionPreferences } from '@/animations/motion-preferences';
 jest.mock('@/lib/geo/reverse-address', () => ({ reverseAddress: jest.fn(async () => '10 Example Street, Jerusalem') }));
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { mockApi } from '@/services/demo/mock-api';
 import { colors } from '@/theme/index';
 import { createSavedPlaceStore } from '@/services/places/saved-place-store';
 import { PlanningScreen } from '@/features/planning/screens/planning-screen';
+import SavedPlaceRoute from '@/app/profile/place';
+import { savedPlacesQuery } from '@/services/places/saved-places-query';
 
 jest.mock('@/features/planning/components/time-wheel',()=>jest.requireActual('../../src/features/planning/components/time-wheel.tsx'));
 jest.mock('@/features/planning/components/planning-sheet',()=>jest.requireActual('../../src/features/planning/components/planning-sheet.tsx'));
@@ -24,7 +26,8 @@ jest.mock('@/features/home/components/open-free-map', () => ({
   OpenFreeMap: (props: any) => require('react').createElement(require('react-native').View, { testID: 'map-camera', ...props }),
 }));
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({slot: 'work'}),
   useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]),
 }));
 jest.mock('react-native-reanimated', () => require('../helpers/motion-mock'));
@@ -49,6 +52,114 @@ const press = (name: string | RegExp) => fireEvent.press(button(name));
 
 afterEach(() => { jest.restoreAllMocks(); jest.clearAllMocks(); });
 
+jest.mock('expo-location', () => ({
+  Accuracy: { High: 4, Balanced: 3 },
+  getForegroundPermissionsAsync: jest.fn(async () => ({granted: false})),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({granted: true})),
+  getLastKnownPositionAsync: jest.fn(async () => null),
+  getCurrentPositionAsync: jest.fn(async () => ({coords: {longitude: 35.02, latitude: 32.05}})),
+}));
+
+test('Profile saves the current position as a fixed Work pin even without an address', async () => {
+  const store = createSavedPlaceStore([], {read: async () => null, write: async () => {}});
+  jest.spyOn(mockApi, 'getSavedPlaces').mockImplementation(store.get);
+  jest.spyOn(mockApi, 'setSavedPlace').mockImplementation(store.set);
+  jest.spyOn(mockApi, 'resolveMapPoint').mockRejectedValue(new Error('offline'));
+  const client = new QueryClient();
+  const view = await render(<QueryClientProvider client={client}><SavedPlaceRoute /></QueryClientProvider>);
+  await press('Current location');
+  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  expect((await store.get()).work).toMatchObject({id: expect.stringMatching(/^pin-/), coordinates: [35.02,32.05]});
+  await view.unmount();
+  client.clear();
+});
+
+test('Home setup keeps map selection available after location permission is denied', async () => {
+  require('expo-location').requestForegroundPermissionsAsync.mockResolvedValueOnce({granted: false});
+  await setup();
+  await press('Set Home for starting point');
+  await press('Current location');
+  expect(await screen.findByText(/Check permissions/)).toBeVisible();
+  expect(button('Choose on map')).toBeEnabled();
+  expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
+});
+
+test('leaving Home setup cancels a pending location save', async () => {
+  let finish!: (value: unknown) => void;
+  const gps = require('expo-location');
+  gps.getCurrentPositionAsync.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await setup();
+  await press('Set Home for starting point');
+  await press('Current location');
+  await waitFor(() => expect(gps.getCurrentPositionAsync).toHaveBeenCalled());
+  await press('Back');
+  await act(async () => finish({coords: {longitude: 35.02, latitude: 32.05}}));
+  expect(mockApi.setSavedPlace).not.toHaveBeenCalled();
+});
+
+test('Profile reuses a live fix without waiting on GPS or reverse geocoding', async () => {
+  const gps = require('expo-location');
+  jest.spyOn(require('@/features/home/hooks/use-device-location'), 'useDeviceLocation').mockReturnValue([35.03, 32.06]);
+  let resolveAddress!: (value: unknown) => void;
+  jest.spyOn(mockApi, 'resolveMapPoint').mockReturnValueOnce(new Promise(resolve => { resolveAddress = resolve; }));
+  const store = createSavedPlaceStore([], {read: async () => null, write: async () => {}});
+  jest.spyOn(mockApi, 'getSavedPlaces').mockImplementation(store.get);
+  jest.spyOn(mockApi, 'setSavedPlace').mockImplementation(store.set);
+  const client = new QueryClient();
+  const view = await render(<QueryClientProvider client={client}><SavedPlaceRoute /></QueryClientProvider>);
+  await press('Current location');
+  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  expect(gps.getCurrentPositionAsync).not.toHaveBeenCalled();
+  expect((await store.get()).work).toMatchObject({ coordinates: [35.03, 32.06], name: 'Saved location' });
+  await act(async () => resolveAddress({ id: 'pin-resolved', name: '10 Example Street, Jerusalem', detail: '', coordinates: [35.03, 32.06] }));
+  await waitFor(async () => expect((await store.get()).work?.name).toBe('10 Example Street, Jerusalem'));
+  await view.unmount();
+  client.clear();
+});
+
+test('saveCurrentLocation prefers getForegroundPermissionsAsync and balanced accuracy on cache miss', async () => {
+  const gps = require('expo-location');
+  gps.getForegroundPermissionsAsync.mockResolvedValueOnce({ granted: true });
+  gps.getLastKnownPositionAsync.mockResolvedValueOnce(null);
+  const store = createSavedPlaceStore([], {read: async () => null, write: async () => {}});
+  jest.spyOn(mockApi, 'getSavedPlaces').mockImplementation(store.get);
+  jest.spyOn(mockApi, 'setSavedPlace').mockImplementation(store.set);
+  jest.spyOn(mockApi, 'resolveMapPoint').mockRejectedValue(new Error('offline'));
+  const client = new QueryClient();
+  const view = await render(<QueryClientProvider client={client}><SavedPlaceRoute /></QueryClientProvider>);
+  await press('Current location');
+  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  expect(gps.getForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(gps.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(gps.getCurrentPositionAsync).toHaveBeenCalledWith(expect.objectContaining({ accuracy: 3, mayShowUserSettingsDialog: false }));
+  await view.unmount();
+  client.clear();
+});
+
+test('Profile edits Work in the endpoint picker and publishes the replacement without opening a ride', async () => {
+  const places = await mockApi.searchPlaces('');
+  const store = createSavedPlaceStore(places, {read: async () => null, write: async () => {}});
+  const old = places.find(place => place.name !== 'Weizmann Institute')!;
+  await store.set('work', old.id);
+  jest.spyOn(mockApi, 'getSavedPlaces').mockImplementation(store.get);
+  const save = jest.spyOn(mockApi, 'setSavedPlace').mockImplementation(store.set);
+  const client = new QueryClient();
+  await client.prefetchQuery(savedPlacesQuery);
+  const view = await render(<QueryClientProvider client={client}><SavedPlaceRoute /></QueryClientProvider>);
+  expect(screen.getByRole('header', {name: 'Set Work'})).toBeVisible();
+  await press('Choose on map');
+  await press('Back');
+  expect(save).not.toHaveBeenCalled();
+  expect(router.back).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Search for a place to save as Work'), 'Weizmann');
+  await fireEvent.press(await screen.findByText('Weizmann Institute'));
+  expect(client.getQueryData(savedPlacesQuery.queryKey)?.work?.name).toBe('Weizmann Institute');
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect(router.push).not.toHaveBeenCalled();
+  await view.unmount();
+  client.clear();
+});
+
 test('New Ride shows dashed unset icons; From search saves the actual Home and To map saves Work', async () => {
   await setup();
   expect(screen.queryByTestId('origin-home')).toBeNull();
@@ -63,8 +174,6 @@ test('New Ride shows dashed unset icons; From search saves the actual Home and T
       expect(placeholder).not.toHaveTextContent(/Home|Work/);
     }
   }
-  expect(screen.getByRole('switch', { name: 'Private ride to transit' })).toHaveStyle({ minHeight: 44, justifyContent: 'flex-start', paddingTop: 2 });
-  expect(screen.getByTestId('private-ride-to-surface')).toHaveStyle({ minHeight: 28, borderRadius: 14 });
   expect(button('Find routes')).toBeDisabled();
   await fireEvent.press(screen.getByTestId('new-ride-origin'));
   expect(button('Current location')).toBeVisible();
@@ -193,21 +302,6 @@ test('an explicitly saved arbitrary pin survives store hydration with its exact 
   expect(await mockApi.resolveMapPoint([35,91])).toBeUndefined();
 });
 
-test('New Ride private pickup reveals an adjustable duration and keeps it on reopen', async () => {
-  await setup();
-  const toggle = () => fireEvent.press(screen.getByRole('switch', { name: 'Private ride to transit' }));
-  expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
-  await toggle();
-  const slider = () => screen.getByRole('adjustable', { name: 'Time to reach transit' });
-  const initial = slider().props.accessibilityValue.now;
-  await fireEvent(slider(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
-  expect(screen.getByText(`${initial + 5} min`)).toBeVisible();
-  await toggle();
-  expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
-  await toggle();
-  expect(slider().props.accessibilityValue.now).toBe(initial + 5);
-});
-
 test('an unavailable address stays unselected and manual search remains available', async () => {
   const geocoder = jest.spyOn(mockApi, 'resolveMapPoint').mockRejectedValue(new Error('offline'));
   const onChoose = jest.fn();
@@ -281,19 +375,14 @@ test('Home and Work can share an address without selecting four chips or routing
   selected('destination', 'work', false); selected('destination', 'home', false);
 });
 
-test.each([false, true])('actual Home/Work/Private ride frames and following form sections respect reduced motion: %s', async reduced => {
+test.each([false, true])('actual Home/Work frames and following form sections respect reduced motion: %s', async reduced => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
   await setup(<MotionPreferences><PlanningScreen /></MotionPreferences>);
   const layout = reduced ? undefined : require('../helpers/motion-mock').LinearTransition;
   for (const id of ['origin-unset-home-surface-frame', 'origin-unset-work-surface-frame',
-    'private-ride-to-surface-frame', 'private-ride-to-panel', 'new-ride-destination-group', 'new-ride-actions-frame']) {
+    'new-ride-destination-group', 'new-ride-actions-frame']) {
     expect(screen.getByTestId(id, {includeHiddenElements: true}).props.layout).toBe(layout);
   }
-  const toggle = () => fireEvent.press(screen.getByRole('switch', {name: 'Private ride to transit'}));
-  await toggle();
-  expect(screen.getByLabelText('Time to reach transit')).toBeVisible();
-  await toggle();
-  expect(screen.queryByLabelText('Time to reach transit')).toBeNull();
   await fireEvent.press(screen.getByTestId('new-ride-destination'));
   expect(screen.getByRole('header', {name: 'Destination'})).toBeVisible();
 });
@@ -318,7 +407,7 @@ test('New Ride uses the existing time control and sends the selected schedule wi
   await fireEvent.press(await screen.findByText('Rehovot Mall'));
   await press('Leave now');
   await fireEvent.press(screen.getByText('Arrive by'));
-  await fireEvent.press(screen.getByText('Tomorrow'));
+  await fireEvent.press(screen.getByText(/^[A-Z][a-z]{2}, Tomorrow$/));
   await press('Apply');
   expect(screen.getByRole('button',{name:/Arrive by .*Tomorrow/})).toBeVisible();
   expect(screen.queryByLabelText('Minutes')).toBeNull();

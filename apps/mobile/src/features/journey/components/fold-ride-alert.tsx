@@ -1,3 +1,4 @@
+import { CloseButton } from '@/components/ui/close-button';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -7,7 +8,7 @@ import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { AtlasAction, AtlasNote, atlasCopy as t, isolateTransitValue as iso } from '@/components/ui/fold-atlas';
 import { playHaptic } from '@/components/ui/selection-feedback';
 import type { JourneyDisruption } from '@/services/journey/journey';
-import { atlas, colors, radii, spacing } from '@/theme/index';
+import { radii, spacing, useTheme, themedStyles } from '@/theme/index';
 
 import { AppText } from '@/components/ui/app-text';
 import { interfaceDirection } from '@/i18n/interface-locale';
@@ -18,6 +19,8 @@ export function FoldRideAlert({ alert, onAcknowledge, position }: {
   position?: ViewStyle;
   onAcknowledge: (applyChange?: boolean) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [expanded, setExpanded] = useState(false);
   const morph = useMorph();
   const direction = interfaceDirection();
@@ -64,17 +67,12 @@ export function FoldRideAlert({ alert, onAcknowledge, position }: {
               <View style={styles.headingWrap}>
                 <AppText accessibilityRole="header" variant="atlasSubhead" style={textAlignment}>{alert.title}</AppText>
               </View>
-              <FeedbackPressable
-                accessibilityRole="button"
+              <CloseButton
                 accessibilityLabel={t('Close alert', 'סגירת ההתראה')}
                 onPress={() => {
                   playHaptic('selection');
                   closeAlert();
-                }}
-                style={styles.collapseButton}
-              >
-                <Icon name="close" size={16} color={atlas.ink} />
-              </FeedbackPressable>
+                }} />
             </View>
             <AppText variant="atlasBody" style={textAlignment}>{alert.detail}</AppText>
             <View accessibilityRole="alert">
@@ -84,6 +82,7 @@ export function FoldRideAlert({ alert, onAcknowledge, position }: {
                 <AtlasAction
                   label={t('Use line ', 'שימוש בקו ') + iso(alert.rerouteLine)}
                   onPress={() => {
+                    playHaptic('light');
                     setExpanded(false);
                     onAcknowledge(true);
                   }}
@@ -92,6 +91,7 @@ export function FoldRideAlert({ alert, onAcknowledge, position }: {
                 secondary
                 label={t('Keep original route', 'שמירה על המסלול המקורי')}
                 onPress={() => {
+                  playHaptic('selection');
                   setExpanded(false);
                   onAcknowledge(false);
                 }}
@@ -104,7 +104,7 @@ export function FoldRideAlert({ alert, onAcknowledge, position }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ colors, atlas }) => StyleSheet.create({
   overlay: { flex: 1 },
   content: { alignItems: 'flex-end' },
   triggerWrap: { maxWidth: '100%' },
@@ -142,13 +142,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  collapseButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   actions: {
     gap: spacing.xs,
   },
-});
+}));

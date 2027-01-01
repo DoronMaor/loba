@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { withSpring } from 'react-native-reanimated';
 import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { colors } from '@/theme/index';
 
 let mockReducedMotion: boolean | null;
@@ -30,6 +31,27 @@ function Choices({ grouped = false }: { grouped?: boolean }) {
 function inkLayers() {
   return screen.queryAllByTestId('selection-fill', { includeHiddenElements: true });
 }
+
+test('wrapped dates retain spoken labels and move one highlight between rows', async () => {
+  function Dates() {
+    const [day, setDay] = useState(0);
+    return <SegmentedControl<number> role="button" wrap size="compact" value={day} onChange={setDay}
+      options={[
+        {value: 0, label: 'Today', detail: '1', accessibilityLabel: 'Monday, June 1'},
+        {value: 1, label: 'Tue', detail: '2', accessibilityLabel: 'Tuesday, June 2'},
+      ]} />;
+  }
+  await render(<Dates />);
+  const today = screen.getByRole('button', {name: 'Monday, June 1', selected: true});
+  const next = screen.getByRole('button', {name: 'Tuesday, June 2'});
+  await fireEvent(today, 'layout', {nativeEvent: {layout: {x: 55, y: 3, width: 49, height: 44}}});
+  await fireEvent(next, 'layout', {nativeEvent: {layout: {x: 3, y: 50, width: 101, height: 44}}});
+  const [fill] = inkLayers();
+  await fireEvent.press(next);
+  expect(inkLayers()).toEqual([fill]);
+  expect(fill).toHaveStyle({start: 3, top: 50, width: 101});
+  expect(screen.getByRole('button', {name: 'Tuesday, June 2', selected: true})).toBeVisible();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

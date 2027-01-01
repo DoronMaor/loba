@@ -1,11 +1,12 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
-import { colors } from '@/theme';
-import { isRail, transportColors } from '@/services/transit/transport-mode';
+import { useTheme } from '@/theme';
+import { isRail } from '@/services/transit/transport-mode';
 
 export function TimelineStroke({ kind, style }: { kind: string; style: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
   const dotted = kind === 'walk' || kind === 'transfer';
-  const color = kind === 'bus' || isRail(kind) ? transportColors[kind] : colors.inkSubtle;
+  const color = kind === 'bus' || isRail(kind) ? colors.transit[kind] : colors.inkSubtle;
   return <View pointerEvents="none" style={style}>
     <View style={styles.stroke}>
       {dotted ? <Svg width={2} height="100%">

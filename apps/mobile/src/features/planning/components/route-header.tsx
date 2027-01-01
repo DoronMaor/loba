@@ -1,6 +1,6 @@
 import { AnimatedAppText } from '@/components/ui/animated-app-text';
 import { typeSize } from '@/theme/typography';
-import { atlas, buttons, colors, radii, spacing, typography } from '@/theme/index';
+import { radii, spacing, useTheme, themedStyles } from '@/theme/index';
 import { useRef, useState } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { springConfig, useMorph } from '@/animations/use-morph';
@@ -14,6 +14,7 @@ import { atlasCopy as t } from '@/components/ui/fold-atlas';
 import { BackButton } from '@/components/ui/back-button';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
 import { Icon } from '@/components/icons/icon';
+import { confirmSelection } from '@/components/ui/selection-feedback';
 
 export function RouteHeader({ origin, destination, schedule, edit, swap, expanded, openTime }: {
   origin: string;
@@ -24,6 +25,8 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
   expanded: boolean;
   openTime: () => void;
 }) {
+  const { typography, colors } = useTheme();
+  const styles = useStyles();
   const reducedMotion = useReducedMotion();
   const morph = useMorph();
   const [swapped, setSwapped] = useState(false);
@@ -34,6 +37,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
   }));
 
   function swapEndpoints() {
+    confirmSelection();
     setSwapped(true);
     if (reducedMotion === false) {
       turns.current += 1;
@@ -94,7 +98,7 @@ export function RouteHeader({ origin, destination, schedule, edit, swap, expande
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ atlas, colors, buttons, typography }) => StyleSheet.create({
   header: { gap: spacing.xs },
   controls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -109,4 +113,4 @@ const styles = StyleSheet.create({
   swap: { ...buttons.secondary, position: 'absolute', end: spacing.xs, width: 44, borderRadius: radii.pill },
   time: { ...buttons.secondary, flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radii.pill, flexShrink: 1 },
   timeText: { ...typography.body, fontSize: typeSize.description, flexShrink: 1 },
-});
+}));

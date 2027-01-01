@@ -2,7 +2,7 @@ import { message } from '@/i18n/interface-locale';
 import { useWindowDimensions, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import { atlasCopy as t } from '@/i18n/interface-locale';
-import { atlas, colors } from '@/theme/index';
+import { themedStyles } from '@/theme/index';
 import { typeSize, typeWeight } from '@/theme/typography';
 import type { TransitDeparture } from '@/services/transit/transit';
 
@@ -15,6 +15,7 @@ function timetableStatus(status: string) {
 }
 
 export function Timetable({ rows, source = 'sample' }: { rows: readonly TransitDeparture[]; source?: 'sample' | 'scheduled' }) {
+  const s = useStyles();
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / Math.max(1,fontScale) < 380;
   const headings = [message('line'),message('scheduled'),message('expected'),message('status')];
@@ -33,7 +34,7 @@ export function Timetable({ rows, source = 'sample' }: { rows: readonly TransitD
   </View>;
 }
 
-const s = StyleSheet.create({
+const useStyles = themedStyles(({ colors, atlas }) => StyleSheet.create({
   section: { gap: 10 },
   title: { color: colors.ink, fontSize: typeSize.body, fontWeight: typeWeight.bold },
   caption: { color: colors.inkSubtle, fontSize: typeSize.tiny },
@@ -41,4 +42,4 @@ const s = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 },
   schedule: { paddingVertical: 10, borderBottomWidth:StyleSheet.hairlineWidth, borderColor:atlas.rule },
   stack: {flexDirection:'column',alignItems:'flex-start'}, column:{flex:1,minWidth:0},
-});
+}));

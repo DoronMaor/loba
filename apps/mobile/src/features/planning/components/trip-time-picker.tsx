@@ -1,17 +1,18 @@
+import { CloseButton } from '@/components/ui/close-button';
 import { typeSize, typeWeight } from '@/theme/typography';
-import { atlas, colors, radii, spacing, typography } from '@/theme/index';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, NativeScrollEvent, NativeSyntheticEvent, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from 'react-native';
+import { radii, spacing, themedStyles } from '@/theme/index';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text as NativeText, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, currentMinute, parseTime, sameLocalDay, type TripTime } from '@/lib/time/trip-time';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { Icon } from '@/components/icons/icon';
 import { playHaptic } from '@/components/ui/selection-feedback';
 import { AtlasHeading, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
-import { SelectionGroup, SelectionOption } from '@/components/ui/selection-option';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { adjustmentDelta, wheelAccessibility, wheelDigits } from '../lib/wheel-accessibility';
+import { useLanguage } from '@/i18n/interface-locale';
 import { transitDay } from '../lib/planning-labels';
 import { PlanningSheet } from './planning-sheet';
 import { PlanningButton } from './planning-ui';
@@ -22,12 +23,6 @@ const DRUM_HEIGHT = ROW_HEIGHT * VISIBLE_ROWS;
 const DRUM_PAD = ROW_HEIGHT * 2;
 const HOUR_ITEMS = Array.from({ length: 24 }, (_, i) => wheelDigits(i));
 const MINUTE_ITEMS = Array.from({ length: 60 }, (_, i) => wheelDigits(i));
-const getDrumItemLayout = (_: ArrayLike<string> | null | undefined, index: number) => ({
-  length: ROW_HEIGHT,
-  offset: ROW_HEIGHT * index,
-  index,
-});
-const keyExtractor = (_: string, index: number) => String(index);
 
 type TimePickerProps = {
   open?: boolean;
@@ -71,20 +66,21 @@ const DrumRow = memo(function DrumRow({
   index: number;
   label: string;
   selected: boolean;
-  align: 'left' | 'center';
+  align: 'left' | 'right' | 'center';
   numeric: boolean;
   testID: string;
   onPressIndex: (index: number) => void;
 }) {
+  const styles = useStyles();
   const Label = numeric ? NativeText : Text;
   return (
     <Pressable
       testID={testID}
       unstable_pressDelay={0}
-      style={[styles.drumRow, align === 'left' && styles.drumRowLeft]}
+      style={[styles.drumRow, align === 'left' && styles.drumRowLeft, align === 'right' && styles.drumRowRight]}
       onPress={() => onPressIndex(index)}
     >
-      <Label numberOfLines={1} style={[styles.drumText, selected && styles.drumTextSelected]}>
+      <Label numberOfLines={1} adjustsFontSizeToFit={!numeric} style={[styles.drumText, selected && styles.drumTextSelected]}>
         {label}
       </Label>
     </Pressable>
@@ -106,45 +102,60 @@ const NativeDrum = memo(function NativeDrum({
   selectedIndex: number;
   onSelect: (index: number) => void;
   idPrefix: string;
-  align?: 'left' | 'center';
+  align?: 'left' | 'right' | 'center';
   numeric?: boolean;
   flex?: number;
   accessibilityProps: Record<string, unknown>;
   onStep: (delta: number) => void;
 }) {
-  const listRef = useRef<FlatList<string>>(null);
+  const styles = useStyles();
+  const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const selectedRef = useRef(selectedIndex);
   selectedRef.current = selectedIndex;
+  const scrolledIndexRef = useRef(selectedIndex);
+  const [initialOffset] = useState(() => ({ x: 0, y: selectedIndex * ROW_HEIGHT }));
+  const snapToOffsets = useMemo(() => items.map((_, i) => i * ROW_HEIGHT), [items]);
   const reducedMotion = useReducedMotion();
 
-  const commitOffset = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const raw = Math.round(event.nativeEvent.contentOffset.y / ROW_HEIGHT);
+  const settleAtOffset = useCallback((offsetY: number) => {
+    const raw = Math.round(offsetY / ROW_HEIGHT);
     const clamped = Math.max(0, Math.min(items.length - 1, raw));
+    const targetOffset = clamped * ROW_HEIGHT;
+    scrolledIndexRef.current = clamped;
+    if (Math.abs(offsetY - targetOffset) > 0.5) {
+      listRef.current?.scrollTo({ y: targetOffset, animated: reducedMotion === false });
+    }
     if (clamped !== selectedRef.current) {
       playHaptic('selection');
       onSelect(clamped);
     }
-  }, [items.length, onSelect]);
+  }, [items.length, onSelect, reducedMotion]);
+
+  const handleMomentumScrollEnd = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    settleAtOffset(event.nativeEvent.contentOffset.y);
+  }, [settleAtOffset]);
+
+  const handleScrollEndDrag = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const velocityY = event.nativeEvent.velocity?.y;
+    if (velocityY === undefined || Math.abs(velocityY) < 0.01) {
+      settleAtOffset(event.nativeEvent.contentOffset.y);
+    }
+  }, [settleAtOffset]);
 
   const handlePressIndex = useCallback((index: number) => {
+    scrolledIndexRef.current = index;
     if (index !== selectedRef.current) {
       playHaptic('selection');
       onSelect(index);
     }
-    listRef.current?.scrollToOffset?.({ offset: index * ROW_HEIGHT, animated: reducedMotion === false });
+    listRef.current?.scrollTo({ y: index * ROW_HEIGHT, animated: reducedMotion === false });
   }, [onSelect, reducedMotion]);
 
-  const renderItem = useCallback(({ item, index }: { item: string; index: number }) => (
-    <DrumRow
-      index={index}
-      testID={`${idPrefix}-${index}`}
-      label={item}
-      selected={index === selectedIndex}
-      align={align}
-      numeric={numeric}
-      onPressIndex={handlePressIndex}
-    />
-  ), [align, handlePressIndex, idPrefix, numeric, selectedIndex]);
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'test' || scrolledIndexRef.current === selectedIndex) return;
+    scrolledIndexRef.current = selectedIndex;
+    listRef.current?.scrollTo({ y: selectedIndex * ROW_HEIGHT, animated: reducedMotion === false });
+  }, [selectedIndex, reducedMotion]);
 
   return (
     <View
@@ -156,27 +167,35 @@ const NativeDrum = memo(function NativeDrum({
         onStep(delta);
       }}
     >
-      <FlatList
+      <ScrollView
         ref={listRef}
         testID={`${idPrefix}-drum`}
-        data={items}
-        extraData={selectedIndex}
-        keyExtractor={keyExtractor}
-        renderItem={renderItem}
-        getItemLayout={getDrumItemLayout}
-        initialScrollIndex={process.env.NODE_ENV === 'test' ? 0 : selectedIndex}
-        initialNumToRender={process.env.NODE_ENV === 'test' ? items.length : 7}
-        maxToRenderPerBatch={8}
-        windowSize={3}
+        contentOffset={process.env.NODE_ENV === 'test' ? undefined : initialOffset}
         nestedScrollEnabled
-        removeClippedSubviews
+        overScrollMode="never"
         showsVerticalScrollIndicator={false}
-        snapToInterval={ROW_HEIGHT}
+        snapToOffsets={snapToOffsets}
+        snapToAlignment="start"
+        snapToStart
+        snapToEnd
         decelerationRate="fast"
         contentContainerStyle={styles.drumContent}
-        onMomentumScrollEnd={commitOffset}
-        onScrollEndDrag={commitOffset}
-      />
+        onMomentumScrollEnd={handleMomentumScrollEnd}
+        onScrollEndDrag={handleScrollEndDrag}
+      >
+        {items.map((item, index) => (
+          <DrumRow
+            key={index}
+            index={index}
+            testID={`${idPrefix}-${index}`}
+            label={item}
+            selected={index === selectedIndex}
+            align={align}
+            numeric={numeric}
+            onPressIndex={handlePressIndex}
+          />
+        ))}
+      </ScrollView>
     </View>
   );
 });
@@ -187,10 +206,18 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
   stage: (value?: TripTime) => void;
   dismiss: () => void;
 }) {
+  const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
   const [now] = useState(currentMinute);
   const days = useMemo(() => Array.from({ length: 8 }, (_, index) => addDays(now, index)), [now]);
-  const dayLabels = useMemo(() => days.map((date) => transitDay(date, now)), [days, now]);
+  const hebrew = useLanguage() === 'he';
+  const dayLabels = useMemo(() => days.map((date) => {
+    const day = new Date(date);
+    const weekday = hebrew
+      ? ['יום א׳', 'יום ב׳', 'יום ג׳', 'יום ד׳', 'יום ה׳', 'יום ו׳', 'שבת'][day.getDay()]
+      : day.toLocaleDateString('en-US', { weekday: 'short' });
+    return weekday + ', ' + transitDay(date, now);
+  }), [days, now, hebrew]);
 
   const initial = new Date(Math.max(now, schedule?.at ?? now));
   const initialDayIndex = Math.max(0, days.findIndex((date) => sameLocalDay(initial.getTime(), date)));
@@ -205,14 +232,20 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
   const changeHours = useCallback((hour: number) => { setHours(hour); setError(''); }, []);
   const changeMinutes = useCallback((minute: number) => { setMinutes(minute); setError(''); }, []);
   const stepDay = useCallback((delta: number) => {
-    setDayIndex((prev) => Math.max(0, Math.min(days.length - 1, prev + delta)));
+    setDayIndex((prev) => {
+      const next = Math.max(0, Math.min(days.length - 1, prev + delta));
+      if (next !== prev) playHaptic('selection');
+      return next;
+    });
     setError('');
   }, [days.length]);
   const stepHours = useCallback((delta: number) => {
+    playHaptic('selection');
     setHours((prev) => (prev + delta + 24) % 24);
     setError('');
   }, []);
   const stepMinutes = useCallback((delta: number) => {
+    playHaptic('selection');
     setMinutes((prev) => (prev + delta + 60) % 60);
     setError('');
   }, []);
@@ -229,64 +262,49 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
 
   function apply() {
     const at = parseTime(days[dayIndex] ?? now, String(hours), String(minutes));
-    if (typeof at === 'string') return setError(at);
+    if (typeof at === 'string') {
+      playHaptic('error');
+      return setError(at);
+    }
+    playHaptic('light');
     stage({ mode, at });
     dismiss();
   }
 
+  const dayDrum = (
+    <NativeDrum
+      idPrefix="Day"
+      items={dayLabels}
+      selectedIndex={dayIndex}
+      onSelect={changeDay}
+      align={hebrew ? 'right' : 'left'}
+      flex={2.2}
+      accessibilityProps={dayAccessibility}
+      onStep={stepDay}
+    />
+  );
+
   return (
     <View style={[styles.body, { paddingBottom: Math.max(24, bottom) }]}>
-      <View style={styles.headerRow}>
-        <View style={styles.headerTitle}>
-          <AtlasHeading eyebrow={t('Field notes / Schedule', 'אטלס / לוח זמנים')} title={t('Trip time', 'זמן הנסיעה')} />
+      {!inPlanner && (
+        <View style={styles.headerRow}>
+          <View style={styles.headerTitle}>
+            <AtlasHeading title={t('Trip time', 'זמן הנסיעה')} />
+          </View>
+          <CloseButton accessibilityLabel={t('Close', 'סגירה')} onPress={dismiss} />
         </View>
-        {!inPlanner && (
-          <FeedbackPressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Close', 'סגירה')}
-            onPress={dismiss}
-            style={styles.closeTarget}
-          >
-            <View style={styles.closeCircle}>
-              <Icon name="close" size={16} color={atlas.ink} />
-            </View>
-          </FeedbackPressable>
-        )}
-      </View>
+      )}
 
-      <SelectionGroup value={mode} highlightStyle={styles.segmentThumbActive} style={styles.segmentTrack} accessibilityRole="tablist">
-        {(['depart', 'arrive'] as const).map((value) => {
-          const selected = mode === value;
-          return (
-            <SelectionOption
-              key={value}
-              optionKey={value}
-              accessibilityRole="tab"
-              selected={selected}
-              onPress={() => setMode(value)}
-              style={styles.segmentThumb}
-            >
-              {() => <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>
-                {value === 'depart' ? t('Depart at', 'יציאה בשעה') : t('Arrive by', 'הגעה עד')}
-              </Text>}
-            </SelectionOption>
-          );
-        })}
-      </SelectionGroup>
+      <SegmentedControl<TripTime['mode']> role="tab" size="compact" value={mode} onChange={setMode}
+        options={[
+          {value: 'depart', label: t('Depart at', 'יציאה בשעה')},
+          {value: 'arrive', label: t('Arrive by', 'הגעה עד')},
+        ]} />
 
       <View style={styles.pickerCard}>
         <View pointerEvents="none" style={styles.selectionBand} />
         <View style={styles.drumsRow}>
-          <NativeDrum
-            idPrefix="Day"
-            items={dayLabels}
-            selectedIndex={dayIndex}
-            onSelect={changeDay}
-            align="left"
-            flex={1.8}
-            accessibilityProps={dayAccessibility}
-            onStep={stepDay}
-          />
+          {!hebrew && dayDrum}
           <NativeDrum
             idPrefix="Hours"
             items={HOUR_ITEMS}
@@ -308,6 +326,7 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
             accessibilityProps={minutesAccessibility}
             onStep={stepMinutes}
           />
+          {hebrew && dayDrum}
         </View>
       </View>
 
@@ -318,7 +337,7 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
         <FeedbackPressable
           accessibilityRole="button"
           style={styles.resetButton}
-          onPress={() => { stage(); dismiss(); }}
+          onPress={() => { playHaptic('light'); stage(); dismiss(); }}
         >
           <Text style={styles.resetLabel}>{t('Leave now', 'יציאה עכשיו')}</Text>
         </FeedbackPressable>
@@ -327,23 +346,17 @@ export const TimeForm = memo(function TimeForm({ schedule, stage, dismiss, inPla
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ atlas, colors, typography }) => StyleSheet.create({
   body: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: atlas.paper, paddingHorizontal: atlas.gutter, paddingTop: spacing.xs, gap: spacing.lg },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   headerTitle: { flex: 1, minWidth: 0 },
-  closeTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  closeCircle: { width: 36, height: 36, borderRadius: radii.pill, backgroundColor: atlas.soft, alignItems: 'center', justifyContent: 'center' },
-  segmentTrack: { flexDirection: 'row', backgroundColor: atlas.soft, borderRadius: radii.md, padding: 3, gap: 3 },
-  segmentThumb: { flex: 1, minHeight: 38, borderRadius: radii.sm, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  segmentThumbActive: { backgroundColor: atlas.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: atlas.rule, shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  segmentText: { ...typography.body, fontSize: typeSize.label, fontWeight: typeWeight.medium, color: atlas.muted },
-  segmentTextActive: { color: atlas.ink, fontWeight: typeWeight.semibold },
   pickerCard: { height: DRUM_HEIGHT, justifyContent: 'center', borderRadius: radii.lg, backgroundColor: atlas.paper, borderWidth: 1, borderColor: atlas.rule, paddingHorizontal: 10, overflow: 'hidden' },
   selectionBand: { position: 'absolute', left: 8, right: 8, top: DRUM_PAD, height: ROW_HEIGHT, borderRadius: radii.sm, backgroundColor: atlas.soft },
   drumsRow: { flexDirection: 'row', direction: 'ltr', alignItems: 'center', height: DRUM_HEIGHT },
   drumCol: { height: DRUM_HEIGHT },
   drumContent: { paddingVertical: DRUM_PAD },
   drumRow: { height: ROW_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  drumRowRight: { alignItems: 'flex-end', paddingRight: 10 },
   drumRowLeft: { alignItems: 'flex-start', paddingLeft: 10 },
   drumText: { fontSize: 19, fontWeight: typeWeight.medium, color: colors.inkSubtle, fontVariant: ['tabular-nums'] },
   drumTextSelected: { fontSize: 21, fontWeight: typeWeight.semibold, color: atlas.ink },
@@ -352,4 +365,4 @@ const styles = StyleSheet.create({
   actions: { gap: 6 },
   resetButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   resetLabel: { ...typography.body, fontWeight: typeWeight.semibold, color: atlas.muted },
-});
+}));

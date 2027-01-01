@@ -9,6 +9,7 @@ export type PlanningSheetProps = {
   onDismiss: () => void;
   children: (controls: {
     dismiss: () => void;
+    setContentHeight: (height: number | undefined) => void;
     setExpanded: (expanded: boolean) => void;
     backAction: RefObject<(() => boolean) | null>;
     nativeSheet: boolean;

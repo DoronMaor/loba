@@ -1,5 +1,8 @@
+import { loadTestCatalog } from '../helpers/transit-catalog';
 import { createCatalogIndex } from '../../src/services/transit/catalog-index';
 import { transitApi, getTransitServiceDay, stationTimetable } from '../../src/services/transit/transit';
+
+beforeAll(loadTestCatalog);
 
 test('normalized terms preserve ordering and stable records across search and recents', () => {
   const records = [{id:'b', name:'Light Rail רכבת קלה'}, {id:'a', name:'BLUE רכבת Light Rail'}];

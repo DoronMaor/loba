@@ -1,5 +1,5 @@
 import { rehovotStopCoords } from '../demo/mock-stop-coordinates';
-import { type TransportMode } from '@/services/transit/transport-mode';
+import { mapBackendMode, type TransportMode } from '@/services/transit/transport-mode';
 import { clock, currentMinute, minute, type TripTime } from '../../lib/time/trip-time';
 import { backendClient, type BackendItinerary } from '../api/backend-client';
 import { mockApi } from '../demo/mock-api';
@@ -9,7 +9,7 @@ import type { Trip } from '@/entities/trip';
 
 export type RouteLeg =
   | { kind: 'walk' | 'transfer' | 'private'; label: string; duration: number }
-  | { kind: TransportMode; legId: string; patternId?: string; directionId?: string; boardSequence?: number; exitSequence?: number; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops?: number };
+  | { kind: TransportMode; legId: string; headsign?: string; gtfsRouteId?: string; fromStopId?: string; toStopId?: string; patternId?: string; directionId?: string; boardSequence?: number; exitSequence?: number; line: string; from: string; to: string; boardTime: number; boardAt: string; alightAt: string; minutes: number; stops?: number };
 
 // Whole transit itinerary; minor units are agorot. Null/omitted is not a free trip.
 export interface RouteFare {
@@ -181,12 +181,6 @@ export interface PlanningClient {
   getPreviewRoute(destinationId: string, routeId: string, request: RouteRequest): Promise<SelectedRoute | undefined>;
 }
 
-function mapBackendMode(mode: string): TransportMode {
-  if (mode === 'rail') return 'train';
-  if (mode === 'light_rail') return 'lightRail';
-  return 'bus';
-}
-
 function mapBackendItinerary(it: BackendItinerary, index: number, source: string): PreviewRoute {
   const legs: RouteLeg[] = [];
   let walkMinutes = 0;
@@ -204,21 +198,25 @@ function mapBackendItinerary(it: BackendItinerary, index: number, source: string
     const duration = Math.round(Math.max(0, end - start) / minute);
     if (leg.mode === 'walk' || leg.mode === 'transfer' || leg.mode === 'private') {
       if (leg.mode === 'walk') walkMinutes += duration;
-      legs.push({kind: leg.mode, duration, label: leg.mode === 'walk' ? `Walk · ${duration} min` : `${duration} min`});
+      const meters = Math.round(leg.walkDistanceMeters ?? 0);
+      const distance = meters > 0 && Number.isFinite(meters) ? ` · ${meters} m` : '';
+      const action = leg.mode === 'walk' ? 'Walk' : leg.mode === 'transfer' ? 'Transfer' : 'Private ride';
+      legs.push({kind: leg.mode, duration, label: `${action} · ${duration} min${distance}`});
       continue;
     }
-    if (!['bus', 'rail', 'light_rail'].includes(leg.mode) || !leg.routeShortName) {
+    const line = leg.routeShortName?.trim() || leg.routeId;
+    if (!['bus', 'rail', 'light_rail'].includes(leg.mode) || !line) {
       throw new Error('Itinerary service is unavailable');
     }
-    const line = leg.routeShortName;
     if (!primaryLine) {
       primaryLine = line;
       nextBusMinutes = Math.round(Math.max(0, start - departure) / minute);
     } else if (!transferLine) transferLine = line;
     legs.push({
-      kind: mapBackendMode(leg.mode), line, legId: String(index),
+      kind: mapBackendMode(leg.mode), line, legId: String(index), gtfsRouteId: leg.routeId, headsign: leg.headsign,
+      fromStopId: leg.fromStopId, toStopId: leg.toStopId,
       from: leg.fromStopName ?? '', to: leg.toStopName ?? '',
-      stops: leg.stopCount ?? 0,
+      ...(leg.stopCount != null && { stops: leg.stopCount }),
       boardTime: start, boardAt: clock(start), alightAt: clock(end), minutes: duration,
     });
   }

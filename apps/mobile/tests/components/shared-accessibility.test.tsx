@@ -1,3 +1,4 @@
+import { CloseButton } from '../../src/components/ui/close-button';
 import { setLanguage } from '@/i18n/interface-locale';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
@@ -10,11 +11,22 @@ import { StationSign } from '../../src/components/transit/station-sign';
 import { FeedbackPressable } from '../../src/components/ui/feedback-pressable';
 import { TransitTabs } from '../../src/features/transit/screens/transit-map-screen';
 
+jest.mock('react-native-gesture-handler', () => ({}));
+jest.mock('react-native-worklets', () => ({}));
 jest.mock('expo-router', () => ({ router: {canGoBack:()=>true,back:jest.fn()} }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({top:0,bottom:0,left:0,right:0}) }));
 jest.mock('../../src/features/home/components/home-map', () => ({ HomeMap:()=>null }));
 jest.mock('react-native-reanimated', () => require('../helpers/motion-mock'));
 jest.mock('../../src/animations/motion-preferences', () => ({useReducedMotion:()=>true}));
+
+test.each(['normal', 'small-subtle'] as const)('%s X keeps its full target and action-specific label', async (variant) => {
+  const onPress = jest.fn();
+  await render(<CloseButton variant={variant} accessibilityLabel="Clear search" onPress={onPress} />);
+  const button = screen.getByRole('button', { name: 'Clear search' });
+  expect(button).toHaveStyle({ width: 44, height: 44, flexShrink: 0 });
+  await fireEvent.press(button);
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
 
 test('static and animated role text retain script-specific typefaces and wrapping', async () => {
   await render(<><AppText variant="cardTitle" testID="mixed">תחנת רכבת R1</AppText>

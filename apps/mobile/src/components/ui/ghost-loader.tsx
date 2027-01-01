@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '@/animations/motion-preferences';
-import { atlas, colors, radii } from '@/theme';
+import { radii, themedStyles } from '@/theme';
 
 export function GhostBar({
   width = '100%',
@@ -19,10 +19,11 @@ export function GhostBar({
   style,
 }: {
   width?: DimensionValue;
-  height?: number;
+  height?: DimensionValue;
   borderRadius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const reducedMotion = useReducedMotion();
   const opacity = useSharedValue(0.65);
 
@@ -62,6 +63,7 @@ export function GhostRow({
   trailing?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   return (
     <View style={[styles.row, style]}>
       {leading && <GhostBar width={36} height={24} borderRadius={radii.sm} />}
@@ -85,6 +87,7 @@ export function GhostList({
   trailing?: boolean;
   accessibilityLabel?: string;
 }) {
+  const styles = useStyles();
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
@@ -106,6 +109,7 @@ export function GhostRouteList({
   count?: number;
   accessibilityLabel?: string;
 }) {
+  const styles = useStyles();
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
@@ -137,6 +141,8 @@ export function GhostMapDetail({
 }: {
   accessibilityLabel?: string;
 }) {
+  const styles = useStyles();
+  const { height } = useWindowDimensions();
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
@@ -144,23 +150,27 @@ export function GhostMapDetail({
       accessibilityState={{ busy: true }}
       style={styles.detail}
     >
-      <GhostBar width="100%" height={164} borderRadius={16} />
+      <GhostBar width="100%" height={Math.round(height * 0.32)} borderRadius={16} />
       <View style={styles.detailHeading}>
         <GhostBar width="32%" height={12} />
         <GhostBar width="68%" height={24} />
-        <GhostBar width="48%" height={14} />
-      </View>
-      <View style={styles.detailTabs}>
-        <GhostBar width="31%" height={40} borderRadius={11} />
-        <GhostBar width="31%" height={40} borderRadius={11} />
-        <GhostBar width="31%" height={40} borderRadius={11} />
       </View>
       <GhostList count={4} leading trailing />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+export function GhostMapSurface({ accessibilityLabel }: { accessibilityLabel: string }) {
+  const styles = useStyles();
+  return (
+    <View pointerEvents="none" accessible accessibilityLabel={accessibilityLabel}
+      accessibilityState={{busy: true}} style={[StyleSheet.absoluteFill, styles.mapSurface]}>
+      <GhostBar height="100%" borderRadius={0} />
+    </View>
+  );
+}
+
+const useStyles = themedStyles(({ colors, atlas }) => StyleSheet.create({
   bar: { backgroundColor: colors.atlasSoft },
   list: { gap: 12, paddingVertical: 4 },
   row: {
@@ -184,5 +194,5 @@ const styles = StyleSheet.create({
   routeBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   detail: { gap: 16, paddingVertical: 4 },
   detailHeading: { gap: 8 },
-  detailTabs: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-});
+  mapSurface: { backgroundColor: colors.mapBg },
+}));

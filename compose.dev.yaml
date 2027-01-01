@@ -3,6 +3,8 @@
 
 services:
   postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loba_dev_password}
     ports:
       - "127.0.0.1:5432:5432"
 
@@ -11,13 +13,23 @@ services:
       - "127.0.0.1:6379:6379"
 
   nats:
+    command: ["-js", "-m", "8222", "-sd", "/data"]
     ports:
       - "127.0.0.1:4222:4222"
       - "127.0.0.1:8222:8222"
 
   api:
     environment:
+      LOBA_DATABASE_URL: postgres://${POSTGRES_USER:-loba}:${POSTGRES_PASSWORD:-loba_dev_password}@postgres:5432/${POSTGRES_DB:-loba}?sslmode=disable
       LOBA_ENABLE_SIMULATED_ROUTING: ${LOBA_ENABLE_SIMULATED_ROUTING:-true}
       LOBA_DEV_API_TOKEN: ${LOBA_DEV_API_TOKEN:-}
     ports:
       - "127.0.0.1:${LOBA_API_PORT:-8080}:8080"
+
+  migrate:
+    environment:
+      LOBA_DATABASE_URL: postgres://${POSTGRES_USER:-loba}:${POSTGRES_PASSWORD:-loba_dev_password}@postgres:5432/${POSTGRES_DB:-loba}?sslmode=disable
+
+  ingest:
+    environment:
+      LOBA_DATABASE_URL: postgres://${POSTGRES_USER:-loba}:${POSTGRES_PASSWORD:-loba_dev_password}@postgres:5432/${POSTGRES_DB:-loba}?sslmode=disable

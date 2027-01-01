@@ -6,10 +6,13 @@ const modeNames: Record<TransportMode,string> = {bus:'אוטובוס', train:'ר
 export const modeName = (mode: TransportMode, hebrew?: boolean) => t(transportLabels[mode], modeNames[mode], hebrew);
 
 export function walkingInstruction(label: string) {
-  const walk = /^Walk · (\d+) min(?: · (\d+) m)?$/.exec(label);
+  const walk = /^(Walk|Transfer|Private ride|Private ride to transit|Private ride from transit) · (\d+) min(?: · (\d+) m)?$/.exec(label);
   if (walk) {
-    const [, minutes, meters] = walk;
-    const duration = `הליכה · ${minutes} דק׳`;
+    const [, action, minutes, meters] = walk;
+    const title = action === 'Walk' ? 'הליכה' : action === 'Transfer' ? 'החלפה'
+      : action === 'Private ride to transit' ? 'הסעה לתחנה'
+      : action === 'Private ride from transit' ? 'הסעה מהתחנה' : 'הסעה פרטית';
+    const duration = `${title} · ${minutes} דק׳`;
     return t(label, meters ? `${duration} · ${meters} מ׳` : duration);
   }
   const transfer = /^(\d+) min transfer · Walk to platform$/.exec(label);

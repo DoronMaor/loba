@@ -5,7 +5,7 @@ export const homeMapDefaults = {
   trainZoom: homeTrainDetailZoom,
   lightRailZoom: homeLightRailDetailZoom,
   busZoom: homeStopDetailZoom,
-  busFadeOutZoom: homeStopDetailZoom - 0.5,
+  busFadeOutZoom: homeStopDetailZoom - 0.25,
   trainFadeOutZoom: homeTrainDetailZoom - 1,
   lightRailFadeOutZoom: homeLightRailDetailZoom - 0.5,
   mergeBadgeRadius: 15,
@@ -26,12 +26,12 @@ const preloadZoomLevels = 2;
 export const homeStationPrefetchZoom = {
   train: Math.max(0, homeMapDefaults.trainFadeOutZoom - preloadZoomLevels),
   lightRail: Math.max(0, homeMapDefaults.lightRailFadeOutZoom - preloadZoomLevels),
-  bus: homeMapDefaults.busFadeOutZoom,
+  bus: 13,
 };
 
 export type LineStationFade = {fitZoom: number; mode: TransportMode};
 
-const lineSignFadeStart = {train: 11.5, lightRail: 12.5, bus: homeMapDefaults.busZoom};
+const lineSignFadeStart = {train: 11.5, lightRail: 12.5, bus: 13.5};
 
 export function lineStationFadeStops({fitZoom, mode}: LineStationFade) {
   const signStart = lineSignFadeStart[mode];

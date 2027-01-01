@@ -1,7 +1,8 @@
+import { recoverableStorage } from '@/lib/storage/recoverable-storage';
 import type { StopBounds } from '@/services/api/backend-client';
 import { transportLabels, type TransportMode } from '@/services/transit/transport-mode';
 import type { ExpressionSpecification, StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
-import { colors } from '@/theme/index';
+import { themes, type AppColorScheme } from '@/theme/index';
 import type { createRouteMapStyle } from '@/services/transit/route-map';
 
 export type MapStop = {
@@ -49,7 +50,8 @@ export type OpenFreeMapProps = {
   onPress?: () => void;
   onPickerCenter?: (point?: [number, number]) => void;
   onExplore?: () => void;
-  onViewportSettled?: (bounds: StopBounds, zoom: number, center: [number, number]) => void;
+  onViewportChange?: (bounds: StopBounds, zoom: number, center: [number, number]) => void;
+  onMapReady?: () => void;
   onMapRotated?: (rotated: boolean) => void;
   northResetKey?: number;
   cameraMode?: import('../hooks/use-map-camera-motion').CameraMode;
@@ -62,7 +64,7 @@ export const openFreeMapCenter: [number, number] = [34.8113, 31.8928];
 export const openFreeMapZoom = 13;
 export const homeTrainDetailZoom = 6.5;
 export const homeLightRailDetailZoom = 11.5;
-export const homeStopDetailZoom = 13.5;
+export const homeStopDetailZoom = 14.5;
 
 type BaseLayer = StyleSpecification['layers'][number];
 
@@ -130,7 +132,7 @@ function bilingualName(separator: string): ExpressionSpecification {
   ];
 }
 
-function applyLobaPalette(layer: BaseLayer): BaseLayer {
+function applyLobaPalette(layer: BaseLayer, colors: typeof themes.light.colors): BaseLayer {
   if (layer.type === 'background') {
     return { ...layer, paint: { ...layer.paint, 'background-color': colors.mapBg } };
   }
@@ -205,28 +207,94 @@ function applyLobaPalette(layer: BaseLayer): BaseLayer {
   return layer;
 }
 
-export function themeBasemap(style: StyleSpecification): StyleSpecification {
-  return { ...style, layers: style.layers.filter(visibleLayer).map(layer => applyLobaPalette(withDetailZoom(layer))) };
+export function themeBasemap(style: StyleSpecification, scheme: AppColorScheme = 'light'): StyleSpecification {
+  const { colors } = themes[scheme];
+  return { ...style, layers: style.layers.filter(visibleLayer).map(layer => applyLobaPalette(withDetailZoom(layer), colors)) };
 }
 
-let themedStyle: Promise<StyleSpecification> | undefined;
+const BASEMAP_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const basemapStorage = recoverableStorage('openfreemap-positron-style');
 
-export function getThemedMapStyle() {
-  themedStyle ??= fetch(openFreeMapStyle).then(async (response) => {
+type CachedBasemap = {
+  fetchedAt: number;
+  etag?: string;
+  style: StyleSpecification;
+};
+
+async function readCachedBasemap(): Promise<CachedBasemap | undefined> {
+  try {
+    const raw = await basemapStorage.read();
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Partial<CachedBasemap>;
+    if (
+      typeof parsed.fetchedAt === 'number' &&
+      parsed.style &&
+      Array.isArray(parsed.style.layers)
+    ) {
+      return {
+        fetchedAt: parsed.fetchedAt,
+        etag: typeof parsed.etag === 'string' ? parsed.etag : undefined,
+        style: parsed.style,
+      };
+    }
+  } catch {
+    // Missing or unreadable cache simply falls back to a network fetch.
+  }
+  return undefined;
+}
+
+async function writeCachedBasemap(entry: CachedBasemap): Promise<void> {
+  try {
+    await basemapStorage.write(JSON.stringify(entry));
+  } catch {
+    // Cache persistence is best-effort.
+  }
+}
+
+async function fetchBaseMapStyle(): Promise<StyleSpecification> {
+  const cached = await readCachedBasemap();
+  if (cached && Date.now() - cached.fetchedAt < BASEMAP_CACHE_TTL_MS) {
+    return cached.style;
+  }
+  try {
+    const headers: Record<string, string> = {};
+    if (cached?.etag) headers['If-None-Match'] = cached.etag;
+    const response = await fetch(openFreeMapStyle, Object.keys(headers).length ? { headers } : undefined);
+    if (response.status === 304 && cached) {
+      void writeCachedBasemap({ ...cached, fetchedAt: Date.now() });
+      return cached.style;
+    }
     if (!response.ok) throw new Error('Basemap unavailable');
-    return themeBasemap(await response.json());
-  }).catch(error => {
-    themedStyle = undefined;
+    const style = (await response.json()) as StyleSpecification;
+    const etag = response.headers?.get?.('etag') ?? undefined;
+    void writeCachedBasemap({ fetchedAt: Date.now(), etag, style });
+    return style;
+  } catch (error) {
+    if (cached) return cached.style;
+    throw error;
+  }
+}
+
+let baseStyle: Promise<StyleSpecification> | undefined;
+const themedStyles: Partial<Record<AppColorScheme, Promise<StyleSpecification>>> = {};
+
+export function getThemedMapStyle(scheme: AppColorScheme = 'light') {
+  baseStyle ??= fetchBaseMapStyle().catch(error => {
+    baseStyle = undefined;
     throw error;
   });
-  return themedStyle;
+  return themedStyles[scheme] ??= baseStyle.then(style => themeBasemap(style, scheme)).catch(error => {
+    delete themedStyles[scheme];
+    if (Object.keys(themedStyles).length === 0) baseStyle = undefined;
+    throw error;
+  });
 }
 
 const nativeStyles = new WeakMap<StyleSpecification, string>();
 
 /** MapLibre Native consumes JSON; serialize once per successful style load across map mounts. */
-export async function getNativeThemedMapStyle() {
-  const style = await getThemedMapStyle();
+export async function getNativeThemedMapStyle(scheme: AppColorScheme = 'light') {
+  const style = await getThemedMapStyle(scheme);
   let serialized = nativeStyles.get(style);
   if (serialized === undefined) {
     serialized = JSON.stringify(style);

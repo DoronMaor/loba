@@ -37,6 +37,14 @@ func shapeValues(value func(string) string) ([]any, error) {
 
 // BackfillActiveShapes imports geometry from the archived feed without replacing schedules.
 func BackfillActiveShapes(ctx context.Context, pool *pgxpool.Pool) error {
+	return backfillArchive(ctx, pool, false)
+}
+
+func BackfillActiveLabels(ctx context.Context, pool *pgxpool.Pool) error {
+	return backfillArchive(ctx, pool, true)
+}
+
+func backfillArchive(ctx context.Context, pool *pgxpool.Pool, labels bool) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -49,7 +57,7 @@ func BackfillActiveShapes(ctx context.Context, pool *pgxpool.Pool) error {
 	var imported bool
 	err = tx.QueryRow(ctx, `SELECT id, shapes_imported FROM dataset_versions
 		WHERE source_name = 'mot_israel_gtfs' AND status = 'active' ORDER BY id DESC LIMIT 1`).Scan(&version, &imported)
-	if err != nil || imported {
+	if err != nil || (imported && !labels) {
 		return err
 	}
 
@@ -64,6 +72,7 @@ func BackfillActiveShapes(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var part []byte
 		if err = rows.Scan(&part); err == nil {
@@ -84,6 +93,16 @@ func BackfillActiveShapes(ctx context.Context, pool *pgxpool.Pool) error {
 	reader, err := zip.NewReader(archive, info.Size())
 	if err != nil {
 		return fmt.Errorf("open archived GTFS feed: %w", err)
+	}
+	if labels {
+		files := make(map[string]*zip.File)
+		for _, file := range reader.File {
+			files[file.Name] = file
+		}
+		if err := populateLabels(ctx, tx, version, files); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
 	}
 	var shapes *zip.File
 	for _, file := range reader.File {

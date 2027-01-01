@@ -1,5 +1,10 @@
 // Shared vector masters for the interface and native map glyphs.
 export const baseIconPaths = {
+  history: 'M4 5v8h8M4 13a12 12 0 1 1 1 9M16 9v8l5 3',
+  lock: 'M9 14V10a7 7 0 0 1 14 0v4M8 14h16q3 0 3 3v9q0 3-3 3H8q-3 0-3-3v-9q0-3 3-3ZM16 20v3',
+  globe: 'M16 3a13 13 0 1 0 0 26 13 13 0 1 0 0-26ZM16 3c-8 6-8 20 0 26 8-6 8-20 0-26ZM3 16h26',
+  appearance: 'M16 3a13 13 0 1 0 0 26 13 13 0 1 0 0-26ZM16 3v26M20 5v22M24 7v18M27 11v10',
+  document: 'M7 3h12l7 7v19H7ZM19 3v8h7M12 17h9M12 22h7',
   warning: 'M14 5a2.3 2.3 0 0 1 4 0l11 19a2.3 2.3 0 0 1-2 3.5H5a2.3 2.3 0 0 1-2-3.5z M16 12v6 M16 22h.01',
   expand: 'M5 13V5h8M19 5h8v8M27 19v8h-8M13 27H5v-8',
   fit: 'M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7m6 0 4-7 6 5',

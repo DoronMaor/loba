@@ -1,12 +1,14 @@
 module github.com/DoronMaor/loba/services/backend
 
-go 1.24
+go 1.24.0
 
 require (
+	github.com/MobilityData/gtfs-realtime-bindings/golang/gtfs v1.0.0
 	github.com/go-chi/chi/v5 v5.2.1
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/nats-io/nats.go v1.39.1
 	github.com/redis/go-redis/v9 v9.7.1
+	google.golang.org/protobuf v1.36.5
 )
 
 require (

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ResultsScreen } from '@/features/planning/screens/results-screen';
 import * as planning from '@/services/planning/planning';
 jest.mock('@/features/planning/components/trip-time-picker', () => ({
+  TimeForm: () => null,
   TripTimePicker: () => { throw Error('Trip-time wheels must not mount during Find routes'); },
 }));
 let mockRouteParams: Record<string, string> = {};
@@ -18,8 +19,8 @@ jest.mock('@gorhom/bottom-sheet', () => {
   // Native BottomSheetContent switches React element type on this prop; React
   // consequently unmounts the entire planner when the gesture policy changes.
   const Drag = ({children}: any) => R.createElement(RN.View, null, children);
-  return {__esModule:true, default: ({children, index, enableContentPanningGesture, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture = true, topInset, handleComponent: Handle}: any) =>
-    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture, topInset}, Handle && R.createElement(Handle), children)),
+  return {__esModule:true, default: ({children, index, snapPoints, enableContentPanningGesture, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture = true, topInset, handleComponent: Handle}: any) =>
+    R.createElement(enableContentPanningGesture ? Drag : RN.View, null, R.createElement(RN.View, {testID:'sheet-'+index, snapPoints, onChange, onClose, onAnimate, enablePanDownToClose, enableHandlePanningGesture, topInset}, Handle && R.createElement(Handle), children)),
     BottomSheetScrollView: RN.ScrollView, BottomSheetTextInput: RN.TextInput,
     BottomSheetBackdrop: RN.View, useBottomSheetTimingConfigs: () => ({})};
 });
@@ -34,16 +35,6 @@ test('native New Ride keeps both endpoint pickers mounted across sheet expansion
   const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
   await render(<QueryClientProvider client={client}><NewRideSheet height={850} onDismiss={jest.fn()} /></QueryClientProvider>);
   const press = async (name:string) => fireEvent.press(await screen.findByRole('button',{name}));
-  for (const direction of ['to','from']) {
-    const toggle = screen.getByRole('switch',{name:'Private ride '+direction+' transit'});
-    await fireEvent.press(toggle);
-    expect(toggle.props.accessibilityState.checked).toBe(true);
-    if (direction === 'to') {
-      const slider = screen.getByLabelText('Time to reach transit');
-      await fireEvent(slider, 'accessibilityAction', {nativeEvent:{actionName:'increment'}});
-      expect(slider.props.accessibilityValue.now).toBe(20);
-    }
-  }
   for (const [slot, target] of [['Home','starting point'],['Work','destination']]) {
     await press('Set '+slot+' for '+target);
     expect(screen.getByRole('header',{name:'Set '+slot})).toBeVisible();
@@ -66,6 +57,21 @@ test('native New Ride keeps both endpoint pickers mounted across sheet expansion
   expect(screen.getByRole('header', { name: 'New ride' })).toBeVisible();
 });
 
+test('New Ride sizes the time picker to its content and restores the form on Back', async () => {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
+  await render(<QueryClientProvider client={client}><NewRideSheet height={900} onDismiss={jest.fn()} /></QueryClientProvider>);
+  const resting = () => screen.getByTestId('sheet-0').props.snapPoints[0];
+  const original = resting();
+  await fireEvent.press(screen.getByRole('button', {name:'Leave now'}));
+  const content = screen.getByTestId('new-ride-time-content');
+  await fireEvent(content, 'contentSizeChange', 390, 510);
+  expect(resting()).toBe(558);
+  await fireEvent(content, 'contentSizeChange', 390, 950);
+  expect(resting()).toBe(867);
+  await fireEvent.press(screen.getByRole('button', {name:'Back'}));
+  expect(resting()).toBe(original);
+});
+
 test('native snap notifications stay in sync without remounting New Ride', async () => {
   const onDismiss = jest.fn();
   const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
@@ -80,13 +86,10 @@ test('native snap notifications stay in sync without remounting New Ride', async
   expect(sheet(0)).toBeVisible();
   expect(sheet(0).props.enableHandlePanningGesture).toBe(true);
   expect(sheet(0).props.enablePanDownToClose).toBe(true);
-  const toggle = () => screen.getByRole('switch',{name:'Private ride from transit'});
-  await fireEvent.press(toggle());
   // Native handle has snapped up, then down; preserve the in-progress form.
   await fireEvent(sheet(0),'change',1);
   expect(sheet(1)).toBeVisible();
   await fireEvent(sheet(1),'change',0);
-  expect(toggle().props.accessibilityState.checked).toBe(true);
   await fireEvent.press(screen.getByTestId('new-ride-destination'));
   expect(sheet(1)).toBeVisible();
   await fireEvent(sheet(1),'change',0);

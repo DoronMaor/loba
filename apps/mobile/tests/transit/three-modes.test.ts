@@ -1,9 +1,12 @@
+import { loadTestCatalog } from '../helpers/transit-catalog';
 import { modeName } from '@/i18n/transport-copy';
 import { getJourneyPreview, exitGuidance } from '../../src/services/journey/journey';
 import { getLineRide } from '../../src/services/planning/planning';
 import { transportColors } from '../../src/services/transit/transport-mode';
 import { transitApi } from '../../src/services/transit/transit';
 import { rideGuidance, rideIcon } from '../../src/features/journey/lib/ride-guidance';
+
+beforeAll(loadTestCatalog);
 
 const examples = [
   { query: 'אוטובוס 51', line: '51', mode: 'bus', routeId: 'direct', name: 'Bus 51' },

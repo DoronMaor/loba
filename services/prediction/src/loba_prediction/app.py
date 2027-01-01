@@ -1,8 +1,11 @@
 from datetime import datetime, timedelta, timezone
 from enum import Enum
+import hmac
+import os
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from loba_prediction import __version__
@@ -86,12 +89,25 @@ def compute_baseline_eta(req: BaselineETARequest) -> BaselineETAResponse:
 
 
 def create_app() -> FastAPI:
+    is_prod = os.getenv("LOBA_ENV", "development").lower() == "production"
+    service_token = os.getenv("LOBA_INTERNAL_SERVICE_TOKEN", "")
     app = FastAPI(
         title="Loba Prediction Service",
         version=__version__,
         docs_url=None,
         redoc_url=None,
+        openapi_url=None if is_prod else "/openapi.json",
     )
+
+    if service_token:
+        @app.middleware("http")
+        async def require_service_token(request: Request, call_next):
+            if request.url.path in ("/health", "/ready"):
+                return await call_next(request)
+            provided = request.headers.get("X-Service-Token", "")
+            if not hmac.compare_digest(provided, service_token):
+                return JSONResponse(status_code=401, content={"detail": "unauthorized"})
+            return await call_next(request)
 
     @app.get("/health")
     def health() -> dict[str, str]:

@@ -1,0 +1,66 @@
+# Optional Linux Docker overlay for Grafana Cloud logs.
+x-otel-logging: &otel-logging
+  driver: json-file
+  options:
+    labels: com.loba.otel.service
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    labels: {com.loba.otel.service: loba-api}
+    logging: *otel-logging
+  worker:
+    labels: {com.loba.otel.service: loba-worker}
+    logging: *otel-logging
+  ingest:
+    labels: {com.loba.otel.service: loba-ingest}
+    logging: *otel-logging
+  migrate:
+    labels: {com.loba.otel.service: loba-migrate}
+    logging: *otel-logging
+  prediction:
+    labels: {com.loba.otel.service: loba-prediction}
+    logging: *otel-logging
+  postgres:
+    labels: {com.loba.otel.service: loba-postgres}
+    logging: *otel-logging
+  redis:
+    labels: {com.loba.otel.service: loba-redis}
+    logging: *otel-logging
+  nats:
+    labels: {com.loba.otel.service: loba-nats}
+    logging: *otel-logging
+  otel-logs:
+    image: otel/opentelemetry-collector-contrib:0.131.0
+    command: ["--config=/etc/otelcol-contrib/loba.yaml"]
+    user: "0:0"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    environment:
+      LOBA_DOCKER_LOG_DIR: /docker-containers
+      LOBA_OTEL_STORAGE: /var/lib/otelcol
+      LOBA_OTEL_ENVIRONMENT: ${LOBA_OTEL_ENVIRONMENT:-development}
+      GRAFANA_CLOUD_OTLP_ENDPOINT: ${GRAFANA_CLOUD_OTLP_ENDPOINT:?Set the Grafana Cloud OTLP base endpoint}
+      GRAFANA_CLOUD_INSTANCE_ID: ${GRAFANA_CLOUD_INSTANCE_ID:?Set the Grafana Cloud OTLP instance ID}
+    secrets:
+      - grafana_cloud_logs_token
+    volumes:
+      - ./infra/monitoring/otel-logs.yaml:/etc/otelcol-contrib/loba.yaml:ro
+      - "${LOBA_DOCKER_CONTAINERS_DIR:-/var/lib/docker/containers}:/docker-containers:ro"
+      - otel_logs_state:/var/lib/otelcol
+    networks:
+      - loba_telemetry
+
+volumes:
+  otel_logs_state:
+
+secrets:
+  grafana_cloud_logs_token:
+    file: ${LOBA_GRAFANA_LOGS_TOKEN_FILE:-/etc/loba/secrets/grafana-cloud-logs-token}
+
+networks:
+  loba_telemetry:

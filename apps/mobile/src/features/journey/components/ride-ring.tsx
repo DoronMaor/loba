@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { JourneyStep } from '@/services/journey/journey';
-import { colors } from '@/theme/index';
+import { colors, useTheme } from '@/theme/index';
 
 export function rideAccent(step: JourneyStep) {
   return step.action === 'Walk faster' || step.action === 'Get off next' ? colors.warningBright : colors.accentBright;
@@ -11,6 +11,7 @@ export function rideAccent(step: JourneyStep) {
 export function RideRing({ size, progress, color, children }: {
   size: number; progress: number; color: string; children: ReactNode;
 }) {
+  const { colors } = useTheme();
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 200 200" style={StyleSheet.absoluteFill}>

@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { AppText as Text } from '@/components/ui/app-text';
-import { GhostMapDetail } from '@/components/ui/ghost-loader';
-import { atlas, spacing, typography } from '@/theme/index';
+import { GhostList } from '@/components/ui/ghost-loader';
+import { spacing, themedStyles } from '@/theme/index';
 import { getPreviewRoute, readCachedPreviewRoute } from '@/services/planning/planning';
 import { Screen } from '@/components/ui/screen';
 import { AtlasAction, atlasCopy as t } from '@/components/ui/fold-atlas';
 import { StartRideButton } from '../components/start-ride-button';
+import { JourneyMapPreview } from '../components/route-map-preview';
 import { RouteItinerary } from '../components/route-itinerary';
 
 type Preview = Awaited<ReturnType<typeof getPreviewRoute>>;
@@ -27,6 +28,7 @@ export function RouteDetailsScreen() {
 function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
   destinationId?:string; routeId?:string; origin?:string; pickup?:string; dropoff?:string;
 }) {
+  const styles = useStyles();
   // A just-tapped card already owns this immutable API quote. Show it on
   // the push's first frame rather than briefly replacing it with a spinner.
   const [initialQuote] = useState(() => destinationId && routeId ? readCachedPreviewRoute(destinationId, routeId) : undefined);
@@ -52,8 +54,9 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
   return (
     <Screen
       variant="page"
-      header={preview ? <Text style={[styles.muted,{flexShrink:1}]}>{preview.route.source === 'simulated' || !preview.route.source
-        ? t('Simulated times','זמנים בהדמיה') : t('Scheduled times','זמנים לפי לוח הזמנים')}</Text> : undefined}
+      header={preview?.route.geometry?.length ? (
+        <JourneyMapPreview route={preview.route} origin={preview.trip.origin} destination={preview.trip.destination.name} />
+      ) : undefined}
       backFallback="/plan"
       contentStyle={styles.content}
       footer={preview && (preview.route.source === 'simulated' || (!preview.route.source && process.env.NODE_ENV === 'test')) ? (
@@ -67,7 +70,7 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
         }} />
       ) : undefined}
     >
-      {loading && <GhostMapDetail accessibilityLabel={t('Loading route','המסלול בטעינה')} />}
+      {loading && <GhostList leading trailing accessibilityLabel={t('Loading route','המסלול בטעינה')} />}
       {!loading && !preview && (failed ? <>
         <Text accessibilityRole="alert" style={styles.muted}>{t('Could not load this itinerary.', 'לא ניתן לטעון את פרטי המסלול.')}</Text>
         <AtlasAction secondary label={t('Try again', 'נסו שוב')} onPress={() => retry(n => n + 1)} />
@@ -75,7 +78,7 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
 
       {preview && (
         <>
-        {preview.route.source && preview.route.source !== 'simulated' && <Text style={styles.muted}>{t('Ride guidance is unavailable for this itinerary.','הנחיות נסיעה אינן זמינות למסלול הזה.')}</Text>}
+        {preview.route.source && preview.route.source !== 'simulated' && <Text style={styles.muted}>{t('Scheduled times. Ride guidance is unavailable for this itinerary.','זמנים לפי לוח הזמנים. הנחיות נסיעה אינן זמינות למסלול הזה.')}</Text>}
         <RouteItinerary origin={preview.trip.origin} destination={preview.trip.destination.name} route={preview.route} />
         </>
       )}
@@ -83,7 +86,7 @@ function RouteDetails({destinationId,routeId,origin,pickup,dropoff}: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ atlas, typography }) => StyleSheet.create({
   content: { paddingHorizontal: atlas.gutter, gap: spacing.sm, backgroundColor:atlas.paper },
   muted: typography.description,
-});
+}));

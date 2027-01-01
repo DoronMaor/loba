@@ -1,3 +1,4 @@
+import { SearchLocationContext, type SearchLocation } from './search-location';
 import { createMotionPolicy, type GpsTier } from '../lib/location-power';
 import { forgetCamera, readCamera, rememberCamera, type CameraHint } from '../lib/initial-camera';
 import {
@@ -9,6 +10,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useMe
 import { AppState, Platform } from 'react-native';
 
 type Point = [number, number];
+let searchRevision = 0;
 const LocationContext = createContext<Point | undefined>(undefined);
 export type LocationStatus = 'locating' | 'denied' | 'unavailable' | 'approximate';
 const StatusContext = createContext({ status: 'locating' as LocationStatus, cameraHint: undefined as CameraHint, retry: () => {} });
@@ -41,10 +43,24 @@ export function HomeLocationProvider({ enabled, canPrompt, children }: {
     ride(active:boolean) { if (active !== intent.current.ride) { intent.current.ride = active; intent.current.pulse(); } },
     recenter() { intent.current.pulse(); },
   }));
-  const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt, setCameraHint, intent);
+  const [near, setNear] = useState<SearchLocation>();
+  const expiry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const publishSearch = useCallback((lon: number, lat: number, timestamp: number) => {
+    clearTimeout(expiry.current);
+    const remaining = timestamp + 120_000 - Date.now();
+    if (!(remaining > 0)) { setNear(undefined); return; }
+    const x = Number(lon.toFixed(3)), y = Number(lat.toFixed(3));
+    const key = ++searchRevision;
+    setNear(prev => prev?.lon === x && prev.lat === y ? prev : {lon: x, lat: y, key});
+    expiry.current = setTimeout(() => setNear(undefined), remaining);
+  }, []);
+  useEffect(() => () => clearTimeout(expiry.current), []);
+  const point = useHomeLocationAcquisition(enabled, canPrompt, setStatus, attempt, setCameraHint, intent, publishSearch);
+  useEffect(() => { if (!point) setNear(undefined); }, [point]);
   const statusValue = useMemo(() => ({status, retry, cameraHint}), [status, retry, cameraHint]);
   return createElement(IntentContext.Provider,{value:controller},createElement(StatusContext.Provider, {value: statusValue},
-    createElement(LocationContext.Provider, { value: enabled ? point : undefined }, children)));
+    createElement(LocationContext.Provider, { value: enabled ? point : undefined },
+      createElement(SearchLocationContext.Provider, {value: enabled && point ? near : undefined}, children))));
 
 }
 
@@ -53,7 +69,7 @@ export function useDeviceLocation(enabled: boolean) {
   return enabled ? point : undefined;
 }
 
-export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean, report?: (status: LocationStatus) => void, attempt = 0, hint?: (value: CameraHint) => void, intent?: {current:Intent}) {
+export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean, report?: (status: LocationStatus) => void, attempt = 0, hint?: (value: CameraHint) => void, intent?: {current:Intent}, publishSearch?: (lon:number, lat:number, timestamp:number) => void) {
   const [location, setLocation] = useState<[number, number]>();
   const watchQueue = useRef(Promise.resolve());
   const requested = useRef(false);
@@ -105,6 +121,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
           newestTimestamp = timestamp;
         }
         if (!approximate) rememberCamera(longitude, latitude, timestamp, accuracy);
+        publishSearch?.(longitude, latitude, timestamp);
         setLocation(prev => prev?.[0] === longitude && prev[1] === latitude ? prev : [longitude, latitude]);
         return true;
       }
@@ -212,7 +229,7 @@ export function useHomeLocationAcquisition(enabled: boolean, canPrompt: boolean,
     });
     if (AppState.currentState == null || AppState.currentState === 'active') void start();
     return () => { state.remove(); stop(); };
-  }, [enabled, promptNow, report, attempt, hint, intent]);
+  }, [enabled, promptNow, report, attempt, hint, intent, publishSearch]);
 
   return location;
 }

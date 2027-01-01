@@ -48,12 +48,12 @@ func (c *RedisCache) GetJSON(ctx context.Context, key string, dst any) bool {
 	raw, err := c.client.Get(opCtx, key).Bytes()
 	if err != nil {
 		if !errors.Is(err, redis.Nil) {
-			c.logger.Warn("cache_get_failed", slog.String("key", key), slog.String("error", err.Error()))
+			c.logger.Warn("cache_get_failed", slog.String("error", err.Error()))
 		}
 		return false
 	}
 	if err := json.Unmarshal(raw, dst); err != nil {
-		c.logger.Warn("cache_unmarshal_failed", slog.String("key", key), slog.String("error", err.Error()))
+		c.logger.Warn("cache_unmarshal_failed", slog.String("error", err.Error()))
 		return false
 	}
 	return true
@@ -65,13 +65,13 @@ func (c *RedisCache) SetJSON(ctx context.Context, key string, val any, ttl time.
 	}
 	raw, err := json.Marshal(val)
 	if err != nil {
-		c.logger.Warn("cache_marshal_failed", slog.String("key", key), slog.String("error", err.Error()))
+		c.logger.Warn("cache_marshal_failed", slog.String("error", err.Error()))
 		return
 	}
 	opCtx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 
 	if err := c.client.Set(opCtx, key, raw, ttl).Err(); err != nil {
-		c.logger.Warn("cache_set_failed", slog.String("key", key), slog.String("error", err.Error()))
+		c.logger.Warn("cache_set_failed", slog.String("error", err.Error()))
 	}
 }

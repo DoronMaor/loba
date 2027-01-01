@@ -65,7 +65,8 @@ test('a comparison pushes only the exact quote; popping restores its same list, 
   const original = mockParams;
   mockParams = {...original, ...params}; mockFocused = false;
   await view.rerender(<><ResultsScreen/><RouteDetailsScreen/></>);
-  expect((await screen.findAllByText('Simulated times')).length).toBeGreaterThan(0);
+  expect(await screen.findByRole('button', {name:'View route map'})).toBeVisible();
+  expect(screen.getAllByText('Simulated times')).toHaveLength(1); // Results only.
   await fireEvent.press(screen.getAllByRole('button', {name:'Back'}).at(-1)!);
   expect(mockBack).toHaveBeenCalledTimes(1);
   mockParams = original; mockFocused = true;

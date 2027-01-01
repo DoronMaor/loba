@@ -62,7 +62,7 @@ function guidanceParts(steps: JourneyStep[], index: number, origin: string, rero
     start = end;
   } else if (transit) {
     if (step.action === 'Wait here') {
-      title = 'Wait for ' + service;
+      title = 'Wait for ' + service + (step.headsign && line === step.line ? ' toward ' + step.headsign : '');
       detail = step.stopName + ' · ' + step.detail;
       target = 'Board here';
       // Show the approach side of the boarding stop, not vehicles further down the line.

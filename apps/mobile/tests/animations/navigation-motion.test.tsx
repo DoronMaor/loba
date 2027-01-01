@@ -10,6 +10,9 @@ const mockStack = jest.fn();
 let mockFonts: [boolean, Error | undefined] = [true, undefined];
 let mockMotion: boolean | null = false;
 jest.mock('expo-router',()=>{const R=require('react');return {
+  DefaultTheme: { dark: false, colors: {} },
+  DarkTheme: { dark: true, colors: {} },
+  ThemeProvider: ({children}: {children: React.ReactNode}) => children,
   LocaleProvider:({children}:any)=>children,
   usePathname:()=>'/',
   router: { back:jest.fn(), replace:jest.fn(), canGoBack:jest.fn() },

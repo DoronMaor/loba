@@ -10,7 +10,7 @@ const mockState = jest.fn();
 const mockDispatch = jest.fn();
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, useNavigation: () => ({ getState: mockState, dispatch: mockDispatch }) }));
 jest.mock('../../src/features/journey/hooks/active-journey-context', () => ({
-  useActiveJourney: () => ({ startJourney: mockStart }),
+  useActiveJourneyActions: () => ({ startJourney: mockStart }),
 }));
 jest.mock('../../src/components/ui/selection-feedback', () => ({ playHaptic: jest.fn() }));
 
@@ -30,6 +30,7 @@ test('one press starts the selected ride and prevents duplicate requests', async
   expect(mockStart).toHaveBeenCalledTimes(1);
   expect(router.replace).not.toHaveBeenCalled();
   await act(async () => { finish(true); });
+  expect(playHaptic).toHaveBeenCalledWith('success');
   expect(router.replace).toHaveBeenCalledWith('/');
 });
 
@@ -37,6 +38,7 @@ test('a failed start announces the error and allows a retry', async () => {
   mockStart.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   await render(<StartRideButton params={params} />);
   await fireEvent.press(button());
+  expect(playHaptic).toHaveBeenCalledWith('error');
   expect(screen.getByRole('alert')).toHaveTextContent(/Tap Start ride to retry/);
   expect(router.replace).not.toHaveBeenCalled();
   await fireEvent.press(button());

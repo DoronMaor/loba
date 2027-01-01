@@ -39,24 +39,38 @@ type Agency struct {
 }
 
 type Stop struct {
-	ID            string  `json:"id"`
-	Code          string  `json:"code,omitempty"`
-	Name          string  `json:"name"`
-	NameEn        string  `json:"nameEn,omitempty"`
-	Lat           float64 `json:"lat"`
-	Lon           float64 `json:"lon"`
-	ParentStation string  `json:"parentStation,omitempty"`
-	PlatformCode  string  `json:"platformCode,omitempty"`
-	Mode          Mode    `json:"mode,omitempty"`
+	NoPickup       bool     `json:"noPickup,omitempty"`
+	StopSequence   *int     `json:"stopSequence,omitempty"`
+	Restriction    string   `json:"restriction,omitempty"`
+	City           string   `json:"city,omitempty"`
+	DistanceMeters *float64 `json:"distanceMeters,omitempty"`
+	ID             string   `json:"id"`
+	Code           string   `json:"code,omitempty"`
+	Name           string   `json:"name"`
+	NameEn         string   `json:"nameEn,omitempty"`
+	Lat            float64  `json:"lat"`
+	Lon            float64  `json:"lon"`
+	ParentStation  string   `json:"parentStation,omitempty"`
+	PlatformCode   string   `json:"platformCode,omitempty"`
+	Mode           Mode     `json:"mode,omitempty"`
 }
 
 type Route struct {
-	ID        string `json:"id"`
-	AgencyID  string `json:"agencyId"`
-	ShortName string `json:"shortName"`
-	LongName  string `json:"longName"`
-	RouteType int    `json:"routeType"`
-	Mode      Mode   `json:"mode"`
+	NearestStopName string   `json:"nearestStopName,omitempty"`
+	OriginName      string   `json:"originName,omitempty"`
+	OriginCity      string   `json:"originCity,omitempty"`
+	TerminalName    string   `json:"terminalName,omitempty"`
+	DestinationName string   `json:"destinationName,omitempty"`
+	DestinationCity string   `json:"destinationCity,omitempty"`
+	DirectionID     *int     `json:"directionId,omitempty"`
+	AgencyName      string   `json:"agencyName,omitempty"`
+	DistanceMeters  *float64 `json:"distanceMeters,omitempty"`
+	ID              string   `json:"id"`
+	AgencyID        string   `json:"agencyId"`
+	ShortName       string   `json:"shortName"`
+	LongName        string   `json:"longName"`
+	RouteType       int      `json:"routeType"`
+	Mode            Mode     `json:"mode"`
 }
 
 type Trip struct {

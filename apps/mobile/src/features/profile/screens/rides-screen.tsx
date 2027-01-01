@@ -5,18 +5,27 @@ import { GhostList } from '@/components/ui/ghost-loader';
 import { Screen } from '@/components/ui/screen';
 import { journeySessions } from '@/services/journey/journey-sessions';
 import { transitApi } from '@/services/transit/transit';
-import { atlas, colors, radii, spacing, typeSize } from '@/theme';
+import { radii, spacing, typeSize, themedStyles } from '@/theme';
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-const rideDate = () => new Intl.DateTimeFormat(t('en', 'he'), {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+const rideDateFormatters = new Map<string, Intl.DateTimeFormat>();
+const rideDate = () => {
+  const locale = t('en', 'he');
+  let formatter = rideDateFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    rideDateFormatters.set(locale, formatter);
+  }
+  return formatter;
+};
 
 function formatRideTimestamp(id: string) {
   const match = /^generated-([0-9a-z]+)-/i.exec(id);
@@ -27,6 +36,7 @@ function formatRideTimestamp(id: string) {
 }
 
 export function RidesScreen() {
+  const styles = useStyles();
   const focused = useIsFocused();
   const { data: rides, isError: failed, refetch } = useQuery({
     queryKey: ['ride-history'],
@@ -67,7 +77,7 @@ export function RidesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ atlas, colors }) => StyleSheet.create({
   content: { backgroundColor: atlas.paper, gap: atlas.rowGap, paddingHorizontal: atlas.gutter },
   row: {
     flexDirection: 'row',
@@ -87,4 +97,4 @@ const styles = StyleSheet.create({
   destination: { flexShrink: 1 },
   context: { fontSize: typeSize.hint, flexShrink: 1 },
   duration: { fontVariant: ['tabular-nums'], flexShrink: 0 },
-});
+}));

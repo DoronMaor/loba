@@ -1,8 +1,10 @@
+import { SearchLocationContext } from '@/features/home/hooks/search-location';
+import { useContext, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as gps from 'expo-location';
 import { useDeviceHeading } from '@/features/home/hooks/use-device-heading';
-import { useHomeLocationAcquisition } from '@/features/home/hooks/use-device-location';
+import { HomeLocationProvider, useHomeLocationAcquisition } from '@/features/home/hooks/use-device-location';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => () => void) => require('react').useEffect(effect, [effect]),
@@ -249,15 +251,45 @@ test('Android approximate permission accepts coarse fixes without chasing precis
   } finally {Object.defineProperty(Platform,'OS',{configurable:true,value:originalOS});}
 });
 
-test('rapid fractional heading updates reach the map and stop on unmount', async () => {
+test('heading smooths across north, filters jitter and stops on unmount', async () => {
   const remove = jest.fn();
   jest.mocked(gps.watchHeadingAsync).mockResolvedValue({remove});
   const hook = await renderHook(() => useDeviceHeading(true));
   const heading = jest.mocked(gps.watchHeadingAsync).mock.calls[0][0];
-  for (const trueHeading of [0, 0.2, 1.7, 359.9]) {
-    await act(() => heading({trueHeading, magHeading: 24, accuracy: 3}));
-    expect(hook.result.current).toBe(trueHeading);
+  await act(() => heading({trueHeading: 0, magHeading: 24, accuracy: 3}));
+  expect(hook.result.current).toBe(0);
+  for (const jitter of [0.2, 1.7, 359.1]) {
+    await act(() => heading({trueHeading: jitter, magHeading: 24, accuracy: 3}));
+    expect(hook.result.current).toBe(0);
   }
+  await act(() => heading({trueHeading: 357.5, magHeading: 24, accuracy: 3}));
+  expect(hook.result.current).toBe(0);
+  // Sustained movement crosses the deadband without jumping to the raw reading.
+  await act(() => heading({trueHeading: 357.5, magHeading: 24, accuracy: 3}));
+  expect(hook.result.current).toBeCloseTo(358.975, 2);
+  await act(() => heading({trueHeading: 90, magHeading: 24, accuracy: 0}));
+  expect(hook.result.current).toBeCloseTo(358.975, 2);
   await hook.unmount();
   expect(remove).toHaveBeenCalledTimes(1);
+});
+
+test('search uses a coarse foreground fix, expires and does not request permission', async () => {
+  jest.useFakeTimers();
+  try {
+    const wrapper = ({children}: {children: ReactNode}) =>
+      <HomeLocationProvider enabled canPrompt={false}>{children}</HomeLocationProvider>;
+    const {result} = await renderHook(() => useContext(SearchLocationContext), {wrapper});
+    const publish = (x: number) => callbacks[0]({...point(x, 32.0001), timestamp: Date.now()});
+    await act(async () => publish(35.0001));
+    expect(result.current).toMatchObject({lon:35,lat:32});
+    const first = result.current;
+    await act(async () => publish(35.0002));
+    expect(result.current).toBe(first);
+    await act(async () => { jest.advanceTimersByTime(120001); });
+    expect(result.current).toBeUndefined();
+    await act(async () => publish(35.001));
+    await act(async () => onState('background'));
+    expect(result.current).toBeUndefined();
+    expect(gps.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  } finally { jest.useRealTimers(); }
 });

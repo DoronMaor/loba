@@ -1,6 +1,11 @@
 {
   "language": "Language",
   "saveFailed": "Could not save language. Try again.",
+  "appearance": "Appearance",
+  "appearanceSystem": "System",
+  "appearanceLight": "Light",
+  "appearanceDark": "Dark",
+  "appearanceSaveFailed": "Could not save appearance. Try again.",
   "profile": "Profile",
   "newRide": "New ride",
   "search": "Search",

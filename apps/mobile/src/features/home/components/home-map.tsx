@@ -27,7 +27,8 @@ export const HomeMap = memo(function HomeMap({
   animateCamera,
   recenterKey,
   onExplore,
-  onViewportSettled,
+  onViewportChange,
+  onMapReady,
   onMapRotated,
   northResetKey,
 }: {
@@ -52,7 +53,8 @@ export const HomeMap = memo(function HomeMap({
   animateCamera?: boolean;
   recenterKey?: number;
   onExplore?: () => void;
-  onViewportSettled?: OpenFreeMapProps['onViewportSettled'];
+  onViewportChange?: OpenFreeMapProps['onViewportChange'];
+  onMapReady?: OpenFreeMapProps['onMapReady'];
   onMapRotated?: OpenFreeMapProps['onMapRotated'];
   northResetKey?: number;
 }) {
@@ -80,7 +82,8 @@ export const HomeMap = memo(function HomeMap({
         animateCamera={animateCamera}
         recenterKey={recenterKey}
         onExplore={onExplore}
-        onViewportSettled={onViewportSettled}
+        onViewportChange={onViewportChange}
+        onMapReady={onMapReady}
         onMapRotated={onMapRotated}
         northResetKey={northResetKey}
       />

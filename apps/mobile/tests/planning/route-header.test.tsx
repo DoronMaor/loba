@@ -1,3 +1,4 @@
+import { setLanguage } from '@/i18n/interface-locale';
 import { RouteHeader } from '../../src/features/planning/components/route-header';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
@@ -41,7 +42,7 @@ test('the route header edits either endpoint, swaps, and closes after choosing a
   expect(swap).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByText('Leave now'));
   await fireEvent.press(screen.getByText('Arrive by'));
-  await fireEvent.press(screen.getByText('Tomorrow'));
+  await fireEvent.press(screen.getByText(/^[A-Z][a-z]{2}, Tomorrow$/));
   await fireEvent.press(screen.getByTestId('Hours-17'));
   await fireEvent.press(screen.getByTestId('Minutes-37'));
   await fireEvent.press(screen.getByText('Apply'));
@@ -78,8 +79,24 @@ test('the shared sheet backdrop discards pending time changes', async () => {
   const changeTime = jest.fn();
   await render(<Header edit={jest.fn()} swap={jest.fn()} changeTime={changeTime} />);
   await fireEvent.press(screen.getByText('Leave now'));
-  await fireEvent.press(screen.getByText('Tomorrow'));
+  await fireEvent.press(screen.getByText(/^[A-Z][a-z]{2}, Tomorrow$/));
   await fireEvent.press(screen.getByLabelText('Dismiss trip time'));
   expect(changeTime).not.toHaveBeenCalled();
   expect(screen.queryByText('Trip time')).toBeNull();
+});
+
+test.each(['he', 'en'] as const)('time picker shows short weekdays and preserves clock order in %s', async language => {
+  setLanguage(language);
+  const now = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 23, 12).getTime());
+  try {
+    const picker = await render(<TripTimePicker close={jest.fn()} onChange={jest.fn()} />);
+    expect(screen.getByText(language === 'he' ? 'יום ד׳, היום' : 'Wed, Today')).toBeVisible();
+    expect(screen.getAllByTestId(/-drum$/).map(node => node.props.testID)).toEqual(language === 'he'
+      ? ['Hours-drum', 'Minutes-drum', 'Day-drum']
+      : ['Day-drum', 'Hours-drum', 'Minutes-drum']);
+    await picker.unmount();
+  } finally {
+    now.mockRestore();
+    setLanguage('en');
+  }
 });

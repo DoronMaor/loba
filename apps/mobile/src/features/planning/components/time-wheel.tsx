@@ -2,13 +2,14 @@ import WheelPicker from '@quidone/react-native-wheel-picker';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { adjustmentDelta, wheelAccessibility, wheelCount } from '../lib/wheel-accessibility';
-import { colors } from '@/theme/index';
+import { useTheme } from '@/theme/index';
 import { typeSize, typeWeight } from '@/theme/typography';
 import { timeOptions, wheelRowHeight, wrapRow, type WheelProps } from '../lib/wheel-geometry';
 
 const options = { Hours: timeOptions(24), Minutes: timeOptions(60) };
 
 export function TimeWheel({ label, value, onChange, rowHeight = wheelRowHeight }: WheelProps) {
+  const { colors } = useTheme();
   const count = wheelCount(label);
   const [cycle, setCycle] = useState(0);
   function select(row: number) {

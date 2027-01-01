@@ -41,13 +41,13 @@ test('a returned itinerary does not gain an invented route shape or boarding seq
   jest.spyOn(backendClient, 'planRoutes').mockResolvedValue({
     source: 'otp', plannedAt: start,
     itineraries: [{id:'it-backend-test', totalSeconds:600, score:1, walkMeters:0, legs:[{
-      mode:'bus', routeShortName:'276', fromStopId:'123', toStopId:'456',
+      mode:'bus', routeId:'gtfs-abc', routeShortName:'276', fromStopId:'123', toStopId:'456',
       scheduledStart:start, estimatedStart:start, scheduledEnd:end, estimatedEnd:end, provenance:'schedule',
     }]}],
   });
   const {routes:[route]} = await planningClient.listPreviewRoutes('sarona', request);
   expect(route.geometry).toEqual([]);
-  expect(route.legs[0]).toMatchObject({line:'276', from:'', to:''});
+  expect(route.legs[0]).toMatchObject({line:'276', gtfsRouteId:'gtfs-abc', fromStopId:'123', toStopId:'456', from:'', to:''});
   expect(route.legs[0]).not.toHaveProperty('boardSequence');
   expect(route.legs[0]).not.toHaveProperty('stops');
 });

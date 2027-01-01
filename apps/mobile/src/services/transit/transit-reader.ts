@@ -1,9 +1,10 @@
+import type { StopRestriction } from '../api/backend-client';
 import { stationCatalog, transitApi } from './transit';
 
 export type Direction = 'forward' | 'reverse';
 type CatalogLine = NonNullable<ReturnType<typeof transitApi.getLine>>;
 type DisplayStop = Pick<CatalogLine['stops'][number], 'id'|'name'|'mode'|'lineIds'> &
-  Partial<Pick<CatalogLine['stops'][number], 'number'|'minutes'|'coordinates'|'detail'>> & { stationId?: string | null };
+  Partial<Pick<CatalogLine['stops'][number], 'number'|'minutes'|'coordinates'|'detail'>> & { noPickup?: boolean; stopSequence?: number; restriction?: StopRestriction; city?: string; stationId?: string | null };
 export type DirectionDetail = Omit<CatalogLine, 'stops'> & {
   stops: DisplayStop[];
   direction: Direction;

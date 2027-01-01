@@ -7,12 +7,13 @@ import { AtlasNote, atlasCopy as t, isolateTransitValue } from '@/components/ui/
 import { ServiceBadge } from '@/components/transit/service-badge';
 import { AppText as Text } from '@/components/ui/app-text';
 import { FeedbackPressable } from '@/components/ui/feedback-pressable';
-import { atlas, colors, radii, spacing, typography } from '@/theme/index';
+import { radii, spacing, themedStyles } from '@/theme/index';
 import { typeSize, typeWeight } from '@/theme/typography';
 
 export function RouteOption({route,baseline,arriveBy,onSelect}: {
   route: PreviewRoute; baseline?:number; arriveBy?:boolean; onSelect?:()=>void;
 }) {
+  const styles = useStyles();
   const {fontScale,width} = useWindowDimensions();
   const stacked = fontScale > 1.25 || width < 350;
   const overnight = !sameLocalDay(route.departure, route.arrival);
@@ -68,7 +69,7 @@ export function RouteOption({route,baseline,arriveBy,onSelect}: {
     style={styles.row}>{content}</FeedbackPressable>
     : <View style={styles.row}>{content}</View>;
 }
-const styles=StyleSheet.create({
+const useStyles=themedStyles(({ atlas, colors, typography }) => StyleSheet.create({
   row:{borderTopWidth:1,borderColor:atlas.rule,paddingVertical:spacing.md,gap:spacing.xs,backgroundColor:atlas.paper},
   columns:{flexDirection:'row',alignItems:'flex-start',gap:spacing.sm},
   stack:{gap:spacing.sm}, clock:{width:78},clockStack:{flexDirection:'row',alignItems:'baseline',flexWrap:'wrap',gap:spacing.sm},
@@ -77,4 +78,4 @@ const styles=StyleSheet.create({
   recommendedText:{color:colors.accent,fontSize:typeSize.eyebrow,fontWeight:typeWeight.bold},
   signs:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4},cost:{flexShrink:0,alignItems:'flex-end'},
   detail:{...typography.description,color:atlas.muted},fare:{...typography.atlasFact,color:atlas.ink,fontVariant:['tabular-nums']},
-});
+}));

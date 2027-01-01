@@ -20,3 +20,9 @@ export const modeSearchTerms: Record<TransportMode, string> = {
 export function isRail(kind: string): kind is 'train' | 'lightRail' {
   return kind === 'train' || kind === 'lightRail';
 }
+
+export function mapBackendMode(mode: string): TransportMode {
+  if (mode === 'rail') return 'train';
+  if (mode === 'light_rail') return 'lightRail';
+  return 'bus';
+}

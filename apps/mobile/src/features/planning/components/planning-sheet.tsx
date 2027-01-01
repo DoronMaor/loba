@@ -1,5 +1,6 @@
 import { atlasCopy as t } from '@/i18n/interface-locale';
-import { atlas } from '@/theme/index';
+import { playHaptic } from '@/components/ui/selection-feedback';
+import { themedStyles } from '@/theme/index';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -7,18 +8,33 @@ import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { restingSheetHeight, type PlanningSheetProps } from '../lib/planning-sheet-props';
 
+const HANDLE_HEIGHT = 48;
+
 export function PlanningSheet({ open = true, handleOnlyDrag = false, contentPanning, height, dismissLabel, onDismiss, children }: PlanningSheetProps) {
+  const styles = useStyles();
   const { top } = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const backAction = useRef<(() => boolean) | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const snapPoints = useMemo(() => [restingSheetHeight(height), '100%'], [height]);
+  const [contentHeight, setContentHeight] = useState<number>();
+  const snapPoints = useMemo(() => {
+    const resting = contentHeight === undefined
+      ? restingSheetHeight(height)
+      : Math.min(Math.ceil(contentHeight) + HANDLE_HEIGHT, height - top - 1);
+    return [resting, '100%'];
+  }, [height, top, contentHeight]);
   const renderHandle = useCallback(() => (
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
       accessibilityLabel={expanded ? t('Make sheet smaller', 'הקטנת החלונית') : t('Expand sheet', 'הרחבת החלונית')}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={({ nativeEvent }) => setExpanded(nativeEvent.actionName === 'increment')}
-      onPress={() => setExpanded(value => !value)} style={styles.dragHandle}>
+      onAccessibilityAction={({ nativeEvent }) => {
+        playHaptic('selection');
+        setExpanded(nativeEvent.actionName === 'increment');
+      }}
+      onPress={() => {
+        playHaptic('selection');
+        setExpanded(value => !value);
+      }} style={styles.dragHandle}>
       <View style={styles.grabber} />
     </Pressable>
   ), [expanded]);
@@ -72,15 +88,15 @@ export function PlanningSheet({ open = true, handleOnlyDrag = false, contentPann
         } : undefined}
         onClose={open && !handleOnlyDrag ? onDismiss : undefined}
       >
-        {children({ dismiss, setExpanded, backAction, nativeSheet: true })}
+        {children({ dismiss, setExpanded, setContentHeight, backAction, nativeSheet: true })}
       </BottomSheet>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  dragHandle: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+const useStyles = themedStyles(({ atlas }) => StyleSheet.create({
+  dragHandle: { minHeight: HANDLE_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 32, height: 4, borderRadius: 2, backgroundColor: atlas.muted },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 6 },
   background: { backgroundColor: atlas.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-});
+}));

@@ -34,24 +34,28 @@ export const typeWeight = {
   heavy: '900',
 } as const;
 
-export const typography = {
-  // The atlas field-note hierarchy. In Hebrew keep natural tracking and use
-  // the installed Plex weights; never compress a long station or destination.
-  atlasDecision: { fontSize: typeSize.bigTitle, fontWeight: typeWeight.bold, color: palette.atlasInk },
-  atlasSubhead: { fontSize: typeSize.title, fontWeight: typeWeight.bold, color: palette.atlasInk },
-  atlasKicker: { fontSize: typeSize.hint, fontWeight: typeWeight.bold, color: palette.atlasMuted },
-  atlasBody: { fontSize: typeSize.body, lineHeight: 23, fontWeight: typeWeight.regular, color: palette.atlasMuted },
-  atlasFact: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.semibold, color: palette.atlasInk },
-  bigTitle: { fontSize: typeSize.bigTitle, fontWeight: typeWeight.extrabold, color: palette.ink },
-  title: { fontSize: typeSize.title, fontWeight: typeWeight.extrabold, color: palette.ink },
-  sectionTitle: { fontSize: typeSize.sectionTitle, fontWeight: typeWeight.bold, color: palette.ink },
-  cardTitle: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: palette.ink },
-  body: { fontSize: typeSize.body, lineHeight: 22, fontWeight: typeWeight.semibold, color: palette.ink },
-  description: { fontSize: typeSize.description, color: palette.inkMuted },
-  hint: { fontSize: typeSize.hint, color: palette.inkSubtle },
-  eyebrow: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, letterSpacing: 0.7, color: palette.inkSubtle },
-  buttonLabel: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: palette.surface },
-} satisfies Record<string, TextStyle>;
+export function createTypography(tokens: Pick<typeof palette, 'atlasInk' | 'atlasMuted' | 'ink' | 'inkMuted' | 'inkSubtle'>) {
+  return {
+    // The atlas field-note hierarchy. In Hebrew keep natural tracking and use
+    // the installed Plex weights; never compress a long station or destination.
+    atlasDecision: { fontSize: typeSize.bigTitle, fontWeight: typeWeight.bold, color: tokens.atlasInk },
+    atlasSubhead: { fontSize: typeSize.title, fontWeight: typeWeight.bold, color: tokens.atlasInk },
+    atlasKicker: { fontSize: typeSize.hint, fontWeight: typeWeight.bold, color: tokens.atlasMuted },
+    atlasBody: { fontSize: typeSize.body, lineHeight: 23, fontWeight: typeWeight.regular, color: tokens.atlasMuted },
+    atlasFact: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.semibold, color: tokens.atlasInk },
+    bigTitle: { fontSize: typeSize.bigTitle, fontWeight: typeWeight.extrabold, color: tokens.ink },
+    title: { fontSize: typeSize.title, fontWeight: typeWeight.extrabold, color: tokens.ink },
+    sectionTitle: { fontSize: typeSize.sectionTitle, fontWeight: typeWeight.bold, color: tokens.ink },
+    cardTitle: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: tokens.ink },
+    body: { fontSize: typeSize.body, lineHeight: 22, fontWeight: typeWeight.semibold, color: tokens.ink },
+    description: { fontSize: typeSize.description, color: tokens.inkMuted },
+    hint: { fontSize: typeSize.hint, color: tokens.inkSubtle },
+    eyebrow: { fontSize: typeSize.eyebrow, fontWeight: typeWeight.bold, letterSpacing: 0.7, color: tokens.inkSubtle },
+    buttonLabel: { fontSize: typeSize.cardTitle, fontWeight: typeWeight.bold, color: palette.surface },
+  } satisfies Record<string, TextStyle>;
+}
+
+export const typography = createTypography(palette);
 
 export const fontSources = {
   Inter400: require('../../assets/fonts/Inter400.ttf'),

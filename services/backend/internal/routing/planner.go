@@ -23,7 +23,9 @@ type Fare struct {
 }
 
 type Leg struct {
+	Headsign           string    `json:"headsign,omitempty"`
 	Mode               string    `json:"mode"`
+	RouteID            string    `json:"routeId,omitempty"`
 	RouteShortName     string    `json:"routeShortName,omitempty"`
 	FromStopID         string    `json:"fromStopId,omitempty"`
 	ToStopID           string    `json:"toStopId,omitempty"`

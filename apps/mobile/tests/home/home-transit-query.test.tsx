@@ -83,7 +83,7 @@ test('Home exposes a failed stop request and can retry the same viewport', async
   }
 });
 
-test('leaving Home keeps the current neighborhood and drops earlier stops from the map', async () => {
+test.each([8, 15])('leaving Home at zoom %i retains only the current neighborhood', async zoom => {
   const fetchStops = jest.spyOn(backendClient, 'fetchStops')
     .mockResolvedValueOnce([{id:'west', name:'West', lat:31.9, lon:34.7}])
     .mockResolvedValueOnce([{id:'east', name:'East', lat:31.5, lon:35.3}]).mockResolvedValue([]);
@@ -97,11 +97,12 @@ test('leaving Home keeps the current neighborhood and drops earlier stops from t
     await waitFor(() => expect(stops()).toEqual(['west']));
     await hook.rerender({bounds:nextViewport, zoom:15, focused:true});
     await waitFor(() => expect(stops()).toEqual(['west','east']));
-    await hook.rerender({bounds:overview, zoom:8, focused:true});
+    const bounds = zoom === 8 ? overview : nextViewport;
+    await hook.rerender({bounds, zoom, focused:true});
     expect(stops()).toEqual(['west','east']);
-    await hook.rerender({bounds:overview, zoom:8, focused:false});
+    await hook.rerender({bounds, zoom, focused:false});
     expect(stops()).toEqual(['east']);
-    await hook.rerender({bounds:nextViewport, zoom:10.75, focused:true});
+    await hook.rerender({bounds, zoom, focused:true});
     expect(stops()).toEqual(['east']);
     expect(fetchStops).toHaveBeenCalledTimes(2);
   } finally {
@@ -126,7 +127,7 @@ test('rapid camera settles only load the final viewport', async () => {
   }
 });
 
-test('Home preloads rail and waits for the bus fade range before loading buses', async () => {
+test('Home preloads rail and starts loading buses at zoom 13', async () => {
   const train = {id:'train', name:'Train', lat:31.9, lon:34.7, mode:'rail'} as const;
   const tram = {id:'tram', name:'Light rail', lat:31.901, lon:34.701, mode:'light_rail'} as const;
   const bus = {id:'bus', name:'Bus', lat:31.902, lon:34.702, mode:'bus'} as const;
@@ -143,7 +144,7 @@ test('Home preloads rail and waits for the bus fade range before loading buses',
     await hook.rerender({zoom: 9.5});
     await waitFor(() => expect(hook.result.current.nearby?.stations.map(stop => stop.stationMode)).toEqual(['train', 'lightRail']));
     expect(detail).toHaveBeenNthCalledWith(2, [34.6, 31.8, 34.72, 31.92], 96, true, expect.anything(), {includeMode:true, railFilter:'rail'});
-    await hook.rerender({zoom: 13.25});
+    await hook.rerender({zoom: 13});
     await waitFor(() => expect(hook.result.current.nearby?.stations.map(stop => stop.stationMode))
       .toEqual(['train','lightRail','bus']));
     expect(detail).toHaveBeenNthCalledWith(3, [34.6, 31.8, 34.72, 31.92], 48, true, expect.anything(), {includeMode:true, railFilter:undefined});
